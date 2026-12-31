@@ -59,13 +59,74 @@ Für Gebäude mit direkter Entsprechung bestimmen die archivierten Preise und Ze
 
 In `src/game/model.ts` dauert die reguläre Ausbildung in web-coc null Sekunden. In der LAN-Partie bleiben Brot, Gold und eine kurze Warteschlange für den Nachschub relevant. Bei normalem Tempo und einer Kaserne der Stufe 1 dauert ein Auftrag über fünf Milizen nach dem Einstieg 3, 5 oder 8 Sekunden bei 10, 30 oder 60 Minuten. Während des Einstiegs dauert jeder Schritt höchstens sechs Sekunden ab Auftragsbeginn.
 
-Die Truppenkarten zeigen Lebenspunkte, Schaden oder Heilung pro Sekunde, Platzbedarf, Bewegungstempo, Reichweite und Angriffstakt. Miliz und Bogenschützen belegen jeweils einen Platz, Schildwachen drei und Drachen acht. Auch Aufträge, entsandte Verbände und Rückkehrer zählen. Der Host berechnet die Kampfstärke aus dem Platzbedarf und den archivierten Werten für Lebenspunkte, Schaden und Schlagabstand. Rammbock und Katapult haben eigene Platzkosten, da web-coc Belagerungsmaschinen separat begrenzt. Der Sprenger hat den 40-fachen Schadensfaktor gegen Hindernisse, der Plünderer den doppelten gegen Rohstoffgebäude.
+Die Truppenkarten zeigen Lebenspunkte, Schaden oder Heilung pro Sekunde, Platzbedarf, Bewegungstempo, Reichweite und Angriffstakt. Miliz und Bogenschützen belegen jeweils einen Platz, Schildwachen drei und Drachen acht. Auch Aufträge, entsandte Verbände und Rückkehrer zählen. Der Platzbedarf beschränkt die Armeegröße. Jede Einheit hat die vollständigen Lebenspunkte und Schadenswerte aus dem Archiv. Rammbock und Katapult haben eigene Platzkosten, da web-coc Belagerungsmaschinen separat begrenzt. Der Sprenger hat den 40-fachen Schadensfaktor gegen Hindernisse, der Plünderer den doppelten gegen Rohstoffgebäude.
 
-Bei der Belagerung mit mehreren Angreifern verstärkt sich die Abwehr der ersten Burg. Ihre Gebäude erhalten Schutz gegen Truppenschaden, der über die Partie abnimmt. Im Duell entfällt dieser zusätzliche Bonus. In der Horde berücksichtigt die Wellenstärke den Platzbedarf der Einheiten.
+In der Belagerung gleicht der Gebäudeschutz des Verteidigers die Zahl der angreifenden Armeen aus. Er sinkt im Laufe der Partie und im letzten Viertel schneller. Die Spieler sehen den Schutz und die Zeit bis zum Schlussangriff in der eigenen Burg und bei der Zielauswahl. Wer endgültig aufgibt, zählt für Gebäudeschutz, Burgschutz und den bestehenden Feuerkraftbonus nicht mehr mit. Eine Verbindungsunterbrechung innerhalb der Rückkehrfrist ändert daran nichts.
+
+- **Duell** – Der anfängliche Schutz gegen Truppen nimmt in den ersten 45 % der Spielzeit zusätzlich ab. Im letzten Viertel verliert die Burg schneller Schutz. Es gibt keinen zusätzlichen Feuerkraftbonus. Erdbeben treffen die Burg mit dem vollen regulären Anteil.
+- **Garnison im Duell** – Die Heimtruppen pausieren beim ersten Ausbau der verteidigten Burg höchstens 60 Sekunden, beim zweiten höchstens 90 Sekunden. Für die letzten beiden Ausbauten beträgt die Grenze in 25- und 35-Minuten-Duellen 165 Sekunden. Pro Minute Abstand zu diesen Spielzeiten sinkt die Grenze um 25 Sekunden bis auf 90 Sekunden. Die Pause endet spätestens mit dem Ausbau. Die Burgansicht zeigt die tatsächliche Pause vor dem Ausbau und die Restzeit währenddessen. Dauert der Ausbau länger, feuern sie anschließend auf der bisherigen Stufe weiter. Erst mit Bauende steigen die Burgstufe und ihre Lebenspunkte. Reparatur und Frost blockieren weiterhin das Feuer. Ohne Heimtruppen schießt die Burg nie.
+- **Drei bis sechs Spieler** – Weil die Armeen selten gleichzeitig angreifen, zählt jede weitere Armee für den Gebäudeschutz etwas weniger. Bei vier und fünf Angreifern berücksichtigt ein Zuschlag in kurzen Runden, dass mehrere Wellen schon früh zusammen eintreffen können. Ab 25 Minuten entfällt der Zuschlag.
+- **Lagerkapazität** – Der Schutzbonus durch die Lagerkapazität erreicht bei Gruppen ab einer Partiedauer von 30 Minuten mit 116 Plätzen sein Maximum. Im Duell steigt er langsamer und erreicht dasselbe Maximum bei 130 Plätzen ab einer Partiedauer von 35 Minuten.
+- **Ab fünf angreifenden Armeen** – Die Burg erhält zusätzlichen Schutz gegen Truppen, damit aufeinanderfolgende Wellen sie seltener schon während des Ausbaus zerstören. Für fünf, sechs, sieben und ab acht Armeen steigt der bisherige Burgschutzfaktor um bis zu 40, 50, 60 bzw. 70 Prozent. Andere Gebäude, Erdbeben, Feuerkraft und Kampfdaten bleiben unverändert. Endgültig ausgeschiedene Spieler zählen sofort nicht mehr mit.
+- **Partiedauer** – Der Zuschlag steigt zwischen 10 und 20 Minuten von null auf seinen vollen Wert. Bis 25 Minuten bleibt er dort. Bei 30 Minuten beträgt er ein Viertel, da der Schutz aus der Lagerkapazität hier bereits sein Maximum erreicht. Von 35 bis 45 Minuten gelten drei Viertel des Zuschlags, bei 60 Minuten ein Viertel. Dazwischen ändert er sich linear. Während einer Partie sinkt der Schutz wie bisher mit der Zeit und im letzten Viertel schneller.
+
+In der Horde berücksichtigt die Wellenstärke den Platzbedarf. Wellen mit Belagerungsgerät bringen eine Maschine und auf den anderen Wegen Begleittruppen.
+
+### Lebenspunkte und Schaden
+
+Die Werte gelten vor Forschung, Rüstung, aktiven Fähigkeiten und Zaubern. Der Host übernimmt die Gebäudestufen aus `reference/full-client/progression.json`. Der Burgschutz in Belagerungen verringert eingehenden Truppenschaden. Der HP-Wert der Burg bleibt derselbe wie in allen anderen Modi. [Automatisierte Tests](../tests/kronenkrawall-health.test.mjs) prüfen alle Stufen und messen den tatsächlichen Schaden im Kampf.
+
+| Gebäudetypen | HP ab Stufe 1 |
+|---|---|
+| Burg | 400 / 800 / 1.600 / 2.000 / 2.400 |
+| Goldmine, Sägewerk, Hof | 75 / 150 / 300 |
+| Kaserne, Schießplatz, Stall | 100 / 200 / 250 |
+| Werkstatt | 1.000 / 1.100 / 1.200 |
+| Wachturm | 380 / 420 / 460 |
+| Kanone | 300 / 360 / 420 |
+| Magiergilde | 500 / 550 / 600 |
+| Tempel | 425 / 470 / 520 |
+| Schmiede | 700 / 800 / 900 |
+| Wunder (Clanburg) | 600 / 1.200 / 1.800 |
+| Markt, Lagerhaus | 150 / 300 / 450 |
+| Runenturm | 4.747 / 5.050 / 5.353 |
+| Mauer, Tor | 100 / 200 / 400 |
+| Falle | 1 / 1 / 1 |
+| Heerlager | 100 / 150 / 200 |
+| Flak | 800 / 850 / 900 |
+| Bauhütte | 250 / 1.000 / 1.300 |
+| Mörser | 400 / 450 / 500 |
+
+| Einheit auf Stufe 1 | HP | Schaden/s | Je Treffer |
+|---|---:|---:|---:|
+| Miliz | 45 | 9 | 9 |
+| Schildwache | 400 | 12 | 24 |
+| Bogenschützen | 22 | 8 | 8 |
+| Keilerreiter | 270 | 60 | 60 |
+| Plünderer | 25 | 11 | 11 |
+| Sprenger | 20 | 10 | 10 plus 6 bei Tod |
+| Rammbock | 5.500 | 250 | 325 |
+| Katapult | 1.700 | 127 | 674,624 je Dreiersalve |
+| Magier | 75 | 50 | 75 |
+| Heiler | 500 | 36 Heilung | 25,2 Heilung |
+| Lakaien | 58 | 38 | 38 |
+| Drachen | 1.900 | 140 | 175 |
+
+Gegen Mauern und Tore gilt der 40-fache Schaden des Sprengers, der zehnfache des Rammbocks und der achtfache Direktschaden des Katapults. Der Heiler erreicht bei Helden 55 Prozent seiner üblichen Wirkung. Katapulte verlieren im Kampf 17 HP pro Sekunde. Ihre Brandflächen wirken während des Angriffs bis zu 75 Mal im Abstand von 0,4 Sekunden. Jeder Impuls verursacht einen Schadenspunkt, an Mauern und Toren 25. Der zusätzliche Brandschaden steigt über fünf Sekunden auf 80 pro Sekunde. Überlappende Flächen teilen sich diese Grenze je Gebäude.
+
+Die acht Rollen verwenden fünf Heldenprofile. Jede Zelle enthält HP und Grundschaden pro Sekunde. Die Spalten nennen jeweils die LAN-Stufe und die entsprechende Archivstufe.
+
+| Rolle | 1 → 1 | 2 → 5 | 3 → 10 | 4 → 15 | 5 → 20 |
+|---|---:|---:|---:|---:|---:|
+| Königin | 580 / 136 | 630 / 150 | 699 / 169 | 775 / 192 | 861 / 217 |
+| Paladin, Barbar | 1.445 / 102 | 1.595 / 110 | 1.805 / 122 | 2.042 / 134 | 2.309 / 148 |
+| Erzmagier, Ingenieur | 850 / 43 | 923 / 49 | 1.025 / 61 | 1.148 / 77 | 1.275 / 94 |
+| Waldläuferin, Händlerin | 2.508 / 340 | 2.678 / 375 | 2.890 / 402 | 3.103 / 432 | 3.315 / 456 |
+| Nekromant | 200 / 173 | 368 / 191 | 578 / 216 | 788 / 244 | 998 / 277 |
 
 ### Bewegung und Angriff
 
-Der [Import](../tools/clan-wars-balance.py) liest die Kampfwerte aus `reference/full-client/combat.json`. Tempo und Reichweite sind dort in Hundertsteln einer Kachel angegeben, die Zeit zwischen zwei Angriffen in Millisekunden. Die fünf Heldenprofile stammen aus `reference/heroes/catalog.json`. Die Schildwache verwendet weiterhin das Kampfprofil Giant. Die Schadens- und Lebenspunktwerte bleiben an die Truppenverbände der LAN-Partie angepasst.
+Der [Import](../tools/clan-wars-balance.py) liest die Kampfwerte aus `reference/full-client/combat.json`. Tempo und Reichweite sind dort in Hundertsteln einer Kachel angegeben, die Zeit zwischen zwei Angriffen in Millisekunden. Die fünf Heldenprofile stammen aus `reference/heroes/catalog.json`. Die Schildwache verwendet weiterhin das Kampfprofil Giant. Ein Verband hat die Summe der Lebenspunkte seiner Mitglieder. Jeder noch lebende Kämpfer trägt seinen eigenen Treffer bei.
 
 | Einheit | Kacheln/s | Reichweite in Kacheln | Erster Treffer nach Zielbindung in s | Abstand in s |
 |---|---:|---:|---:|---:|
@@ -91,15 +152,34 @@ Die Werte gelten ohne Fähigkeiten, Ausrüstung und Zauber. Sie sind unabhängig
 
 Die erste Angriffsphase und die anschließende Erholung folgen `garrison-kinds.ts`. Beim Katapult runden `native-flame-flinger.ts` und `native-burst-timing.ts` die Pause von 5 Sekunden auf 79 Schritte zu je 64 Millisekunden. Zusammen mit zwei Abständen von 128 Millisekunden zwischen den drei Schüssen ergibt das 5,312 Sekunden von Salvenbeginn zu Salvenbeginn. Der Host verrechnet Treffer im nächsten 50-Millisekunden-Schritt und behält die genauen Zeitpunkte für die nächste Salve, die Animation und den Ton bei.
 
+### Verteidigungsgebäude
+
+Der [Import](../tools/clan-wars-balance.py) liest die Standardwaffen der Stufen 1 bis 3 aus der bereitgestellten ZIP. Die Werte stammen aus `reference/full-client/progression.json` und `combat.json`. Die Tabelle zeigt die Grundwerte vor Forschung, Zaubern, Heldenfähigkeiten, Rüstung und dem Mehrspielerbonus des Belagerungsmodus. Die drei Schadenswerte je Spalte stehen für die drei Ausbaustufen.
+
+| Gebäude | Ziele | Kacheln | Abstand in s | Schaden/s | Schaden pro Treffer |
+|---|---|---:|---:|---|---|
+| Wachturm | Boden und Luft | 10 | 0,5 | 11 / 15 / 19 | 5,5 / 7,5 / 9,5 |
+| Kanone | Boden | 9 | 0,8 | 7 / 10 / 13 | 5,6 / 8 / 10,4 |
+| Runenturm (Monolith) | Boden und Luft | 11 | 1,5 | 150 / 175 / 193 | 225 / 262,5 / 289,5 plus Bonus |
+| Flak | Luft | 10 | 1 | 80 / 110 / 140 | 80 / 110 / 140 |
+| Mörser | Boden | 4–11 | 5 | 4 / 5 / 6 | 20 / 25 / 30 |
+| Falle (Bombe) | Boden | 1,5 | einmalig | – | 20 / 24 / 29 |
+
+Die Reichweite gilt ab der Gebäudemitte einschließlich beider Grenzen. Der Wachturm spannt den Bogen beim Anvisieren 5 von 24 Bildern einer Sekunde lang. Der Monolith lädt 0,75 Sekunden und trifft ein Ziel. Sein Bonus beträgt je nach Stufe 11, 12 oder 13 Prozent der maximalen Lebenspunkte eines einzelnen Soldaten oder Helden. Der Bonus bleibt bei Raserei gleich.
+
+Mörsergranaten fliegen fünf Kacheln pro Sekunde zum anvisierten Punkt und treffen Bodenziele im Umkreis von 1,5 Kacheln. Die Bombe explodiert 1,5 Sekunden nach Auslösung im Umkreis von drei Kacheln um ihren Standort. Wer rechtzeitig aus dem Bereich läuft, entgeht dem Treffer. Die Burg hat in den fünf spielbaren Stufen keine eigene Waffe. Die stationierte Reserve verteidigt sie weiterhin als LAN-Garnison.
+
+Die [Verteidigungstests](../tests/kronenkrawall-defense.test.mjs) messen Schusszeitpunkte, Reichweitengrenzen und tatsächlichen Verlust an Lebenspunkten im Host.
+
 ### Gemessener Fortschritt
 
 Median der erreichten Zeitpunkte in Minuten und Sekunden bei „Kampf um die Krone“ mit Standardeinstellungen. Je Dauer wurden vier Partien mit zwölf Bots und gleichmäßig verteilten Schwierigkeitsgraden simuliert. Die Startwerte des Zufallsgenerators waren 7351, 912, 8031 und 224. Alle 48 Bots je Dauer erreichten das Imperium. Die Zeitpunkte sind Beobachtungen aus der Simulation. Menschliche Spieler können die Altersstufen jeweils erreichen, sobald sie die Bauvoraussetzungen erfüllen und die Kosten bezahlen.
 
 | Partie | Dorf | Stadt | Festung | Imperium |
 |---|---:|---:|---:|---:|
-| 10 Minuten | 1:17 | 3:09 | 5:32 | 7:43 |
-| 30 Minuten | 3:55 | 9:36 | 17:29 | 24:23 |
-| 60 Minuten | 7:56 | 19:32 | 35:36 | 49:22 |
+| 10 Minuten | 1:17 | 3:10 | 5:33 | 7:51 |
+| 30 Minuten | 3:54 | 9:40 | 17:29 | 24:14 |
+| 60 Minuten | 7:50 | 19:27 | 35:37 | 49:04 |
 
 Die [Balancingtests](../tests/kronenkrawall-balance.test.mjs) prüfen unter anderem eine vollständige Entwicklung bis zum Weltwunder mit 70 Prozent Startvorräten und 75 Prozent Bautempo ohne Beute, Inseln, Helden oder Ereignisse.
 
@@ -114,16 +194,112 @@ Das Archiv enthält 54 Baueinträge, 90 Truppeneinträge einschließlich Variant
 | Weltkarte und Angriffe | Aufklärung, Aufstellung am Rand, Wellen, Rückruf und Reaktion auf laufende Angriffe sind Teil derselben Echtzeitpartie. Die 109 Kampagnenabschnitte werden nicht nachgespielt. |
 | Bedienung und Spielerführung | Baupläne, Ausbildung, Angriffe, Verteidigung und Ausrüstung werden situationsbezogen angeboten. Die Übungen des Archivs dienen als Grundlage für Hinweise während der Partie. |
 | Darstellung und Ton | Die lokale Bibliothek hält das Bildmaterial für den Vergleich vor. Das Spiel lädt die verwendeten Grafiken, Animationen und Tonaufnahmen. Die Zuordnungen und Ergänzungen sind unten dokumentiert. |
-| Helden und Zauber | Acht Heldenrollen, zwei Ausrüstungsstücke und sechs Zauber. Jeder Held kämpft als eigenständige Einheit und kann die eigene oder eine verbündete Burg verteidigen. |
+| Helden und Zauber | Acht Heldenrollen mit fünf Ausrüstungspaaren, zwei wechselbaren Hauptfähigkeiten und sechs Zaubern. Jeder Held kämpft als eigenständige Einheit und kann die eigene oder eine verbündete Burg verteidigen. |
 | KI und Mehrspieler | Die KI spielt in denselben acht Modi wie die Menschen. Freischaltungen, Kosten und Kampfregeln gelten für beide. Der Host synchronisiert bis zu zwölf Plätze und Zuschauer. |
 
 Der [Archivvergleich](../tools/clan-wars-check.py) prüft mit `python tools/clan-wars-check.py C:/Temp/web-coc-main.zip` die 100 direkt verwendeten Grafiken und erzeugt 176 Dateien in einem temporären Verzeichnis neu. Wenn die lokale Bibliothek vorhanden ist, prüft er zusätzlich 5.085 Dateien gegen ZIP und Prüfsummen. Das prüft die Herkunft und Reproduzierbarkeit der Daten. Die Spielregeln werden separat getestet.
 
-Die [Partiesimulation](../tools/clan-wars-simulate.mjs) läuft mit `node tools/clan-wars-simulate.mjs` für acht Modi mit je zwölf Bots über 10, 30 und 60 Minuten oder bis zum vorzeitigen Sieg. Sie prüft unter anderem Ressourcen, Lebenspunkte, Zauberstufen und Platzierungen. Mit `node tools/clan-wars-simulate.mjs --balance` lassen sich die Medianwerte und die Belagerungen wiederholen. In zwölf zusätzlichen Belagerungen mit den vier oben genannten Startwerten hielten die Verteidiger sechsmal durch (viermal bei 10 Minuten und zweimal bei 60 Minuten). Bei mehr als einem Angreifer steigt der Burgschutz mit der Zahl der Angreifer. In den drei Belagerungen mit Startwert 7351 erreichte kein Bot die volle Heldenreise. Für einen Sieg ist sie optional. Die kleine Stichprobe dient als Kontrolle für grobe Schieflagen. Sie sagt keine Siegquote für menschliche Spieler voraus.
+Die [Partiesimulation](../tools/clan-wars-simulate.mjs) läuft mit `node tools/clan-wars-simulate.mjs` für acht Modi mit je zwölf Bots über 10, 30 und 60 Minuten oder bis zum vorzeitigen Sieg. Sie prüft unter anderem Ressourcen, Lebenspunkte, Zauberstufen und Platzierungen. Mit `node tools/clan-wars-simulate.mjs --balance` lassen sich die Medianwerte und die Belagerungen wiederholen.
+
+### Belagerung im Vergleich
+
+Die Tabelle zeigt Siege der Angreifer gegen einen gleich starken Verteidiger bei den Standardeinstellungen. Jeder Durchlauf nutzt eine der drei Stufen aus der Lobby. Der Verteidiger spielt auf Platz eins, die Helden folgen der Platzreihenfolge. Für jede Kombination bleiben die acht Startwerte gleich. Zur Wiederholung dient `node tools/clan-wars-simulate.mjs --siege 2 all --extended --minutes=10,15,20,25,30,35,40,45,50,55,60`. Statt `all` sind einzelne Stufen von 0 bis 2 oder `mixed` für wechselnde Stufen möglich. Bei wechselnden Stufen verteidigt immer ein leichter Bot.
+
+| Duell | Leicht | Mittel | Schwer | Gesamt |
+|---|---:|---:|---:|---:|
+| 10 Minuten | 3/8 | 6/8 | 6/8 | 15/24 |
+| 15 Minuten | 5/8 | 6/8 | 5/8 | 16/24 |
+| 20 Minuten | 4/8 | 4/8 | 2/8 | 10/24 |
+| 25 Minuten | 4/8 | 4/8 | 5/8 | 13/24 |
+| 30 Minuten | 5/8 | 4/8 | 5/8 | 14/24 |
+| 35 Minuten | 5/8 | 4/8 | 3/8 | 12/24 |
+| 40 Minuten | 4/8 | 6/8 | 3/8 | 13/24 |
+| 45 Minuten | 4/8 | 5/8 | 3/8 | 12/24 |
+| 50 Minuten | 2/8 | 3/8 | 4/8 | 9/24 |
+| 55 Minuten | 6/8 | 4/8 | 5/8 | 15/24 |
+| 60 Minuten | 5/8 | 6/8 | 4/8 | 15/24 |
+| Gesamt | 47/88 | 52/88 | 45/88 | 144/264 |
+
+Im direkten Vergleich über 10, 15, 20, 25, 30, 45 und 60 Minuten gewann zuvor in acht von 21 Kombinationen immer dieselbe Seite. Jetzt gewann in jeder Kombination jede Seite mindestens einmal. Der früheste Fall einer Burg in den 264 Duellen lag bei 31 % der Spielzeit.
+
+Ein Kontrolllauf mit den zusätzlichen Startwerten 21893, 503781, 819023 und 723123 über dieselben elf Spielzeiten ergab 79 Angreifersiege in 132 Duellen. Ein weiterer Durchlauf mit dem Startwert 673041 deckte jede einzelne Minute von 10 bis 60 auf allen drei Stufen ab. Dort gewannen die Angreifer 101 von 153 Duellen. Dieser Lauf prüft die Zwischenzeiten mit einer einzigen Ausgangslage pro Kombination.
+
+### Ausbaupause bei 25 und 35 Minuten
+
+Bei der bisherigen Pause von 90 Sekunden erreichte die nächste Welle die Burg oft erst, als die Heimtruppen schon wieder feuerten. Die längere Pause gibt einer einzelnen Armee mehr Zeit für einen Folgeangriff. Bauzeit, Lebenspunkte, Schaden, Angriffstakt, Schutz und Zauber bleiben unverändert.
+
+Vergleich mit denselben 24 Startwerten je Botstärke, jeweils Siege der Angreifer bei gleicher Botstärke auf beiden Seiten.
+
+| Duell | Vorher | Jetzt | Leicht | Mittel | Schwer |
+|---|---:|---:|---:|---:|---:|
+| 25 Minuten | 14/72 | 33/72 | 11/24 | 9/24 | 13/24 |
+| 35 Minuten | 20/72 | 35/72 | 16/24 | 10/24 | 9/24 |
+
+Die ersten zwölf Startwerte umfassen die acht Startwerte der Tabelle und den Kontrolllauf. Für 24, 26, 34 und 36 Minuten stiegen die Angreifersiege mit diesen zwölf Startwerten von zusammen 47 auf 70 in 144 Duellen.
+
+```sh
+node tools/clan-wars-simulate.mjs --siege 2 all --minutes=25,35 --seeds=7351,912,8031,224,2333,4950,101,518,21893,503781,819023,723123,778,41191,7271,59337,786423,20491,20261231,761,1010,21420,914829,30012
+```
+
+### Gruppen
+
+Für `node tools/clan-wars-simulate.mjs --siege 3 all` die Platzzahl auch auf 4, 6 und 12 setzen. Jede Stufe spielt mit vier Startwerten über 10, 30 und 60 Minuten. Die Angaben zählen wieder die Siege der Angreifer.
+
+| Botstärke | Vor dem zusätzlichen Burgschutz | Jetzt | 10 Minuten | 30 Minuten | 60 Minuten |
+|---|---:|---:|---:|---:|---:|
+| Leicht | 27/48 | 24/48 | 9/16 | 5/16 | 10/16 |
+| Mittel | 26/48 | 23/48 | 9/16 | 5/16 | 9/16 |
+| Schwer | 23/48 | 21/48 | 8/16 | 4/16 | 9/16 |
+| Gesamt | 76/144 | 68/144 | 26/48 | 14/48 | 28/48 |
+
+In der zusätzlichen Gruppenstichprobe mit 3, 4, 6 und 12 Spielern gewannen die Angreifer bei 25 Minuten 21 von 48 und bei 35 Minuten 23 von 48 Partien. Zuvor waren es jeweils 32 von 48. Bei zwölf Spielern über beide Spielzeiten sank die Zahl der Angreifersiege von 24 auf 13 in 24 Partien. Die längere Garnisonspause gilt nur bei einem verbliebenen Angreifer.
+
+### Burgschutz bei mindestens fünf Angreifern
+
+Die folgenden 210 Vergleichspartien nutzen vor und nach der Anpassung dieselben Besetzungen, Helden und Startwerte. Die Tabelle zählt Angreifersiege. Die Stichproben überschneiden sich mit den obigen Messungen.
+
+| Partiedauer | Teilnehmer einschließlich Verteidiger | Vor dem zusätzlichen Burgschutz | Jetzt |
+|---|---|---:|---:|
+| 15 Minuten | 6, 9, 12 | 12/18 | 11/18 |
+| 20 Minuten | 6, 9, 12 | 17/18 | 8/18 |
+| 25 Minuten | 6 bis 12 | 50/54 | 22/54 |
+| 30 Minuten | 6, 12 | 16/24 | 9/24 |
+| 35 Minuten | 6 bis 12 | 43/54 | 25/54 |
+| 45 Minuten | 6, 9, 12 | 16/18 | 12/18 |
+| 60 Minuten | 6, 12 | 13/24 | 12/24 |
+| Gesamt | | 167/210 | 99/210 |
+
+Zur Wiederholung für jede angegebene Platzzahl `node tools/clan-wars-simulate.mjs --siege 6 all --minutes=25,35 --seeds=7351,912` ausführen und die Dauer entsprechend wählen. Bei 6 und 12 Spielern über 25, 30, 35 und 60 Minuten entfällt `--seeds`, damit alle vier Standardstartwerte verwendet werden.
+
+In dieser Stichprobe gewannen die Angreifer auf Leicht 29 von 70 Partien, auf Mittel und Schwer jeweils 35 von 70. Bei zwölf Spielern und 30 Minuten fielen in der Vergleichsreihe drei von zwölf Burgen. Mit den vier weiteren Startwerten 2333, 4950, 101 und 518 fielen fünf von zwölf.
+
+Bei neun Spielern verteilen die Bots ihre Angriffe neu. Zuvor konnten zwei Armeen gleichzeitig die Heimreserve binden. Im Kontrolllauf mit sechs Startwerten gewannen die Angreifer 52 von 108 Partien. Zur Wiederholung dient `node tools/clan-wars-simulate.mjs --siege 9 all --minutes=15,20,25,30,35,45 --seeds=7351,912,8031,224,2333,4950`.
+
+Bei vier Spielern und 30 Minuten gewann der Angriff zunächst nur einmal in zwölf Partien. Mit zwölf weiteren Startwerten kamen 15 Siege in 36 Partien hinzu. Einzelne Startwerte, Helden und Aufstellungen können die Ergebnisse stark beeinflussen. Die Stichproben erlauben keine Vorhersage für Partien mit Menschen.
+
+### Mittlere Botstärke in großen Belagerungen
+
+Für den Vergleich des Eisblock-Einsatzes bleiben der zusätzliche Burgschutz, die Kampfwerte und die übrigen KI-Entscheidungen in beiden Durchläufen gleich. Die 70 Partien der Stufe Mittel aus der obigen Tabelle bilden die erste Reihe. Alle Plätze spielen auf Mittel. Jede Zeile nennt die Siege der Angreifer.
+
+| Vergleich | Bisher | Mit Eisblock bei koordinierten Angriffen |
+|---|---:|---:|
+| Erste Reihe | 43/70 | 35/70 |
+| Weitere Besetzungen und Startwerte | 40/62 | 31/62 |
+| Sechs zusätzliche Startwerte | 21/36 | 12/36 |
+| Gesamt | 104/168 | 78/168 |
+
+Die Ergebnisse unterscheiden sich je nach Dauer. Bei 25 Minuten gewannen die Angreifer 19 von 56 Partien, bei 35 Minuten 32 von 56. Andere Spielzeiten sind mit weniger Partien vertreten.
+
+Zur Wiederholung `node tools/clan-wars-simulate.mjs --siege 6 1 --minutes=25,35 --seeds=2333,4950` jeweils für die folgenden Einstellungen ausführen. Die Ergebnisse enthalten die erste Reihe nur einmal.
+
+- Über 25 und 35 Minuten mit 6 und 12 Spielern die Startwerte 2333 und 4950 verwenden. Bei 8, 10 und 11 Spielern zusätzlich 8031 und 224 einbeziehen.
+- Bei 12 Spielern über 30 Minuten die Startwerte 2333, 4950, 101 und 518 verwenden.
+- Bei 9 Spielern über 15, 20, 25, 30, 35 und 45 Minuten mit 8031, 224, 2333 und 4950 spielen. Für 30 Minuten zusätzlich 7351 und 912 einbeziehen.
+- Für die dritte Reihe über 25 und 35 Minuten mit 6, 9 und 12 Spielern die Startwerte 303752, 91207, 86238, 721, 80817 und 27991 verwenden.
 
 ## Helden und Zauber
 
-[Der Import](../tools/clan-wars-magic.py) liest mit `python tools/clan-wars-magic.py C:/Temp/web-coc-main.zip` die Kataloge unter `reference/heroes`, `reference/equipment` und `reference/troops` sowie die Aura aus `reference/full-client/combat.json`. Die [Rohwerte](../app/public/kronenkrawall/magic-data.js) bleiben von der [Skalierung für die LAN-Partie](../app/public/kronenkrawall/magic.js) getrennt.
+[Der Import](../tools/clan-wars-magic.py) liest mit `python tools/clan-wars-magic.py C:/Temp/web-coc-main.zip` die Kataloge unter `reference/heroes` und `reference/troops` sowie die Zauber-, Helden- und Ausrüstungswerte aus `reference/full-client/combat.json`. Die [Rohwerte](../app/public/kronenkrawall/magic-data.js) und [Spielregeln](../app/public/kronenkrawall/magic.js) verwenden dieselben Stufen für Anzeige und Kampf.
 
 ### Helden als Einheiten
 
@@ -133,7 +309,7 @@ Die Wache sucht Ziele im Umkreis von zwölf Feldern um die Burgmitte, merkt sich
 
 | ZIP-Quelle | Übernahme |
 |---|---|
-| `reference/heroes/catalog.json`, `src/game/native-heroes.ts` | [Kampfwerte](../app/public/kronenkrawall/champions.js) aus fünf Profilen auf den Archivstufen 1, 5, 10, 15 und 20. Trefferpunkte und Schaden werden über die Quadratwurzel und Rollenfaktoren an die LAN-Truppen angepasst. Die originalen Abstände zwischen Angriffen bleiben auf allen fünf Stufen erhalten. |
+| `reference/heroes/catalog.json`, `src/game/native-heroes.ts` | [Kampfwerte](../app/public/kronenkrawall/champions.js) aus fünf Profilen auf den Archivstufen 1, 5, 10, 15 und 20. Die Rollen übernehmen die Lebenspunkte und den Schaden pro Sekunde dieser Stufen direkt. Die originalen Abstände zwischen Angriffen bleiben auf allen fünf Stufen erhalten. |
 | `src/game/defending-heroes.ts`, `src/game/native-hero-regeneration.ts` | Zielbindung, Reichweite, Luftziele, Frost und Erholung. Für LAN-Partien gilt eine eigene Erholungszeit. Nach einem Rückruf bleiben Verletzungen erhalten. Außerhalb eines Angriffs heilt die Figur daheim in höchstens 15 Sekunden. Bei 0 HP kehrt sie nach 26 bis 51 Sekunden vollständig geheilt zurück. Sie belegt keinen Lagerplatz. |
 | `public/assets/heroes-native`, `src/game/hero-native-scene.ts` | [Animationen](../app/public/kronenkrawall/champion-art.js) aus 19 Originalbögen mit 3.240 Einzelbildern in acht Richtungen für Stand, Bewegung, Angriff und Niederlage. Königin, Barbar, Erzmagier, Waldläuferin und Nekromant verwenden Queen, King, Warden, Champion und Prince. Paladin, Ingenieur und Händlerin nutzen farblich abgesetzte Varianten von King, Warden und Champion. |
 | `reference/heroes-journey/catalog.json`, `src/game/heroes-journey.ts` | Die 15 Sterne der langfristigen Aufgabe sind für eine Runde auf drei gekürzt. Einmalig 60 Erfahrung für drei verschiedene Erfolge. Es gibt keinen Übertrag auf die nächste Partie. |
@@ -142,18 +318,30 @@ Zur Heldenreise zählen Inseln und Angriffssterne bei Anwesenheit des Helden, je
 
 ### Fähigkeiten und Zauber
 
-Ab dem Dorf lässt sich die gewählte Rolle im Rat oder im Kampf aktivieren. Alle 60 Erfahrungspunkte steigt sie um eine Stufe bis Stufe fünf. Abschüsse geben je einen Punkt, Eroberungen zwölf, Raubzüge zwanzig und jeder Burgausbau nach dem Dorf dreißig. Die Abklingzeit sinkt von 45 auf 41 Sekunden. Anhaltende Rollenboni dauern 14 bis 22 Sekunden. Der Erzmagier füllt das Mana sofort auf und hebt die Zaubersperre auf. Bei jeder Aktivierung erhalten eigene Verbände am Ziel ein Viertel des Heilwerts aus einem von fünf Heldenprofilen, begrenzt durch die noch lebenden Einheiten.
+Ab dem Dorf aktiviert der Spieler die Fähigkeit im Rat oder im Kampf. Die Heldenstufe steigt alle 60 Erfahrungspunkte bis Stufe fünf. Abschüsse geben je einen Punkt, Eroberungen zwölf, Raubzüge zwanzig und jeder Burgausbau nach dem Dorf dreißig. Die Heldenstufen verwenden die Ausrüstungsstufen 1 bis 5 aus der ZIP. Die Aktivierung heilt den Helden um seine eigene Regeneration plus die Heilwerte seiner beiden Gegenstände, höchstens bis zu seinen maximalen HP. Bei einem tödlichen Treffer aktiviert sich eine bereite Fähigkeit automatisch.
 
-Ab der Stadt erlaubt eine aktive Schmiede die Wahl zwischen Wutphiole und Ewigem Folianten. Die Phiole erhöht Schaden und Tempo zehn Sekunden lang. Der Foliant macht die Verbände je nach Stufe 2,25 bis 3,75 Sekunden unverwundbar. Beim Einsatz im Feld erhalten der Held und eigene Verbände in vier Feldern Entfernung die Aktivierungsheilung und den Ausrüstungsbonus. Befehle aus der Heimat erreichen alle eigenen Verbände, die bereits am Ziel sind. Während Hinmarsch, Rückkehr und Erholung bleibt die Aktivierung gesperrt. Während der Fähigkeit ist die Wahl gesperrt.
-
-| Freischaltung | Taktischer Einsatz |
+| LAN-Rolle | Standardfähigkeit und zweiter Gegenstand |
 |---|---|
-| Dorf | Heilung wirkt in 21 Impulsen auch auf später eintreffende Truppen. Schild reduziert sieben Sekunden lang den Schaden im Kreis. |
-| Stadt | Feuerball trifft feindliche Verbände sofort. Frost unterbricht gegnerisches Geschützfeuer und stoppt Truppen für 2,5 bis 3,5 Sekunden. |
-| Festung | Raserei erhöht Schaden und Tempo im Kreis für neun Sekunden. Nach dem Verlassen wirkt sie eine Sekunde nach. |
-| Imperium | Beben trifft Gebäude in fünf Impulsen und schädigt Barrieren fünffach. Lagerhäuser bleiben verschont. Gebäude behalten mindestens einen Lebenspunkt. |
+| Königin | 4,2 bis 4,8 Sekunden unsichtbar und 340 bis 730 zusätzlicher Schaden pro Treffer. Sie ruft 5 oder 10 vorübergehend unsichtbare Bogenschützen. |
+| Paladin, Barbar | Die Wutphiole gibt zehn Sekunden lang 120 oder 130 % zusätzlichen Schaden und 2,25 oder 2,8 Felder pro Sekunde mehr Tempo. Dazu kommen 8 oder 16 Barbaren in Gruppen von bis zu fünf. |
+| Erzmagier, Ingenieur | Der Ewige Foliant schützt im Radius 9 für 2,2 bis 3,7 Sekunden mit einer Sekunde Nachwirkung. Das Lebensjuwel gibt Verbündeten im Kreis 50 bzw. 60 % zusätzliche HP, höchstens 640 bzw. 750 pro Einheit. Alle 0,3 Sekunden gilt der stärkste erreichbare Schutz. Verbrauchter Schutz füllt sich innerhalb der Aura nicht wieder auf. |
+| Waldläuferin, Händlerin | Der Wurfschild trifft nach 933 ms Vorbereitung bis zu vier verschiedene Ziele für je 1.000 oder 1.250 Schaden. Die automatische Rettung überspringt die Vorbereitung. Das königliche Juwel heilt zusätzlich um 1.200 oder 1.450 HP. |
+| Nekromant | Die Dunkle Kugel durchdringt eine Reihe von Gegnern mit Radius 5 und 45 oder 55 Schaden. Sie verlangsamt Bewegung und Angriffe acht bzw. neun Sekunden lang um 20 bzw. 25 %. Zwei fliegende Helfer erscheinen und der Held tarnt sich eine Sekunde lang. |
 
-Jeder Zauber kostet 35 Mana und löst eine gemeinsame Sperre von sechs Sekunden aus. Für entfernte Ziele müssen eigene Truppen vor Ort sein. Verbesserungen auf Stufe zwei und drei erfordern mindestens Stadt beziehungsweise Festung und eine aktive Schmiede. Der Rat zeigt Kosten und Wirkungswerte vor dem Kauf. Der [Host](../app/games/kronenkrawall/magic.mjs) speichert die Stufe beim Wirken, damit nachträgliche Verbesserungen laufende Felder unverändert lassen. [Regeltests](../tests/kronenkrawall-magic.test.mjs) prüfen unter anderem Mehrfachklicks, verbündete Ziele und ausgeschaltete Spieloptionen.
+Für die durchgehende LAN-Partie bleibt die Fähigkeit nach 45 bis 41 Sekunden erneut nutzbar. Verstärkungen gehören zum jeweiligen Helden und verschwinden bei Rückruf, Sturz oder Ablösung. Sie kosten keine Lagerplätze. Ab der Stadt kann der Spieler in einer aktiven Schmiede die Hauptfähigkeit durch Wutphiole oder Ewigen Folianten ersetzen und durch erneute Auswahl zur Standardfähigkeit zurückkehren. Die zweite Fähigkeit bleibt erhalten. Während Hinmarsch, Rückkehr und Erholung ist die manuelle Aktivierung gesperrt.
+
+Der erste Impuls folgt beim Blitz nach 0,9 Sekunden, bei allen anderen Zaubern nach 1,5 Sekunden. Die Radien sind in Kartenfeldern angegeben. Mehrere Werte in einer Zelle gelten in Reihenfolge für die drei Zauberstufen.
+
+| Freischaltung | Zauber | Radius | Wirkung ab dem ersten Impuls |
+|---|---|---|---|
+| Dorf | Heilung | 5 | 41 Impulse alle 0,3 s über 12 s für 615 / 820 / 1.025 HP. Helden erhalten 55 %. |
+| Dorf | Eisblock | 5 | Friert beide Seiten 7 s ein. Verbündete erleiden 86 / 88 / 90 % weniger Schaden. |
+| Stadt | Blitz | 2 | 150 / 180 / 210 Schaden und 0,1 s Betäubung. Burg, Wunder und Lager bleiben verschont. |
+| Stadt | Frost | 3,5 | Gegnerische Truppen und Geschütze stoppen für 2,5 / 3 / 3,5 s. |
+| Festung | Raserei | 5 | 60 Impulse in 18 s, 130 / 140 / 150 % zusätzlicher Schaden und 2,5 / 2,75 / 3 zusätzliche Felder pro Sekunde. Eine Sekunde Nachwirkung je Impuls. Helden erhalten den halben Bonus. |
+| Imperium | Beben | 3,5 / 3,8 / 4,1 | Fünf Impulse alle 0,4 s treffen beim ersten Beben für insgesamt 14,5 / 17 / 21 % der maximalen Gebäude-HP. Weitere Beben verwenden die eigene Mauerkurve bzw. die ungeraden Teiler 3, 5, 7 usw. für andere Gebäude. Lager bleiben verschont. |
+
+Beim Ausbau zum Dorf steht für den ersten Zauber mindestens eine Ladung bereit. Jeder Zauber kostet 35 Mana und löst eine gemeinsame Sperre von sechs Sekunden aus. Für entfernte Ziele müssen eigene Truppen vor Ort sein. Verbesserungen auf Stufe zwei und drei erfordern mindestens Stadt beziehungsweise Festung und eine aktive Schmiede. Der Rat zeigt Kosten und Wirkungswerte vor dem Kauf. Der [Host](../app/games/kronenkrawall/magic.mjs) speichert die Stufe beim Wirken, damit nachträgliche Verbesserungen laufende Felder unverändert lassen. [Regeltests](../tests/kronenkrawall-magic.test.mjs) prüfen unter anderem Mehrfachklicks, verbündete Ziele und ausgeschaltete Spieloptionen.
 
 ## Spielerführung
 
@@ -172,12 +360,13 @@ Die ZIP von web-coc enthält Kampagnendörfer, Armeevorlagen und skriptgesteuert
 
 - **Basenbau** folgt den relativen Gebäudeabständen der Übungen 91, 93, 95 und 94. Die Bots drehen die Pläne, passen sie an das 28×28-Feld an und halten Platz für fünfteilige Mauerreihen frei. Sie verteilen Geschütze so, dass sich ihre Schussfelder an den Zugängen überlappen.
 - **Ausbildung** orientiert sich an den Truppenverhältnissen dieser Übungen und der Armeevorlage `EV_TH12_HotHogSummer`. Bereits ausgebildete, bestellte und entsandte Einheiten zählen mit. Bei starker Flak setzen Bots stärker auf Bodentruppen. Außer bei Belagerungen bestellen sie Sprenger erst nach Sichtung einer Mauer am gewählten Zugang.
-- **Angriffe** richten sich nach dem Spielziel. Im Goldrausch zählen erreichbare Rohstoffe, beim König des Hügels die zentrale Insel. Schildwachen können vorangehen, gefolgt von Sprengern nach einer Sekunde oder anderen Truppen nach zwei Sekunden. Bei Belagerungen koordinieren die Angreifer ihre Abmärsche über die reguläre Startverzögerung.
+- **Angriffe** richten sich nach dem Spielziel. Im Goldrausch zählen erreichbare Rohstoffe, beim König des Hügels die zentrale Insel. Schildwachen können vorangehen, gefolgt von Sprengern nach einer Sekunde oder anderen Truppen nach zwei Sekunden. Bei Belagerungen koordinieren die Angreifer ihre Abmärsche über die reguläre Startverzögerung. Ab vier angreifenden Armeen bekämpft eine gezielt die Heimreserve. Erst ab neun angreifenden Armeen ist eine zweite für die Heimreserve vorgesehen. Dann steht ein weiterer Platz für den Angriff auf Türme zur Verfügung. Nach einer endgültigen Aufgabe verteilen die Bots ihre Rollen neu. Menschliche Spieler wählen ihre Befehle weiterhin selbst. Ein einzelner Angreifer wechselt ab dem Dorf zwischen Türmen und Burg und konzentriert sich im Schlussangriff auf die Burg. Ab Festung und 180 Lagerplätzen sammelt er bis zu 80 % der Kapazität für eine Welle. Kurz vor Ablauf entfällt diese erhöhte Schwelle.
 - **Verteidigung** beginnt mit einer Heimreserve. Bei drohender Übermacht können Bots Truppen zurückrufen und rechtzeitig vor dem Einschlag eine Mauer oder Flak bauen. Unter Beschuss verschieben sie den Ausbau der Burg kurzzeitig, damit diese weiterfeuert.
+- **Fähigkeiten und Zauber** setzen Bots am jeweiligen Einsatzort ein. Sie nutzen die Standardausrüstung ihres Helden. Vor der eigenen Burg zielen sie bei Blitz und Frost auf Gruppen, halten starke Angreifer mit Eisblock auf oder heilen den verwundeten Helden.
 
-Mit den vier Schwierigkeitsgraden sinkt das Intervall für Reaktionen von vier auf eine Spielsekunde. Die einfachste Stufe schickt eine Welle und verzichtet auf Zauber. Ab der zweiten Stufe sind gestaffelte Angriffe und defensive Zauber möglich. Die oberen beiden Stufen prüfen zusätzlich den Laufweg durch gegnerische Schussfelder und setzen offensive Zauber ein.
+Leicht, Mittel und Schwer reagieren alle vier, drei bzw. zwei Spielsekunden. Leichte Bots schicken eine Welle und verzichten auf Zauber. Mittlere Bots staffeln ihre Angriffe und nutzen defensive Zauber. Bei Belagerungen zaubern sie auch im Angriff. Verteidigt ein mittlerer Bot gegen mindestens fünf Armeen, kann er Eisblock vor der Heldenheilung einsetzen, sobald mindestens drei verschiedene Gegner gleichzeitig die Basis angreifen. Dafür muss die anvisierte Gruppe über 300 Lebenspunkte haben und darf noch nicht eingefroren sein. Der Zauber muss freigeschaltet und einsatzbereit sein. Schwere Bots prüfen zusätzlich den Laufweg durch gegnerische Schussfelder, verbessern Zauber und setzen bei der Burgverteidigung in der Belagerung auch Eisblock ein.
 
-Der [Import](../tools/clan-wars-bots.py) liest die JSON-Daten direkt aus dem Archiv und erzeugt [bot-plans.mjs](../app/games/kronenkrawall/bot-plans.mjs). Zum Aktualisieren im Projektverzeichnis `python tools/clan-wars-bots.py C:/Temp/web-coc-main.zip` ausführen. Die ZIP wird zur Laufzeit nicht benötigt. Die [KI-Tests](../tests/kronenkrawall-bots.test.mjs) laufen mit `node --test tests/kronenkrawall-bots.test.mjs`.
+In der Belagerung planen Bots ihre Wirtschaft mit einem vom Startwert und Platz abhängigen Zeitversatz. Sekundenbruchteile gehen zwischen Entscheidungen nicht verloren. Im Duell verschiebt sich der Sparbeginn für den Burgausbau um bis zu vier Prozent der Partiedauer. Der Angreifer prüft die Ausbildung zusammen mit dem Ausbau. Bei gemeinsamen Angriffen füllen die Bots ihre Warteschlange auch zwischen den Bauentscheidungen auf. Reguläre Wellen starten frühestens mit 55, 60 bzw. 65 Prozent der Lagerkapazität und mindestens neun belegten Plätzen.
 
 ## Grafikbestand und Laufzeit
 
@@ -244,7 +433,7 @@ Die [Angriffstests](../tests/kronenkrawall-raids.test.mjs) prüfen die gemeinsam
 
 Der [Audioimport](../tools/clan-wars-audio.py) liest mit `python tools/clan-wars-audio.py C:/Temp/web-coc-main.zip` die bereitgestellten Aufnahmen und Tabellen direkt aus dem Archiv. Die [Zuordnung](../app/public/kronenkrawall/audio-data.js) enthält 109 lokale OGG-Dateien für Geräusche und kurze Signale sowie drei Dorfaufnahmen und eine Kampfaufnahme. Zusammen belegen sie rund 3,9 MB. Der Import nutzt ausschließlich lokale Daten und vergleicht die gelieferten SHA-256-Werte, soweit sie im Katalog stehen.
 
-* Die Angaben aus `reference/village-sounds` und `reference/troop-sounds` bestimmen Varianten, Lautstärke und Tonhöhen. Für Keilerreiter und Lakaien werden weiterhin die Tonaufnahmen von Ruinenritter und Phönix genutzt. Der Schild verwendet den Schutzzauber Ice Block.
+* Die Angaben aus `reference/village-sounds` und `reference/troop-sounds` bestimmen Varianten, Lautstärke und Tonhöhen. Für Keilerreiter und Lakaien werden weiterhin die Tonaufnahmen von Ruinenritter und Phönix genutzt. Eisblock verwendet die Aufnahmen des Zaubers Ice Block.
 * Kanone und Mörser verwenden die Effektlisten aus `reference/cannon` und `reference/mortar`. Die [Ereigniszuordnung](../app/public/kronenkrawall/sound-events.js) folgt dem Blick auf die gewählte Burg oder Insel. Der Host gibt den Mörsereinschlag vor. Direkte Geschosse verwenden dieselbe Flugdauer wie die Animation. Beim Bau einer Mauerreihe genügt ein gemeinsames Signal.
 * [Die Wiedergabe](../app/public/kronenkrawall/audio.js) mischt bis zu 14 Geräusche, verteilt sie im Stereobild und blendet lange Explosionen aus. Ein Angriff auf die eigene Basis löst auch bei entfernter Kamera eine Warnung aus. Auf der Weltkarte spielt die Dorfaufnahme leiser. Das Notensymbol schaltet die Musik separat, der Lautsprecher den gesamten Spielton. Die Einstellungen der Party-Lobby gelten weiterhin.
 * [Ereignistests](../tests/kronenkrawall-audio.test.mjs) prüfen unter anderem wiederholte Netzwerkpakete, Kamerafokus, Bauabbruch und Mörser. Der [Browsertest](../tests/kronenkrawall-audio.cjs) prüft die lokalen Aufnahmen, misst das Ausgangssignal und testet beide Schalter.

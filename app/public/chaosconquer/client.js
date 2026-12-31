@@ -136,7 +136,7 @@ function report(){
   detail:p.dnf?'Aufgabe':s.mode==='teams'?teamName(p.team):'HQ '+(p.seat+1),values:[p.dnf?'DNF':s.score[p.team],p.caps,p.kills]}))
  const setup=()=>send({type:'lobby'})
  podium.present({host:host(),session:false,report:s.report,rows,send,canAdvance:!visitor,meta:'Stahlhafen · '+s.reason,
-  columns:['Sektoren','Erobert','Abschüsse'],again:host()&&setup,againLabel:'Zur Aufstellung',back:()=>party.back(),backLabel:'Zur Lobby',
+  columns:['Sektoren','Erobert','Abschüsse'],again:host()&&setup,againToLobby:true,back:()=>party.back(),
   summary:()=>({label:s.reason,name:s.winner==null?'Unentschieden':s.standings[0].label,info:(s.standings[0]?.score??0)+' Sektoren'}),
   stats:box=>box.append(statistics(['Spieler','HQ','Sektoren','Sektorsekunden'],s.players.map(p=>({values:[p.name,Math.ceil(s.sites[p.seat].hp/15)+'%',p.sectors,Math.floor(p.seconds/20)]}))))})
 }

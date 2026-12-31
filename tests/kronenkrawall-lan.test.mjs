@@ -61,7 +61,7 @@ test('Clan Wars shares one battlefield between twelve human seats and a spectato
  a.send({type:'action',cmd:'up',x:13,y:13,seq:9,round:1})
  await until(()=>all.every(c=>c.state.state.players[0].age===2),1500)
  a.send({type:'action',cmd:'skill',seq:10,round:1})
- await until(()=>all.every(c=>c.state.state.players[0].mana===100))
+ await until(()=>all.every(c=>c.state.state.players[0].mana>=35&&c.state.state.players[0].skill>0&&c.state.state.guards.some(u=>u[1]===0&&u[13]===1)))
  a.send({type:'action',cmd:'spell',k:1,to:0,x:5,y:6,seq:11,round:1})
  await until(()=>all.every(c=>c.state.state.fields.length===1))
  const field=a.state.state.fields[0]

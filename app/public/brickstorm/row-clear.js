@@ -68,7 +68,7 @@ export function drawClear(g,s,flash,age,motion,large,pref){
   const tiles=motion&&flash.tiles?atob(flash.tiles):null
   const waves=[flash.rows,...(flash.cascades||[])]
   const spacing=waves.length>1?Math.min(160,220/(waves.length-1)):0
-  const sprites=spritesFor(s)
+  const sprites=spritesFor(s,pref.blockStyle)
   let offset=0
   for(let i=0;i<waves.length;i++){
     // Fit follow-up pulses into the same server-side effect lifetime.

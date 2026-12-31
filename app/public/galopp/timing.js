@@ -14,8 +14,3 @@ export function beatCue(elapsed,at,interval){
   return {elapsed,hot,pulse,approach:delta<flashMs?approach:0}
 }
 
-// Keep the bolt between the arrows for the flash, even at low refresh
-// rates. Only the outgoing tail accelerates to clear the following mark.
-export function beatDistance(until,interval){
-  return 8*(until>0?until:Math.min(0,until+flashMs)*1.5)/interval
-}

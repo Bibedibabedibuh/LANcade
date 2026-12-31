@@ -1,4 +1,5 @@
-import {lengths,sampleRate,synthesize,warningLevels,warningTicks,signature} from './sfx.js'
+import {intensity} from './contact.js'
+import {crashLevels,detonations,lengths,sampleRate,synthesize,warningLevels,warningTicks,signature} from './sfx.js'
 import {roomScore} from '../room-score.js'
 const track={
   name:'Pressure lock',gain:.76,bpm:166,root:50,scale:'minor',voices:['pulse','synth','chip'],
@@ -6,8 +7,8 @@ const track={
   line:'15..31.2 1..5.23. 6.35..21 3.21.7.. 13.5.7.3 1..2.31. 4.65..13 2-.3.2.. '+
        '1.53a.71 3..56.35 6.57.21. 3.27..35 1-.2.5.7 4.3.15.. 56.75.32 2--.3.2.'
 }
-const levels={...warningLevels,pickup:.51,hit:.57,blast:.78,boost:.46,brake:.46,
-  jump:.47,land:.43,low:.41,up:.36,shield:.49,activate:.45,perfect:.45}
+const levels={...crashLevels,...warningLevels,freefall:.5,scrape:.32,cityCrash:.75,forgeCrash:.75,plasmaCrash:.75,pickup:.51,hit:.57,blast:.78,boost:.46,brake:.46,
+  jump:.43,jumpGap:.56,land:.4,landGap:.55,landHard:.45,low:.41,up:.36,shield:.49,activate:.45,perfect:.45}
 
 // Energy is also granted for close passes and flawless sectors. Keep the
 // pickup timbre and pitch exclusive to the 2 / 5 / 10 point cells.
@@ -87,7 +88,7 @@ export function audio(){
       if(fxMuted)for(const source of voices)source.stop()
     }
   }
-  function effect(kind,value=5,destination=fx,offset=0){
+  function effect(kind,value=kind.startsWith('land')?1:5,destination=fx,offset=0,spatial=null){
     if(!ctx||closed||!active||!wantsFX()||!Object.hasOwn(levels,kind))return
     if(!samples.has(kind))cache(kind,synthesize(kind))
     if(voices.size>=12){
@@ -97,22 +98,88 @@ export function audio(){
     const now=ctx.currentTime,src=ctx.createBufferSource(),amp=ctx.createGain()
     src.buffer=samples.get(kind)
     if(kind==='pickup')src.playbackRate.value=value>=10?1.19:value>=5?1:.86
-    amp.gain.value=levels[kind]
+    const hit=kind.startsWith('land')?value:1
+    amp.gain.value=levels[kind]*Math.min(1.2,hit)
+    if(hit!==1)src.playbackRate.value=1-.11*(hit-1)
+    const start=now+(spatial?.delay||0)
+    if(spatial){
+      amp.gain.value*=spatial.gain
+      src.playbackRate.value=spatial.rate
+      if(spatial.fly)src.playbackRate.exponentialRampToValueAtTime(spatial.rate*.65,start+.31)
+    }
+    const gainTarget=amp.gain.value
     src.connect(amp);amp.connect(destination)
     voices.add(src)
     src.onended=()=>{voices.delete(src);src.disconnect();amp.disconnect()}
     // A late preview joins at the current phase instead of delaying the pass.
-    if(offset){amp.gain.setValueAtTime(0,now);amp.gain.linearRampToValueAtTime(levels[kind],now+.008)}
-    src.start(now,offset)
+    if(offset){amp.gain.setValueAtTime(0,now);amp.gain.linearRampToValueAtTime(gainTarget,now+.008)}
+    src.start(start,offset)
     // Let the transient and the sustained midrange clear the soundtrack.
     // Always return to unity, including with overlapping pad and item cues.
-    const strong=kind==='blast'||kind==='hit'||kind==='boost'||kind==='brake'
+    const shaft=detonations.includes(kind)||spatial?.strong
+    const strong=shaft||kind==='blast'||kind==='hit'||kind==='boost'||kind==='brake'
     if(strong||((kind==='pickup'||kind==='shield'||kind==='perfect'||kind==='activate')&&now>=duckUntil)){
       duckUntil=Math.max(duckUntil,now+lengths[kind]*.22)
       const gain=bed.gain
       gain.cancelScheduledValues(now)
-      gain.setTargetAtTime(kind==='blast'?.84:strong?.89:.94,now,.013)
+      gain.setTargetAtTime(shaft?.67:kind==='blast'?.84:strong?.89:.94,now,.013)
       gain.setTargetAtTime(1,duckUntil,.129)
+    }
+    return amp.gain
+  }
+  let impact,fragments,echoUntil=0,echo=0
+  const heard=new Map()
+  function collision(p,t,tunnel=0,reduced=false){
+    const c=p?.contact
+    if(!c||!ctx||closed||!active||!wantsFX()||heard.get(p.id)===c.at)return
+    const age=t-c.at
+    if(age<0||age>14)return
+    heard.set(p.id,c.at)
+    const now=ctx.currentTime,late=age/60
+    const pan=.62*c.pan+.104*c.side,k=intensity(c)
+    const rate=(1+((c.seed&15)-7)*.006)*(c.sector===1?.93:c.sector===2?1.06:1)
+    impact.pan.setValueAtTime(pan,now)
+    fragments.pan.cancelScheduledValues(now)
+    fragments.pan.setValueAtTime(.32*pan,now)
+    fragments.pan.linearRampToValueAtTime(c.side*.87,now+.36)
+    if(c.level==='near'){
+      effect('passing',5,fragments,late,{gain:1,rate,fly:true})
+      return
+    }
+    echoUntil=now+.57;echo=.24*tunnel
+    const fatal=c.level==='fatal',graze=c.level==='graze'
+    const material=c.high&&c.material==='alloy'?'glass':c.material
+    effect(graze?'brush':'strike'+material,5,impact,Math.max(0,late-.05)*rate,
+      {rate,gain:.45+.5*k,strong:!graze})
+    if(c.guard)effect('hexBreak',5,fx,late,{gain:.91,rate:1})
+    if(fatal){
+      const delay=(c.type==='collapse'?(reduced?17:20.9):(reduced?5:7.8))/60
+      // The sector sample has its own pressure front at +140 ms.
+      const offset=delay-.14-late
+      effect(detonations[c.sector],5,fx,Math.max(0,-offset),{delay:Math.max(0,offset),gain:.9,rate:1})
+    }
+    if(!graze)effect(c.high&&material!=='glass'?'strikeglass':'debrisFly',5,fragments,
+      Math.max(0,late-.091),{gain:.52*k,delay:Math.max(0,.091-late),rate:rate*1.21,fly:true})
+  }
+  let dropId,dropExit,falling,scraped,detonated
+  function descent(f,p){
+    if(!f&&dropId==null)return
+    if(!f||dropId!==p.id||dropExit!==p.exit){
+      if(falling&&ctx&&!closed)falling.setTargetAtTime(0,ctx.currentTime,.009)
+      falling=null;dropId=f?p.id:null;dropExit=f?p.exit:null;scraped=detonated=false
+    }
+    if(!f||closed||!ctx||!active||!wantsFX())return
+    if(f.age<0&&!falling&&f.t<30){
+      falling=effect('freefall',5,fx,f.t/60)
+    }
+    if(falling&&f.age>=-6)falling.setTargetAtTime(.006,ctx.currentTime,.008)
+    if(!scraped&&f.scrape>=0&&f.scrape<6&&f.age<0){
+      scraped=true
+      effect('scrape')
+    }
+    if(f.age>=0&&!detonated&&f.age<26){
+      detonated=true
+      effect(detonations[f.sector],5,fx,f.age/60)
     }
   }
   function unlock(){
@@ -164,11 +231,15 @@ export function audio(){
       rush.connect(slip);slip.connect(jet);jet.connect(pan);pan.connect(fx)
       // Two early reflections without a feedback loop or convolution.
       wet=ctx.createGain();wet.gain.value=0;wet.connect(fx)
+      impact=ctx.createStereoPanner();fragments=ctx.createStereoPanner()
+      impact.connect(fx);fragments.connect(fx)
+      const reflection=ctx.createGain();reflection.gain.value=.43
+      impact.connect(reflection);fragments.connect(reflection)
       for(const s of [-1,1]){
         const delay=ctx.createDelay(.1),wall=ctx.createStereoPanner()
         delay.delayTime.value=s<0?.039:.067;wall.pan.value=.78*s
         vol.connect(delay);air.connect(delay);jet.connect(delay)
-        delay.connect(wall);wall.connect(wet)
+        reflection.connect(delay);delay.connect(wall);wall.connect(wet)
       }
       flyby=ctx.createOscillator();flyby.type='triangle'
       pass=ctx.createGain();pass.gain.value=0;side=ctx.createStereoPanner()
@@ -194,14 +265,15 @@ export function audio(){
   }
   for(const name of ['keydown','pointerdown'])addEventListener(name,unlock)
   document.addEventListener('visibilitychange',sync)
-  return {beep,effect,approach,unlock,route(side,locked){
+  return {beep,effect,approach,unlock,descent,collision,route(side,locked){
       if(side<0)beep(540,locked?.29:.16,locked?1080:810,side,'sine')
       else beep(locked?247:365,locked?.19:.115,locked?1240:915,side)
     },set(on){
       if(on&&!active&&count)current=(current+1)%count
+      if(!on){heard.clear();echoUntil=0}
       active=on;sync()
     },toggle(){enabled=!enabled;sync();return enabled},
-    speed(v,drive=0,steer=0,tunnel=0,d=0,approach=-90,passingSide=0,branch=0,shot){
+    speed(v,drive=0,steer=0,tunnel=0,d=0,approach=-90,passingSide=0,branch=0,shot,glide=0){
       if(!engine||closed)return
       if(muted===wantsMusic()||fxMuted===wantsFX())sync()
       const now=ctx.currentTime,power=Math.min(1,v/720)
@@ -212,11 +284,11 @@ export function audio(){
       const sweep=shot?.pass||0,across=shot?.pan||0
       const doppler=sweep?1-.32*Math.sign(shot.direction||1)*across*Math.sqrt(sweep):1
       const beat=doppler*(1+.009*Math.sin(now*7.2)+.007*Math.sin(now*14.19))
-      bass.setTargetAtTime((44+30*load+drive*8-(outer?6:0))*beat,now,.067)
-      engine.frequency.setTargetAtTime((154+402*load+drive*75)*beat,now,.043)
+      bass.setTargetAtTime((44+30*load+drive*8-glide*8-(outer?6:0))*beat,now,.067)
+      engine.frequency.setTargetAtTime((154+402*load+drive*75+glide*116)*beat,now,.043)
       fan.setTargetAtTime((gallery?432+186*load:353+763*load+drive*138)*beat,now,.055)
-      vol.gain.setTargetAtTime(running?.183+.045*power+.042*boost-.049*brake:0,now,.043)
-      wet.gain.setTargetAtTime(running?(gallery?.37:outer?.035:.29*tunnel):0,now,.048)
+      vol.gain.setTargetAtTime(running?.183+.045*power+.042*boost-.049*brake-.079*glide:0,now,.043)
+      wet.gain.setTargetAtTime(running?Math.max(.21*glide,gallery?.37:outer?.035:.29*tunnel):active&&!fxMuted&&now<echoUntil?echo:0,now,.048)
       jet.gain.setTargetAtTime(running?.22*Math.max(sweep,Math.abs(steer)):0,now,.024)
       pan.pan.setTargetAtTime(.82*(sweep?across:steer),now,.021)
       // Reuse the fly-by voice between warnings. A traffic cue always wins.
@@ -227,8 +299,8 @@ export function audio(){
       flyby.frequency.setTargetAtTime(trackside?350*doppler:plant?109-58*phase:357+193*Math.tanh(approach/4),now,.016)
       pass.gain.setTargetAtTime(running?(trackside?.14*sweep:plant?.047/(1+36*phase**2):Math.abs(approach)<30?.143*proximity:0):0,now,.021)
       side.pan.setTargetAtTime(trackside?across:plant?.74*Math.sin(d*.09817):.73*passingSide,now,.036)
-      wind.frequency.setTargetAtTime((410+power*1220+drive*376)*(gallery?.64:outer?1.14:1),now,.046)
-      air.gain.setTargetAtTime(running?(.048+.081*power+.12*boost-.03*brake+.027*Math.cos(d*.14))*(gallery?.51:outer?1.24:1):0,now,.045)
+      wind.frequency.setTargetAtTime((410+power*1220+drive*376+glide*630)*(gallery?.64:outer?1.14:1),now,.046)
+      air.gain.setTargetAtTime(running?(.048+.081*power+.12*boost-.03*brake+.092*glide+.027*Math.cos(d*.14))*(gallery?.51:outer?1.24:1):0,now,.045)
     },
     close(){closed=true
       worker?.terminate();samples.clear();voices.clear()

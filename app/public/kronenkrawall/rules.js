@@ -1,4 +1,4 @@
-import {quotes,output,troops} from './balance-data.js'
+import {quotes,output,troops,buildingHP} from './balance-data.js'
 export const MAX=12, SIZE=28, C=13, MID=(SIZE-1)/2
 export const tileSize=(w,h)=>Math.min(w/(2*SIZE+4),h/(1.08*SIZE+3))
 // Presentation time in milliseconds for direct projectiles, shared by sound and drawing.
@@ -13,12 +13,12 @@ export const modes={
 export const defaults={mode:'crown',minutes:30,theme:0,wealth:1,speed:1,protect:1,heroes:true,magic:true,events:true,assist:true}
 export const colors=['#45baff','#fa574f','#fdba3b','#71d748','#d48bfa','#2cd4b7','#ef70ab','#8b8dff','#ff8758','#c1ef63','#e8d2a6','#a5dfff']
 export const ages=['Siedlung|Settlement','Dorf|Village','Stadt|Town','Festung|Fortress','Imperium|Empire']
-export const heroes=['Königin · Angriff|Queen · Attack','Paladin · Schutz|Paladin · Shield','Erzmagier · Mana|Wizard · Mana','Waldläuferin · Tempo|Ranger · Speed','Barbar · Sturm|Barbarian · Assault','Händlerin · Ertrag|Trader · Income','Ingenieur · Türme|Engineer · Towers','Nekromant · Heilung|Necromancer · Heal']
+export const heroes=['Königin · Tarnung|Queen · Cloak','Paladin · Wut|Paladin · Rage','Erzmagier · Foliant|Wizard · Tome','Waldläuferin · Wurfschild|Ranger · Seeking Shield','Barbar · Wut|Barbarian · Rage','Händlerin · Wurfschild|Trader · Seeking Shield','Ingenieur · Foliant|Engineer · Tome','Nekromant · Dunkle Kugel|Necromancer · Dark Orb']
 export const heroXp=p=>(p.journeyXp||0)+p.kills+p.conquests*12+p.raids*20+Math.max(0,p.age-2)*30
 export const heroLevel=p=>Math.min(5,1+Math.floor(heroXp(p)/60))
 export const sites=['Königsfestung|Crown keep','Goldinsel|Gold island','Königswald|Royal wood','Weizenbucht|Wheat bay','Runenschrein|Rune shrine']
 export const events=['Goldfieber|Gold fever','Erntefest|Harvest','Manasturm|Mana storm','Holzhandel|Timber trade','Rückenwind|Tailwind']
-export const spells=['Feuerball|Fireball','Heilung|Heal','Frost|Frost','Beben|Quake','Raserei|Frenzy','Schild|Shield']
+export const spells=['Blitz|Lightning','Heilung|Heal','Frost|Freeze','Beben|Earthquake','Raserei|Rage','Eisblock|Ice Block']
 export const orders=['Sturm|Assault','Plündern|Raid','Türme|Towers','Jagd|Hunt','Auto']
 export const tech=['Waffen|Weapons','Panzer|Armour','Ertrag|Yield']
 // LAN ages, footprints and gold/timber mix. Where the archive has an equivalent,
@@ -27,33 +27,34 @@ const families=['townhall','goldmine','collector','collector','barracks',null,nu
  'archertower','cannon',null,'spellfactory','laboratory',null,null,'wizardtower',
  'wall',null,'bomb','camp','goldstorage','airdefense',null,'mortar']
 const five=n=>Math.round(n/5)*5
-// Gold, timber, age, base health, limit per kingdom, purpose
+// Gold, timber, age, limit per kingdom, purpose. Insert source HP in the public tuple below.
 export const buildings=[
- ['Burg|Keep',140,100,1,1250,1,'Nächstes Zeitalter|Next age'],
- ['Goldmine|Mine',50,75,1,240,3,'Gold fördern|Produce gold'],
- ['Sägewerk|Sawmill',80,35,1,240,3,'Holz sägen|Produce timber'],
- ['Hof|Farm',55,50,1,210,3,'Nahrung ernten|Produce food'],
- ['Kaserne|Barracks',80,70,1,350,2,'Fußvolk ausbilden|Train infantry'],
- ['Schießplatz|Range',85,90,1,280,2,'Bogenschützen|Train archers'],
- ['Stall|Stable',110,95,2,360,2,'Reiterei|Train cavalry'],
- ['Werkstatt|Workshop',145,100,3,360,2,'Belagerung|Siege engines'],
- ['Wachturm|Watchtower',65,80,1,440,5,'Schnelle Pfeile|Rapid arrows'],
- ['Kanone|Cannon',135,90,2,500,3,'Schwere Geschosse|Heavy shells'],
- ['Magiergilde|Mage guild',170,130,3,350,2,'Magier und Drachen|Mages and dragons'],
- ['Tempel|Temple',115,130,3,300,2,'Mana und Heiler|Mana and healers'],
- ['Schmiede|Forge',120,125,2,340,1,'Forschung freischalten|Unlock research'],
- ['Wunder|Wonder',850,650,5,820,1,'Halten und Ruhm ernten|Hold for glory'],
- ['Markt|Market',100,65,3,270,1,'Holz gegen Gold|Trade wood for gold'],
- ['Runenturm|Rune tower',190,155,4,360,2,'Bonus gegen robuste Ziele|Bonus against tough targets'],
- ['Mauer|Wall',4,14,1,290,40,'Blockiert den Weg|Blocks the path'],
- ['Tor|Gate',12,25,1,365,6,'Verstärkter Durchgang|Reinforced gateway'],
- ['Falle|Trap',40,45,3,60,8,'Verzögerte Explosion|Delayed blast'],
- ['Heerlager|Army camp',95,100,1,320,4,'Mehr Truppen|Larger armies'],
- ['Lagerhaus|Storehouse',80,60,2,310,3,'Mehr Vorräte|Higher storage'],
- ['Flak|Flak',105,90,4,330,3,'Gegen Flugtruppen|Anti-air'],
- ['Bauhütte|Builder',110,115,2,240,2,'Weiterer Bauauftrag|Another build slot'],
- ['Mörser|Mortar',150,155,4,395,3,'Flächenschaden|Splash damage']
-].map(([name,gold,wood,...rest],k)=>{
+ ['Burg|Keep',140,100,1,1,'Nächstes Zeitalter|Next age'],
+ ['Goldmine|Mine',50,75,1,3,'Gold fördern|Produce gold'],
+ ['Sägewerk|Sawmill',80,35,1,3,'Holz sägen|Produce timber'],
+ ['Hof|Farm',55,50,1,3,'Nahrung ernten|Produce food'],
+ ['Kaserne|Barracks',80,70,1,2,'Fußvolk ausbilden|Train infantry'],
+ ['Schießplatz|Range',85,90,1,2,'Bogenschützen|Train archers'],
+ ['Stall|Stable',110,95,2,2,'Reiterei|Train cavalry'],
+ ['Werkstatt|Workshop',145,100,3,2,'Belagerung|Siege engines'],
+ ['Wachturm|Watchtower',65,80,1,5,'Schnelle Pfeile|Rapid arrows'],
+ ['Kanone|Cannon',135,90,2,3,'Schwere Geschosse|Heavy shells'],
+ ['Magiergilde|Mage guild',170,130,3,2,'Magier und Drachen|Mages and dragons'],
+ ['Tempel|Temple',115,130,3,2,'Mana und Heiler|Mana and healers'],
+ ['Schmiede|Forge',120,125,2,1,'Forschung freischalten|Unlock research'],
+ ['Wunder|Wonder',850,650,5,1,'Halten und Ruhm ernten|Hold for glory'],
+ ['Markt|Market',100,65,3,1,'Holz gegen Gold|Trade wood for gold'],
+ ['Runenturm|Rune tower',190,155,4,2,'Bonus gegen robuste Ziele|Bonus against tough targets'],
+ ['Mauer|Wall',4,14,1,40,'Blockiert den Weg|Blocks the path'],
+ ['Tor|Gate',12,25,1,6,'Verstärkter Durchgang|Reinforced gateway'],
+ ['Falle|Trap',40,45,3,8,'Verzögerte Explosion|Delayed blast'],
+ ['Heerlager|Army camp',95,100,1,4,'Mehr Truppen|Larger armies'],
+ ['Lagerhaus|Storehouse',80,60,2,3,'Mehr Vorräte|Higher storage'],
+ ['Flak|Flak',105,90,4,3,'Gegen Flugtruppen|Anti-air'],
+ ['Bauhütte|Builder',110,115,2,2,'Weiterer Bauauftrag|Another build slot'],
+ ['Mörser|Mortar',150,155,4,3,'Flächenschaden|Splash damage']
+].map(([name,gold,wood,age,limit,purpose],k)=>{
+ const rest=[age,buildingHP[k][0],limit,purpose]
  const value=quotes[families[k]]?.[0][0]
  if(!value)return [name,gold,wood,...rest]
  const total=five(105*(value/150)**.16)
@@ -67,20 +68,18 @@ export const plots=[[18,7],[7,10],[9,20],[20,17]]
 export const firstSquad=5
 export const established=p=>p.progress>foundation.length
 export const council=p=>p.age>=2
-// Two-thirds power compresses housing for the smaller army camps. Keep both
-// health and sustained output proportional to the new footprint. Siege engines
-// use their own budget because web-coc limits their count separately.
+// LAN housing affects camp space only. Combat stats are per individual.
 function unit(source,name,facility,age,food,gold,engineSlots){
- const [space,hp,dps,ms,bonus,speed,reach,first,count,delay]=troops[source]
+ const [space,hp,dps,ms,bonus,speed,reach,first,count,delay,radius,death,deathRadius,heroScale,noHeal,decay,decayMs]=troops[source]
  const slots=engineSlots??Math.ceil(space**(2/3))
- const scale=engineSlots?engineSlots/90:slots/space
  // Only burst weapons round the gap between volleys to the source's 64 ms clock.
  const seconds=value=>(count>1?Math.ceil(value/64)*64:value)/1000
  const interval=seconds(ms)+(count-1)*delay/1000
- const hit=Math.round(Math.abs(dps)*interval*scale*(source==='Flame Flinger'?3:1))
- return [name,facility,age,food,gold,Math.round(hp*scale),hit,reach/100,speed/100,slots,interval,bonus,seconds(first),count,delay/1000]
+ const hit=Math.abs(dps)*interval
+ return [name,facility,age,food,gold,hp,hit,reach/100,speed/100,slots,interval,bonus,seconds(first),count,delay/1000,
+  {dps:Math.abs(dps),radius,death,deathRadius,heroScale,noHeal:!!noHeal,decay,decayTime:decayMs/1000}]
 }
-// Name, facility, age, bread, gold, HP, damage/heal per cycle, range, speed, housing, cycle, target bonus, first hit, shots, spacing.
+// Name, facility, age, bread, gold, HP, damage/heal per cycle, range, speed, housing, cycle, target bonus, first hit, shots, spacing, combat details.
 export const units=[
  unit('Barbarian','Miliz|Militia',4,1,9,2),
  unit('Giant','Schildwache|Guards',4,2,27,6),
@@ -99,7 +98,7 @@ export const housing=reserve=>reserve.reduce((n,count,k)=>n+count*units[k][9],0)
 export function occupied(s,p){
  let used=housing(p.reserve)
  for(const q of p.queue)used+=q.n*units[q.k][9]
- for(const u of s.groups)if(u.i===p.i&&u.hero==null)used+=u.n*units[u.k][9]
+ for(const u of s.groups)if(u.i===p.i&&u.hero==null&&!u.summon)used+=u.n*units[u.k][9]
  return used
 }
 // One more distinct completed building of this age advances one row.
@@ -177,7 +176,7 @@ export function production(s,p,k){
  if(!rate&&!established(p))return 0
  const island=s.sites[k].owner===p.i ? .8 : 0
  const event=[-1,0,3,1][k]===s.event?2:1
- const boost=(1+p.tech[2]*.18)*(p.hero===5&&p.boost>s.t?2:1)
+ const boost=1+p.tech[2]*.18
  return ((rate||s.speed.income*.18)+s.speed.income*island)*event*boost*(s.t>=s.speed.time*.75?1.3:1)
 }
 // The host and the training cards use the same facility speed and capacity.
@@ -193,18 +192,81 @@ export function training(p,speed,k,requested,used){
   p.food<food*Math.max(1,n)?'food':p.gold<gold*Math.max(1,n)?'gold':''
  return {facility,n,max,food:n*food,gold:n*gold,duration,reason}
 }
-export const health=(k,l)=>Math.round(buildings[k][4]*(1+.42*(l-1)))
-// Siege has a single defender. Coordinated armies encounter more resistance
-// early on, falling toward the square-root ratio as the match progresses.
-export function siegeArmor(s){
- const attackers=s.players.length-1
- // Multiple simultaneous hero activations increase burst damage in large sieges.
- const short=Math.max(0,1-(s.speed.cap-60)/100)
- const scale=(1+(s.speed.cap-60)/420)*(1+(attackers-1)*(.02+(s.r?.heroes??s.settings?.heroes?short*.014:0)))
- // One set of weapons must cover several independent armies. Scale the
- // defender's resistance with the extra camp capacity, not its firing rate.
- const pressure=1+(attackers-1)*(s.speed.cap/200)
- return 1+(attackers**(1-.5*s.t/s.speed.time)-1)*scale*pressure
+export const health=(k,l=1)=>buildingHP[k][l-1]
+// Disconnected seats count during the reconnect grace period. A permanent
+// departure removes its share of the defender's multiplayer bonuses.
+export function siegeAttackers(s){
+ if((s.r??s.settings).mode!=='siege')return 0
+ return s.players.reduce((n,p,i)=>i&&!p.dnf&&!p.out?n+1:n,0)
+}
+export const siegeFinale=s=>s.speed.time*.75
+// The first army needs a real opening defence even when there is no ally.
+// In small rooms the remaining armies rarely arrive together. Four or five
+// attackers can still combine their opening waves in the shortest rounds.
+function siegePressure(attackers,minutes,progress){
+ if(attackers===1){
+  const opening=Math.min(1,progress/.45)
+  const length=Math.min(1,(minutes-10)/20)
+  return 1.8-(.5-.25*length)*opening
+ }
+ if(attackers>5)return attackers
+ const rally=attackers>=4?.35*Math.max(0,(25-minutes)/15):0
+ return attackers+(rally-.15)*(attackers-1)
+}
+// From five attacking armies onward, follow-up waves can keep the
+// defender under siege through an entire upgrade. Only the keep needs
+// this additional protection. It tapers around the existing 30-minute
+// camp cap, then again in long games with more time to recover.
+function siegeKeepBonus(attackers,minutes){
+ if(attackers<5)return 0
+ const maximum=Math.min(7,attackers-1)/10
+ const weight=minutes<=25?Math.min(1,(minutes-10)/10):
+  minutes<=30?1-(minutes-25)*.15:
+  minutes<=35?.25+(minutes-30)*.1:
+  .75-Math.max(0,minutes-45)/30
+ return maximum*weight
+}
+export function siegeArmor(s,k){
+ const attackers=siegeAttackers(s)
+ if(!attackers)return 1
+ // A single army has no allied follow-up. Let the same camp bonus
+ // build up to 130 places (35 minutes) in a duel, 116 (30) in groups.
+ const campLimit=attackers===1?130:116
+ const capacity=Math.min(1,(s.speed.cap-60)/(campLimit-60))**2.5
+ const allowance=12.5+34.5*capacity
+ const progress=s.t/s.speed.time
+ const start=siegeFinale(s)
+ const finale=Math.max(0,(s.t-start)/(s.speed.time-start))
+ // Short rounds leave fewer waves to exploit the final assault.
+ const erosion=attackers===1?.6:.6-.3*capacity
+ const minutes=s.speed.time/60
+ const pressure=siegePressure(attackers,minutes,progress)
+ const armor=1+(pressure**(1-.5*progress)-1)*allowance*(1-erosion*finale)
+ return k===0?armor*(attackers+1)*(1+siegeKeepBonus(attackers,minutes)):armor
+}
+// Long duel upgrades may span several enemy waves. Only the garrison
+// resumes early. The new keep level still requires the entire build time.
+// The first upgrade still leaves only the starting keep's 400 HP.
+export function duelPauseLimit(speed,level){
+ if(level===1)return 60
+ if(level===2)return 90
+ // Mid-length duels need room for a follow-up wave during the last
+ // two upgrades. Taper the extra downtime over three minutes per side.
+ const minutes=speed.time/60
+ const distance=Math.min(Math.abs(minutes-25),Math.abs(minutes-35))
+ return 90+25*Math.max(0,3-distance)
+}
+export function garrisonReadyAt(s,b){
+ if(!b.until)return 0
+ if(b.k||!b.job||b.repair||siegeAttackers(s)!==1)return b.until
+ return b.until-Math.max(0,buildSeconds(s.speed,0,b.l)-duelPauseLimit(s.speed,b.l))
+}
+// Earthquake retains its existing multiplayer rule, including full damage
+// against the keep in a duel. The troop resistance above never affects it.
+export function keepProtection(s,i,k){
+ if(i||k)return 1
+ const attackers=siegeAttackers(s)
+ return attackers>1?attackers+1:1
 }
 export const side=(mode,i)=>mode==='team'?i%2:mode==='siege'?+(i!==0):mode==='horde'?0:i
 export function limits(p,r){

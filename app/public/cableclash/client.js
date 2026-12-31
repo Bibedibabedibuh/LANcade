@@ -183,7 +183,7 @@ function results(report=state.report){
     detail:goal,values:[p.length,p.collected,p.points]}))
   podium.present({rows,report,host,session:state.session,canAdvance:!!me&&!me.dnf,send,
     columns:['Endlänge','Gesammelt','Punkte'],meta:goal,
-    again:host&&start,back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Zum Switch':'Zur Lobby',
+    again:host&&start,back:host?()=>send({type:'lobby'}):()=>party.back(),
     description,
     stats:box=>{
       if(timing.samples.length){

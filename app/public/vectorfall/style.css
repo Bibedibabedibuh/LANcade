@@ -5,6 +5,8 @@ body[data-ui=vectorfall]{margin:0;background:#111822;color:white;overflow:hidden
 #flight{background:#030710}
 #flight,#race,#instruments{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 #instruments{font:700 clamp(12px,1.52vw,24px)/1.1 Arial,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 2px 3px #10101e;background:linear-gradient(#09131fb8,transparent 19%,transparent 80%,#09131fd9);pointer-events:none}
+#instruments .bottom,#instruments .top.left,#instruments .top.right,#drive{transition:opacity .18s ease-out}
+#instruments.vf-falling .bottom,#instruments.vf-falling .top.left,#instruments.vf-falling .top.right,#instruments.vf-falling #drive{opacity:.08}
 #instruments .top,#instruments .bottom{position:absolute;padding:10px 16px;max-width:31%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #instruments .top{top:2%}
 #instruments .bottom{bottom:2%}
@@ -68,6 +70,11 @@ body[data-ui=vectorfall]{margin:0;background:#111822;color:white;overflow:hidden
 #instruments [hidden],#instruments:has(#camera:not([hidden])) #velocity{display:none!important}
 #instruments:has(#camera:not([hidden])) .bottom.right{max-width:32%}
 #instruments .bottom.right small,#instruments #callsign{overflow:hidden;text-overflow:ellipsis;display:block}
+#skipBots{position:absolute;pointer-events:auto;left:50%;transform:translateX(-50%);bottom:max(15%,calc(3% + 3.2em));white-space:nowrap;background:#091423f7;color:#ffdd73;border:1px solid #f5ce21;border-radius:4px;padding:.56em .9em;font:inherit;font-size:.86em;cursor:pointer}
+#skipBots:hover,#skipBots:focus-visible{background:#243c57}
+#skipBots:disabled{color:#c3d1df;cursor:default}
+#instruments:has(#skipBots:not([hidden])) #drive{display:none}
+@media(max-width:550px){#skipBots{bottom:27%}}
 #camera,#followNow{position:absolute;bottom:3%;pointer-events:auto}
 #camera{display:flex;gap:3px;white-space:nowrap;align-items:stretch}
 #camera button,#followNow{background:#111c2af5;border:1px solid #6889a4;color:white;font:inherit;font-size:.86em;padding:.6em;min-width:2.6em;min-height:2.6em;cursor:pointer}

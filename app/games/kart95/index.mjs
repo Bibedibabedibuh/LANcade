@@ -78,7 +78,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     const state={revision:++revision,phase,session,max,hostId:host.id,round,heat,cup,attempts:null,retry:false,settings,report:podium.snapshot(),
       ...(botsRemaining()?{botFinish:race.fastForward?'running':'available'}:{}),
       ...(series()&&next?{nextTrack:next.track,pickTrack:next.picking,ballot:next.ballot}:{}),
-      ...(race?.cupBoard?{cupBoard:race.cupBoard}:{}),
+      ...(race?.cupBoard?{cupBoard:race.cupBoard}:{}),baseResult:race?.baseResult,
       ...(race?.teams?.length?{teams:race.teams}:{}),...(next&&race?.awards?{awards:race.awards}:{}),
       ...(race?raceFrame(race):{players:field()||roster()}),next:!!next,nextMs:next?Math.max(0,Math.round(nextAt-clock())):undefined}
     const data=JSON.stringify({type:'state',state},(_,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*10000)/10000:v)
@@ -191,8 +191,8 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     }
     publishResults(players)
   }
-  function rankCup(players){
-    const compare=lanCupOrder(cup)
+  function rankCup(players,table=cup){
+    const compare=lanCupOrder(table)
     const sorted=players.slice().sort((a,b)=>compare(a,b)||a.gridRank-b.gridRank||a.n-b.n)
     for(const [i,p] of sorted.entries())p.rank=p.dnf?null:i+1
   }
@@ -200,7 +200,16 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     phase='finished'
     const eligible=players.filter(p=>!p.dnf)
     for(const p of eligible)p.gain=Math.max(0,p.gridRank-p.rank)
-    const reel=options.mode!=='trial'&&eligible.length
+    if(race.awards?.length){
+      const base=players.map(p=>({...p,points:p.points-(p.bonus||0),bonus:0}))
+      if(race.teams?.length)raceScores(base)
+      else if(options.mode==='cup'||series()){
+        const points=new Map(base.map(p=>[p.id,p.points]))
+        rankCup(base,cup.map(row=>({...row,points:points.get(row.id)??row.points})))
+      }
+      race.baseResult=base.map(({id,rank,teamRank,points})=>({id,rank,teamRank,points}))
+    }
+    const reel=!race.baseResult&&options.mode!=='trial'&&eligible.length
     podium.begin(players.length,race.awards??honors(eligible,[['hits','Volltreffer','Meiste Treffer'],['gain','Aufholjagd','Gewonnene PlÃ¤tze']]),broadcast,reel?3200+(race.cupBoard?cupBoardMs:0):0)
     broadcast()
     if(options.mode!=='trial'&&options.mode!=='arena'){

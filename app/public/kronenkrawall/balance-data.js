@@ -1,5 +1,32 @@
 // Generated from web-coc by tools/clan-wars-balance.py. Do not edit by hand.
 export const footprints=[4, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 1, 4, 3, 3, 2, 3]
+export const buildingHP=[
+ [400, 800, 1600, 2000, 2400], // townhall
+ [75, 150, 300], // goldmine
+ [75, 150, 300], // collector
+ [75, 150, 300], // collector
+ [100, 200, 250], // barracks
+ [100, 200, 250], // barracks
+ [100, 200, 250], // barracks
+ [1000, 1100, 1200], // workshop
+ [380, 420, 460], // archertower
+ [300, 360, 420], // cannon
+ [500, 550, 600], // laboratory
+ [425, 470, 520], // spellfactory
+ [700, 800, 900], // blacksmith
+ [600, 1200, 1800], // clancastle
+ [150, 300, 450], // goldstorage
+ [4747, 5050, 5353], // monolith
+ [100, 200, 400], // wall
+ [100, 200, 400], // wall
+ [1, 1, 1], // bomb
+ [100, 150, 200], // camp
+ [150, 300, 450], // goldstorage
+ [800, 850, 900], // airdefense
+ [250, 1000, 1300], // builder
+ [400, 450, 500], // mortar
+]
+export const firePool={"radius": 2.5, "pulses": 75, "delay": 0.5, "linger": 0.5, "interval": 0.4, "hit": 1, "wall": 25, "dps": 80}
 // Normal weapons, LAN levels 1 to 3. Distances in tiles, times in seconds.
 export const weapons={
  8:{"targets":"both","range":10.0,"minRange":0.0,"splash":0.0,"rate":0.5,"dps":[11.0,15.0,19.0],"windup":0.20833333333333334},
@@ -36,17 +63,18 @@ export const output={
  collector:[200.0, 400.0, 800.0],
 }
 // Housing, HP, DPS, ms, target multiplier, speed and range in 1/100 tiles, first hit ms, burst count and gap ms.
+// Then splash, death damage and radius, hero multiplier, heal immunity, HP decay and interval ms.
 export const troops={
- 'Barbarian':[1, 45, 9, 1000, 1, 220, 40, 1000, 1, 0],
- 'Giant':[5, 400, 12, 2000, 1, 150, 100, 1500, 1, 0],
- 'Archer':[1, 22, 8, 1000, 1, 300, 350, 1000, 1, 0],
- 'Hog Rider':[5, 270, 60, 1000, 1, 300, 60, 1000, 1, 0],
- 'Goblin':[1, 25, 11, 1000, 2, 400, 40, 1000, 1, 0],
- 'Wall Breaker':[2, 20, 10, 1000, 40, 300, 50, 1000, 1, 0],
- 'Wall Wrecker':[1, 5500, 250, 1300, 10, 150, 150, 750, 1, 0],
- 'Flame Flinger':[1, 1700, 127, 5000, 1, 80, 1005, 4450, 3, 128],
- 'Wizard':[4, 75, 50, 1500, 1, 200, 300, 1500, 1, 0],
- 'Healer':[14, 500, -36, 700, 1, 200, 450, 200, 1, 0],
- 'Minion':[2, 58, 38, 1000, 1, 400, 225, 1000, 1, 0],
- 'Dragon':[20, 1900, 140, 1250, 1, 200, 250, 1250, 1, 0],
+ 'Barbarian':[1, 45, 9, 1000, 1, 220, 40, 1000, 1, 0, 0.0, 0, 0.0, 1.0, 0, 0, 0],
+ 'Giant':[5, 400, 12, 2000, 1, 150, 100, 1500, 1, 0, 0.0, 0, 0.0, 1.0, 0, 0, 0],
+ 'Archer':[1, 22, 8, 1000, 1, 300, 350, 1000, 1, 0, 0.0, 0, 0.0, 1.0, 0, 0, 0],
+ 'Hog Rider':[5, 270, 60, 1000, 1, 300, 60, 1000, 1, 0, 0.0, 0, 0.0, 1.0, 0, 0, 0],
+ 'Goblin':[1, 25, 11, 1000, 2, 400, 40, 1000, 1, 0, 0.0, 0, 0.0, 1.0, 0, 0, 0],
+ 'Wall Breaker':[2, 20, 10, 1000, 40, 300, 50, 1000, 1, 0, 0.8, 6, 1.5, 1.0, 0, 0, 0],
+ 'Wall Wrecker':[1, 5500, 250, 1300, 10, 150, 150, 750, 1, 0, 1.5, 0, 0.0, 1.0, 1, 0, 0],
+ 'Flame Flinger':[1, 1700, 127, 5000, 8.0, 80, 1005, 4450, 3, 128, 1.0, 0, 0.0, 1.0, 1, 17, 1000],
+ 'Wizard':[4, 75, 50, 1500, 1, 200, 300, 1500, 1, 0, 0.3, 0, 0.0, 1.0, 0, 0, 0],
+ 'Healer':[14, 500, -36, 700, 1, 200, 450, 200, 1, 0, 1.5, 0, 0.0, 0.55, 0, 0, 0],
+ 'Minion':[2, 58, 38, 1000, 1, 400, 225, 1000, 1, 0, 0.0, 0, 0.0, 1.0, 0, 0, 0],
+ 'Dragon':[20, 1900, 140, 1250, 1, 200, 250, 1250, 1, 0, 0.3, 0, 0.0, 1.0, 0, 0, 0],
 }

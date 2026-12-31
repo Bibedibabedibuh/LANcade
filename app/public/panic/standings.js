@@ -1,7 +1,6 @@
-import {achievementPoints,showDuration} from '../galaxy/results.js'
+import {achievementPoints} from '../galaxy/results.js'
 
 export const SURVIVAL_BONUS=5000
-export const introDuration=count=>count===1?0:showDuration(count)
 export const titles=[
   ['best','Kettenkönig','Längste Kette',2],
   ['comeback','Comeback Kid','Größten Punkterückstand bis zum Ende aufgeholt'],

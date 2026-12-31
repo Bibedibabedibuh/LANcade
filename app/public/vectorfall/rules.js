@@ -55,7 +55,29 @@ export function chasm(g){
 export const lanes=n=>Array.from({length:n},(_,i)=>i-(n-1)/2)
 export const limit=(x,n)=>clamp(x,-(n-1)/2,(n-1)/2)
 export const snap=(x,n)=>limit(Math.round(x+(n-1)/2)-(n-1)/2,n)
-export const height=p=>p.air?11.2*p.air*(39-p.air)/1521:0
+export const JUMP=39,GLIDE=57
+// Choose the duration once at takeoff, on the same course clock as the gates.
+// In a tight sequence leave time for the next input and its six-tick buffer.
+export function jumpDuration(p,t,block){
+  if(!block)return JUMP
+  const time=courseTime(p,t)
+  const gate=block.gates.find(g=>g.tick>=time)
+  if(!gate||!fall(gate.k)||gate.tick-time>40)return JUMP
+  const after=block.gates[gate.j+1]
+  return after?clamp(Math.floor(after.tick-time)-23,JUMP,GLIDE):GLIDE
+}
+export function height(p){
+  if(!p.air)return 0
+  const u=p.air/(p.jumpTicks||JUMP)
+  // Match the parabola's position and slope, then settle with zero velocity.
+  const tail=Math.max(0,(u-.76)/.24)
+  return 11.2*(1-u)*(u-tail*tail)
+}
+export function jumpPitch(p){
+  if(!p.air)return 0
+  const u=p.air/(p.jumpTicks||JUMP)
+  return .088*Math.cos(Math.PI*u)*smooth(Math.min(1,u*7,(1-u)*3.8))
+}
 // A fork is measured on the pilot's course clock, including pad and crash offsets.
 export const FORK_LOCK=108,FORK_MERGE=690
 export const routeSide=p=>p.branch||p.choice||(p.to>0?1:-1)
@@ -83,14 +105,14 @@ export function move(p,cmd,n,t){
     return
   }
   if(cmd==='down'||cmd==='up')p.low=cmd==='down'
-  if(cmd==='jump'&&!p.low&&(!p.air||p.air>=33))p.lift=t+6
+  if(cmd==='jump'&&!p.low&&(!p.air||p.air>=(p.jumpTicks||JUMP)-6))p.lift=t+6
   if(cmd==='left'||cmd==='right'){p.dir=cmd==='left'?-1:1;p.queue=t+6}
   if(p.queue>=t&&p.x===p.to){
     p.from=p.x;p.sweep=0;p.to=limit(p.to+p.dir,n);p.queue=-1
   }
   if(!p.air&&p.lift>=t&&!p.low){p.air=1;p.lift=-1;p.moves++}
 }
-export function step(p,t,n,v){
+export function step(p,t,n,v,block){
   // Negative ticks belong to the countdown. -1 denotes an empty input buffer.
   if(t<0)return
   if(p.n!==n){
@@ -98,7 +120,12 @@ export function step(p,t,n,v){
   }
   // Manual steering always takes priority over an automatic merge.
   if(p.merge&&p.queue>=t){p.merge=false;p.from=p.x;p.sweep=0;p.to=limit(p.to+p.dir,n);p.queue=-1}
-  if(p.air){p.air+=p.low?3:1;if(p.air>=39)p.air=0}
+  if(p.air){
+    if(p.air===1)p.jumpTicks=jumpDuration(p,t,block)
+    const span=p.jumpTicks||JUMP
+    p.air+=p.low?Math.ceil(3*span/JUMP):1
+    if(p.air>=span){p.air=0;p.jumpTicks=0}
+  }
   move(p,null,n,t)
   if(p.x!==p.to){
     const from=p.from??p.x
@@ -153,7 +180,7 @@ export function sideGate(g,branch){return branch>0&&g?.right?g.right:g}
 // alternates precision gates, the gallery retains a second escape lane.
 function splitGate(g,last){
   const precision=g.j===0||last
-  const alt={...g,cell:g.cell===2||g.upperCell?5:10}
+  const alt={...g,cell:g.cell===2?5:10}
   if(lateral(g.k)){
     alt.pick=alt.target=g.target===0?(last?-1:1):-g.target
     alt.closed=lanes(g.n).filter(x=>x!==alt.target)
@@ -203,8 +230,11 @@ function generate(seed,r,i,backup=false){
       k===1?other.slice(0,2):other
     const cell=event===3?10:[2,5,10][rand(24+j)%3]
     const gate={i,j,k,n,tick,d,v,phase,target,closed,learn,cell,pick:target,hazard}
-    // Only stack on an open landing line. A jump leaves the ground pad unused.
-    if(lateral(k)&&!hazard&&cell<10&&rand(93+j)%3===0)gate.upperCell=10
+    // A single cell per lane and crossing. A high cell replaces the low one.
+    if(lateral(k)&&!hazard&&cell<10&&rand(93+j)%3===0){
+      gate.highCell=true
+      gate.cell=10
+    }
     if(fork)splitGate(gate,j===count-1)
     gates.push(gate)
     if(fall(k)){
@@ -234,7 +264,7 @@ export function validate(block,branch=-1){
         if(p.x===p.to&&p.x!==g.target)move(p,p.x<g.target?'right':'left',g.n,t)
         if(t===g.tick-18)move(p,action(g.k)==='J'?'jump':action(g.k)==='C'?'down':null,g.n,t)
         if(t===g.tick){x0=p.x;y0=height(p)}
-        step(p,t,g.n,g.v)
+        step(p,t,g.n,g.v,block)
       }
       if(crossed(g,p,x0,y0).collision||p.x!==g.target)return false
     }

@@ -1,8 +1,8 @@
-import {C,SIZE,buildings,units,towers,power,health,limits,buildCost,buildSeconds,cost,training,
+import {C,SIZE,buildings,units,towers,power,health,limits,buildCost,buildSeconds,cost,training,siegeAttackers,siegeFinale,
  housing,occupied,foundation,firstSquad,established,unlocked,canAdvance,choices} from '../../public/kronenkrawall/rules.js'
 import {approach,center,covers,distance,footprint,threats,busySlots,strip,vacant} from '../../public/kronenkrawall/defense.js'
 import {entry,resource,scout} from '../../public/kronenkrawall/routes.js'
-import {canEquip,upgrade,manaCost,spellStats} from '../../public/kronenkrawall/magic.js'
+import {upgrade,manaCost,spellStats} from '../../public/kronenkrawall/magic.js'
 import {plans,cavalry} from './bot-plans.mjs'
 
 // Host only. Plan per player, issue the same commands as the human controls.
@@ -25,6 +25,8 @@ function mind(g,p){
  if(!memory.has(p)){
   const seed=(g.seed+p.i*13+Math.floor(p.i/4))>>>0
   memory.set(p,{plan:plans[seed%plans.length],rotation:(seed>>>2)%4,turn:0,
+   // Offset economic decisions without consuming the shared event RNG.
+   rhythm:(Math.imul(seed,0x85ebca77)>>>0)/4294967296,
    next:2+p.i*.5,depart:0,react:0,last:-1})
  }
  return memory.get(p)
@@ -90,7 +92,10 @@ function develop(g,p,m,send,alert){
   const row=wallRow(p,alert)
   return !!row&&send(row)
  }
- const save=canAdvance(p)&&!p.base[0].until&&t>=r.time*[0,.08,.23,.42,.6][p.age]
+ // Stagger solo saving and the forced upgrade together. Neither side
+ // should repeatedly open its keep on the same economic turn as its rival.
+ const offset=g.r.mode==='siege'&&siegeAttackers(g)===1?(m.rhythm-.5)*.08:0
+ const save=canAdvance(p)&&!p.base[0].until&&t>=r.time*([0,.08,.23,.42,.6][p.age]+offset)
  const wonder=p.age===5&&g.r.mode==='wonder'&&!count(p,13)
  const reserve=save?cost(0,p.age)[0]:wonder?cost(13)[0]:0
  const defend=defending(g,p)
@@ -104,7 +109,7 @@ function develop(g,p,m,send,alert){
  if(save){
   // The keep cannot fire during an upgrade. Hold cash through a short raid,
   // but do not let an endless siege prevent age progression.
-  if(alert&&t<r.time*[0,.115,.265,.455,.635][p.age])return reserve
+  if(alert&&t<r.time*([0,.115,.265,.455,.635][p.age]+offset))return reserve
   if(send({cmd:'up',x:C,y:C}))return 0
   if(p.wood>=cost(0,p.age)[1]+100&&p.gold<reserve)send({cmd:'trade'})
   return reserve
@@ -300,20 +305,33 @@ export function waves(p,target,plan,hold){
 function campaign(g,p,m,send,alert){
  if(defending(g,p)||alert||m.depart>g.t||g.t+g.speed.travel>=g.speed.time)return
  const ready=housing(p.reserve),cap=limits(p,g.speed).cap
- const threshold=Math.max(9,Math.ceil(cap*(p.bot>=2?.65:.55)))
+ // A lone attacker with a large camp needs a concentrated wave against
+ // a mature garrison. Release the last wave in time to reach the keep.
+ const mass=p.i&&cap>=180&&p.age>=4&&siegeAttackers(g)===1&&g.t+g.speed.travel*2<g.speed.time
+ const required=g.r.mode==='siege'?cap*(mass?80:55+5*p.bot)/100:cap*(p.bot>=2?.65:.55)
+ const threshold=Math.max(9,Math.ceil(required))
  if(ready<threshold)return
  const choice=objective(g,p,m.last)
  if(!choice)return
  const target=g.players[choice.to]
  const siege=g.r.mode==='siege'&&!!target
+ const solo=siege&&siegeAttackers(g)===1
  const hold=siege?0:Math.max(2,Math.floor(ready*(g.r.mode==='last'?.3:.18)))
  if(siege&&!target.base[0].until&&p.age>=2){
-  if(p.i%4===0)choice.order=3
-  else if(p.i%4===1)choice.order=2
+  // A lone army has no partner to finish the keep after the towers fall.
+  if(solo)choice.order=!m.hitTowers&&g.t<siegeFinale(g)?2:0
+  else{
+   // Keep one squad on the garrison. A second needs another army
+   // behind it to cover the towers. Reassign roles after a departure.
+   const armies=g.players.filter(v=>v.i&&!v.out&&!v.dnf)
+   const slot=armies.indexOf(p)+1
+   if(slot===4||slot===8&&armies.length>slot)choice.order=3
+   else if(slot%4===1)choice.order=2
+  }
  }
  // Rally on a shared departure time using the normal 0–15 second delay control.
  const period=Math.max(20,g.speed.travel*2)
- const wait=siege&&g.players.length>2?(period-g.t%period)%period:0
+ const wait=siege&&!solo?(period-g.t%period)%period:0
  if(wait>13&&g.t+g.speed.travel+wait<g.speed.time)return
  const side=target?invasion(target,p.reserve,choice.order,p.bot,m.rotation):{edge:(p.i+m.turn)%4,wall:false}
  if(target){
@@ -329,6 +347,7 @@ function campaign(g,p,m,send,alert){
  }
  if(!orders.length||!send(orders[0]))return
  if(orders[1])send(orders[1])
+ if(solo)m.hitTowers=choice.order===2
  m.last=choice.to
  m.depart=g.t+Math.max(16,g.speed.travel*2)-(siege?12:0)
 }
@@ -346,7 +365,7 @@ function react(g,p,send,incoming){
    if(ally)send({cmd:'march',to:ally.i,heroPoint:C,edge:0,order:0,troops:p.reserve.map(()=>0)})
   }
  }
- const own=g.groups.filter(u=>u.i===p.i&&!u.back&&u.n)
+ const own=g.groups.filter(u=>u.i===p.i&&!u.back&&!u.summon&&u.n)
  const reserve=housing(p.reserve)
  const recall=own.filter(u=>u.to>=g.players.length&&u.eta<=t&&g.sites[u.to-g.players.length].owner===p.i)
  const returning=strength(g.groups.filter(u=>u.i===p.i&&u.back))
@@ -362,23 +381,25 @@ function react(g,p,send,incoming){
  const active=incoming.filter(u=>u.eta<=t)
  const fight=own.filter(u=>!u.back&&u.eta<=t&&(!u.assist||g.players[u.to].invaded)&&(u.to<g.players.length||
   g.players[g.sites[u.to-g.players.length].owner]?.team!==p.team))
- if(p.hero===5&&p.age>=2&&p.skill<=t)send({cmd:'skill'})
  if(!active.length&&!fight.length)return
- if(p.gear<0&&canEquip(p))send({cmd:'equip',k:[1,3,7].includes(p.hero)?1:0})
- const trigger=p.hero===2?p.mana<2*manaCost||p.spell>t:p.hero===6?active.length:active.length||fight.length
+ const trigger=hero&&(hero.to===p.i?active.some(u=>distance(u,hero)<=8):fight.includes(hero))
  if(p.hero>=0&&p.skill<=t&&trigger)send({cmd:'skill'})
  if(!g.r.magic||!p.bot||p.mana<manaCost||p.spell>t)return
  const cell=x=>Math.max(0,Math.min(SIZE-1,Math.round(x)))
  const cast=(k,to,point)=>unlocked(p,'spell',k)&&send({cmd:'spell',k,to,x:cell(point.x),y:cell(point.y)})
- const keep=p.base[0]
  if(active.length){
   const radius=spellStats(0,p.spellLevels[0]).radius
   const cluster=best(active,a=>strength(active.filter(b=>distance(a,b)<=radius)))
-  if(keep.hp&&health(0,p.age)*(g.r.mode==='siege'&&!p.i?g.players.length:1)-keep.hp>=120&&cast(1,p.i,keep))return
-  if(!(p.guard>t)&&cast(5,p.i,keep))return
+  // In a large siege a medium defender interrupts the strongest cluster
+  // before healing, but only once three different armies are in contact.
+  const block=cluster.hp>300&&!(cluster.ice>t)
+  if(block&&p.bot===1&&!p.i&&g.r.mode==='siege'&&siegeAttackers(g)>=5&&
+     new Set(active.map(u=>u.i)).size>=3&&cast(5,p.i,cluster))return
+  if(hero?.to===p.i&&hero.hp<hero.stats.max*.55&&cast(1,p.i,hero))return
+  if(block&&(p.bot>=2||g.r.mode!=='siege')&&cast(5,p.i,cluster))return
   if(cast(0,p.i,cluster))return
   cast(2,p.i,cluster)
- }else if(p.bot>=2){
+ }else if(p.bot>=2||g.r.mode==='siege'){
   const group=best(fight,weight)
   if(g.r.mode==='siege'&&group.to===0&&cast(3,0,{x:C,y:C}))return
   const wounded=fight.find(u=>u.hp<(u.stats?.max??u.n*units[u.k][5])-25)
@@ -409,10 +430,18 @@ export function think(g,p,act){
   m.react=g.t+4-p.bot
  }
  if(m.next>g.t){
-  if(g.r.mode==='siege'&&p.i&&p.queue.length<2)recruit(g,p,m,send,m.budget||0)
+  // Refill between turns for a shared rally. A lone besieger can
+  // spend the next turn's budget on development before recruiting.
+  if(g.r.mode==='siege'&&p.i&&p.queue.length<2&&siegeAttackers(g)>1)recruit(g,p,m,send,m.budget||0)
   return
  }
- m.next=g.t+Math.max(2,g.speed.build*.6)*(1.55-.4*p.bot)
+ const pace=Math.max(2,g.speed.build*.6)
+ if(g.r.mode==='siege'){
+  // Decisions run on whole seconds. Carry the fractional remainder into
+  // the next turn, without banking turns during the opening tutorial.
+  const interval=pace*(1.3-.2*p.bot+.8*(m.rhythm-.5))
+  m.next=Math.max(g.t-1,m.next)+interval
+ }else m.next=g.t+pace*(1.55-.4*p.bot)
  m.turn++
  const alert=best(incoming,u=>weight(u)/(1+Math.max(0,u.eta-g.t)))
  const budget=develop(g,p,m,send,alert)

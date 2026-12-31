@@ -160,6 +160,32 @@ async function run(){
  assert.ok(assembly[0][1]>assembly[0][0]*2&&assembly[1][0]>assembly[1][1]*2)
  assert.ok(assembly[2][0]>0&&assembly[2][0]<assembly[1][0]*.5)
  assert.ok(assembly[3][0]<.00001&&assembly[4][1]===0)
+ const traffic=await f.locator('#weather').evaluate(async()=>{
+  const {movementAudio}=await import('/chaosconquer/movement.js')
+  const rate=24000,ctx=new OfflineAudioContext(2,rate*7,rate)
+  const sound=movementAudio(ctx,ctx.destination,rate)
+  const unit={id:123,k:4,x:0,y:0,speed:3.6}
+  function frame(i){
+   const section=Math.floor(i/10)
+   if(section===6)return sound.stop()
+   const cam={x:section===0?-14:section===1?14:0,y:0,width:section===2?260:45,height:30,cs:1,sn:0}
+   // Stop, resume, then freeze the network clock while animation frames continue.
+   sound.update(cam,section===3?[]:[unit],Math.min(i,49)*2)
+  }
+  frame(0)
+  const events=Array.from({length:60},(_,i)=>ctx.suspend((i+1)/10).then(()=>{frame(i+1);return ctx.resume()}))
+  const data=await ctx.startRendering()
+  await Promise.all(events)
+  return Array.from({length:7},(_,i)=>[0,1].map(ch=>{
+   const section=data.getChannelData(ch).subarray((i+.6)*rate,(i+1)*rate)
+   return Math.sqrt(section.reduce((s,n)=>s+n*n,0)/section.length)
+  }))
+ })
+ console.log('Movement stereo output',traffic)
+ assert.ok(traffic[0][1]>traffic[0][0]*2&&traffic[1][0]>traffic[1][1]*2)
+ assert.ok(traffic[2][0]>0&&traffic[2][0]<traffic[4][0]*.2)
+ assert.ok(traffic[4][1]>.01)
+ for(const i of [3,5,6])assert.deepEqual(traffic[i],[0,0])
  await f.locator('#dayNight').check()
  await g.locator('#dayNight:checked').waitFor()
  await f.locator('#weather').check()

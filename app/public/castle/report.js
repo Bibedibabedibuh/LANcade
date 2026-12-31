@@ -95,7 +95,7 @@ export function report(r,room,slot,send,play,soundtrack){
   meta:[settings.mode[1][mode],r.lastFlag?'⚑ Letzte Fahne':r.endless?'Endlosrekord':'','Welle '+r.wave,clock(r.tick),r.early?'Vorzeitig beendet':''].filter(Boolean).join(' · '),
   finalUnit:!mode&&players.length>1?'Beste Einzelwertung':'Punkte',
   identity:mode===2?'Burg':'Held',columns:[mode?'Burg-LP':'Basis','Bonus','Punkte'],
-  again:room.host&&(()=>send('reset',{round,step:r.step})),
+  again:room.host&&(()=>send('reset',{round,step:r.step})),againToLobby:true,
   rank:paid=>standings(r,paid).map(row=>{
    const group=members(row.key),p=group[0]
    const detail=mode===2?group.map(p=>p.name).join(' · '):heroes[p.k][0]+' · Stufe '+p.level+' · '+p.kills+' Abschüsse'

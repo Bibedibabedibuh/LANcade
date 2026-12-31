@@ -16,6 +16,8 @@ export class Practice{
   constructor(index=0){
     this.index=index%tasks.length
     this.board=new Board(42,'training')
+    // Keep the first exercise's intended pair selected for tap, pad and keys.
+    this.board.y=9
     this.board.cells=Array.from(tasks[this.index].padStart(72,'0'),Number)
     this.board.next.fill(0)
     this.elapsed=0

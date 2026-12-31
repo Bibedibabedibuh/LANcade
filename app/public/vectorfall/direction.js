@@ -1,3 +1,4 @@
+import {crashHold} from './descent.js'
 import {BLOCK,FORK_LOCK,courseTime,flight,fall,sideGate,action} from './rules.js'
 import {inside} from './scenery.js'
 
@@ -95,7 +96,7 @@ export function director(){
     const remote=live.find(q=>q.id===external)
     if(remote&&s.closing==null&&target!==remote.id)return take(remote.id,t,'field',0)
     // Stay on the wreck through the blast, including the delayed fall into a pit.
-    if(!force&&current?.exit!=null&&t-current.exit<(winner||fall(current.cause)?64:42)){
+    if(!force&&current?.exit!=null&&t-current.exit<(winner?64:fall(current.cause)?crashHold(current):42)){
       if(shot.kind!=='crash')take(current.id,t,'crash',shot.mode===6?0:2)
       return shot
     }

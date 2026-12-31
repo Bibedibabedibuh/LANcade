@@ -1,6 +1,7 @@
 import {chart} from './districts.js'
 import {conditions} from './rules.js'
 import {production,animateFactory,productionPlate,workLights} from './production.js'
+import {motionSource} from './movement.js'
 import {cameraTilt} from './camera.js'
 import {lighting} from './lighting.js'
 import {palettes,landscapeField,weatherLayer} from './environment.js'
@@ -343,9 +344,13 @@ export function scene(canvas,overlay,mini,field=fieldFor(),landscape='desert'){
    }
    if(a.rally&&selected)line(project(a),project(a.rally),'#fee089')
   }
+  env.motion=[]
+  const elapsed=prev&&!s.countdown&&ending<0?s.tick-prev.tick:0
   for(const u of s.units){
    const old=prev?.units.find(v=>v.id===u.id)
    const pos=old&&!old.lift?{x:old.x+(u.x-old.x)*ratio,y:old.y+(u.y-old.y)*ratio}:{...u}
+   const moving=motionSource(u,old,pos,elapsed)
+   if(moving)env.motion.push(moving)
    let height=.15
    if(u.lift){
     const amt=1-(u.lift-s.tick)/60

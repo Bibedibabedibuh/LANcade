@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createMatch,tick,throttle,standings,flightSpeed,finalScores} from '../app/games/galaxy/engine.mjs'
-import {achievementPoints,scoreAt,showDuration,showStep} from '../app/public/galaxy/results.js'
+import {achievementPoints,scoreAt,showStep} from '../app/public/galaxy/results.js'
 import {createGame,view} from '../app/games/galaxy/index.mjs'
 import {recordRanks} from '../app/games/galaxy/race.mjs'
 import {score,playStep} from '../app/public/galaxy/score.js'
@@ -544,16 +544,13 @@ test('Nova-Blitz counts direct kills per pulse, excluding boss cleanup and prior
   finalScores(g)
   assert.ok(!g.awards.some(a=>a.id==='nova'))
 })
-test('highscore begins empty, reveals the bottom pilot first and pays bonuses individually',()=>{
-  const at=t=>showStep(3,2,t)
-  assert.deepEqual([0,800,1800,2750].map(t=>at(t).from),[3,2,1,0])
-  assert.equal(at(2750).paid,0)
-  assert.equal(at(3700).paid,0)
-  assert.equal(at(60000).paid,0)
-  assert.equal(showStep(3,2,60000,1).paid,1)
-  assert.equal(showStep(3,2,60000,2).done,false)
-  assert.equal(showStep(3,2,60000,3).done,true)
-  assert.equal(showStep(12,0,showDuration(12)).done,true)
+test('highscore shows every unboosted rank before the shared bonus phase',()=>{
+  const awards=[{points:500},{points:0}]
+  assert.equal(showStep(3,awards,0).from,0)
+  assert.equal(showStep(3,awards,60000).paid,0)
+  assert.equal(showStep(3,awards,60000,2).paid,2)
+  assert.equal(showStep(3,awards,60000,2).done,false)
+  assert.equal(showStep(3,awards,60000,3).done,true)
 })
 test('AI eases into a turn, visual interpolation preserves real distances and snaps on jumps',()=>{
   const g=match(),[p,q]=g.players
@@ -1801,12 +1798,13 @@ test('only host settings, isolated shots, session settlement exactly once, bots 
   h.input('nextAward',{round,step:0})
   assert.equal(h.frame.report.step,0)
   now+=60000
-  for(let step=0;step<=h.frame.report.awards.length;step++){
+  const awardCount=h.frame.report.awards.length
+  for(const [step,next] of [[0,awardCount],[awardCount,awardCount+1]]){
     assert.equal(settled,false)
     b.input('nextAward',{round,step})
     h.input('nextAward',{round,step})
-    h.input('nextAward',{round,step:step+1})
-    assert.equal(h.frame.report.step,step+1)
+    h.input('nextAward',{round,step:next})
+    assert.equal(h.frame.report.step,next)
     assert.deepEqual(b.frame.report,h.frame.report)
     await Promise.resolve()
     now+=1000

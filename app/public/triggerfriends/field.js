@@ -178,33 +178,104 @@ export function weapon(c,k){
   }
   if(k===7){box(c,-.34,-.23,.68,.5,'#4e8d9d');box(c,-.12,-.33,.24,.1,'#eee');label(c,'+',0,0,.4);return}
   if([8,9,10,21].includes(k)){
-    dot(c,.14,-.27,.1,null,'#eee',.043);box(c,-.11,-.29,.21,.21,'#c6cdcc')
-    box(c,-.19,-.16,.38,.48,({8:'#848955',9:'#89aab7',10:'#eee1ad',21:'#db693e'})[k])
-    box(c,-.19,-.03,.38,.08,'#232a32');return
+    c.save()
+    const color=({8:'#929956',9:'#9ac7d3',10:'#f9e9aa',21:'#ef753e'})[k]
+    dot(c,.145,-.299,.106,null,'#d7dcce',.034)
+    box(c,-.11,-.31,.202,.16,'#737f7c')
+    const skin=c.createLinearGradient(-.2,0,.2,0)
+    skin.addColorStop(0,'#353f44');skin.addColorStop(.28,color);skin.addColorStop(.61,color);skin.addColorStop(1,'#25353c')
+    c.beginPath();c.roundRect(-.2,-.18,.4,.54,k===8?.18:.05);c.fillStyle=skin;c.fill()
+    for(const y of [-.14,.28])box(c,-.21,y,.42,.04,'#bfc4b7')
+    box(c,-.2,-.041,.4,.17,'#243038');box(c,-.11,.013,.21,.05,color)
+    if(k===10)for(let i=-1;i<=1;i++)dot(c,.106*i,.21,.035,'#263339')
+    c.beginPath();c.moveTo(.075,-.31);c.lineTo(-.15,-.31);c.lineTo(-.25,-.159);c.lineTo(-.25,.134)
+    c.lineWidth=.043;c.strokeStyle='#e3e3d6';c.stroke();c.restore();return
   }
-  if(k===20){box(c,-.42,-.08,.32,.16,'#645842');box(c,-.1,-.08,.56,.14,'#bdc9cb');return}
-  const pistol=[0,1,11].includes(k),smg=[2,12,13].includes(k),wood=k===14
-  const ink='#cad1c9',shade='#818c8e',grip=wood?'#bd7942':shade
-  if(pistol){
-    box(c,-.29,-.13,k===11?.49:.59,.155,k===1?'#fff5dc':ink)
-    box(c,-.24,0,.13,.22,shade)
-    if(!k)box(c,.27,-.11,.22,.072,ink)
-    return
+  profile(c,k)
+}
+// Side views are shared by the HUD, buy cards and the 2D fallback.
+// Coordinates span 100 units so small cutouts survive at strip size.
+function profile(c,k){
+  const edge='#edf1db',steel='#aebebf',dark='#4f6065',ink='#192021',wood='#db9353'
+  const pistol=k===0||k===1||k===11,smg=[2,12,13].includes(k),pump=k===3||k===18
+  const scope=[5,16,17].includes(k),ak=k===14
+  c.save();c.scale(.01,.01);c.lineJoin='round'
+  function shape(color,...pts){
+    c.beginPath()
+    for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1])
+    c.closePath();c.strokeStyle=ink;c.lineWidth=2;c.stroke();c.fillStyle=color;c.fill()
   }
-  const front=smg?.17:k===17?.09:.286
-  box(c,-.467,-.084,.225,.151,grip);box(c,-.46,.049,.116,.073,grip)
-  box(c,-.266,-.117,.426,.178,ink);box(c,.091,-.083,front,.121,grip)
-  box(c,.21,-.062,smg?.148:.293,.044,ink)
-  box(c,-.211,.053,.077,.181,shade)
-  if([5,16,17].includes(k)){
-    box(c,-.24,-.231,.346,.081,ink);box(c,.06,-.255,.097,.134,ink)
-    box(c,-.139,-.159,.063,.058,shade)
-  }else if(k===4||k===15)box(c,-.207,-.187,.231,.049,ink)
-  if(k===3||k===18)box(c,.046,.026,.29,.075,k===3?'#df9f5d':ink)
-  else if(k===12)box(c,-.24,-.194,.47,.069,'#cfb371')
-  else if(wood){
-    c.strokeStyle=ink;c.lineWidth=.09;c.beginPath();c.moveTo(0,.041);c.quadraticCurveTo(.016,.201,.135,.254);c.stroke()
-  }else box(c,[15,16].includes(k)?-.33:-.028,.051,k===19?.192:.084,smg?.217:.157,shade)
+  function metal(x,y,w,h,top=edge,bottom=dark){
+    const g=c.createLinearGradient(0,y,0,y+h)
+    g.addColorStop(0,top);g.addColorStop(.31,steel);g.addColorStop(1,bottom)
+    box(c,x-1,y-1,w+2,h+2,ink);box(c,x,y,w,h,g)
+    box(c,x,y,w,1.4,top)
+  }
+  if(k===20){
+    shape(steel,-12,-9,48,-9,36,3,22,8,-12,8)
+    shape(edge,-10,3,28,2,48,-9,31,6,-10,8)
+    metal(-49,-7,34,14,wood,'#744530');metal(-17,-14,5,28)
+    for(let i=-45;i<-22;i+=6)box(c,i,-6,2,12,ink)
+  }else if(pistol){
+    const x=k===0?-46:-34,right=k===0?13:k===1?40:32
+    shape(dark,x+5,-6,x+35,-4,x+21,28,x-1,28,x+5,4,x,1)
+    shape(steel,x+3,-5,right-1,-5,right-5,1,x+33,1,x+29,11,x+14,11,x+13,4,x+26,7,x+28,0,x+6,0)
+    box(c,x+21,-1,3,8,ink)
+    metal(x-1,25,22,4)
+    for(let i=0;i<3;i++)box(c,x+6-i,7+5*i,10,2,steel)
+    if(k===0)metal(12,-16,36,10,steel,'#374447')
+    metal(x,-19,right-x,14,k===1?'#fff5ce':edge)
+    for(let i=4;i<17;i+=4)box(c,x+i,-16,2,9,dark)
+    box(c,x+29,-16,13,5,ink);box(c,x+30,-16,10,1.5,wood)
+    box(c,x+3,-23,7,4,steel);box(c,right-7,-23,4,4,edge)
+  }else if(pump||scope){
+    // A continuous comb and wrist make the hunting stocks read at HUD size.
+    const timber=k===3||k===5
+    shape(timber?wood:steel,-49,-4,-27,-10,-14,-9,-10,2,-23,5,-32,7,-46,17,-49,17)
+    box(c,-49,-4,3,21,dark);box(c,-42,-1,18,2,timber?'#9c552d':dark)
+    shape(steel,-21,0,-18,8,-11,8,-8,0,-6,0,-9,11,-20,11,-24,0)
+    metal(-18,-12,29,15);box(c,-13,-9,15,5,ink)
+    metal(9,-10,40,5)
+    if(pump){
+      metal(9,-3,31,5)
+      shape(timber?wood:steel,7,-5,30,-5,30,3,27,6,9,6,7,3)
+      for(let x=10;x<29;x+=4)box(c,x,-4,1.8,8,timber?'#884325':dark)
+      box(c,43,-13,4,3,wood)
+    }else{
+      shape(timber?wood:steel,6,-6,26,-6,24,1,7,3)
+      box(c,-14,-20,5,8,steel);box(c,1,-20,5,8,steel)
+      metal(-25,-24,39,7);metal(6,-27,10,13);metal(-25,-26,7,11)
+      box(c,-8,-28,6,5,steel);box(c,14,-25,2,9,'#94d4ed')
+      metal(-4,3,10,7)
+    }
+  }else{
+    const accent=ak?wood:k===19?'#b4b987':steel
+    shape(accent,-49,-9,-34,-10,-20,-6,-20,1,-34,3,-47,13,-49,12)
+    box(c,-49,-9,3,22,dark)
+    shape(steel,-20,0,-10,1,-15,20,-24,18)
+    box(c,-12,6,13,3,steel)
+    if(k===19){
+      shape('#909664',-5,0,15,0,15,22,-4,22)
+      box(c,-3,6,16,3,ink)
+    }else{
+      if(ak)shape(steel,-3,0,6,0,8,13,15,23,7,28,0,16)
+      else if(smg)shape(steel,1,0,8,0,9,15,12,24,5,26,2,16)
+      else shape(steel,-4,2,7,2,10,23,-1,25)
+    }
+    metal(14,-7,smg?25:35,5)
+    metal(smg?34:42,-9,7,8)
+    metal(-25,-13,36,17)
+    box(c,-19,-10,18,4,ink);box(c,-17,-10,10,1.8,edge)
+    box(c,-4,-1,7,2,wood)
+    const length=smg?15:21
+    shape(accent,10,-11,10+length,-10,9+length,0,10,2)
+    for(let i=13;i<9+length;i+=4)box(c,i,-9,1.8,8,ak?'#825039':dark)
+    box(c,smg?27:33,-16,3,10,steel)
+    if(k===4||k===15)shape(steel,-23,-13,-18,-22,3,-22,6,-13,2,-13,0,-18,-15,-18,-17,-13)
+    else if(k===19)for(let i=-5;i<10;i+=4)box(c,i,-10,3,9,'#e4b85d')
+    else metal(-23,-17,6,5)
+  }
+  c.restore()
 }
 export function pickup(c,k,x,y,size,tactical=false){
   if(k==null)return

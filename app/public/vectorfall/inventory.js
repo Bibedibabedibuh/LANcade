@@ -25,6 +25,35 @@ function build(surface){
   return {position:position.array,normal:normal.array,uv:uv.array,detail:uv1.array,
     palettes,count:position.count,index:g.index.array,sphere:g.boundingSphere}
 }
+// Partition the existing indexed casting by face centroid once. Retain
+// normals, paint roles and UVs at each new boundary. Every triangle
+// belongs to exactly one fragment and uses the existing fleet draw.
+function fracture(source){
+  const groups=[[],[],[],[]],p=source.position
+  for(let i=0;i<source.index.length;i+=3){
+    const a=source.index[i],b=source.index[i+1],c=source.index[i+2]
+    const right=p[a*3]+p[b*3]+p[c*3]>0
+    const front=p[a*3+2]+p[b*3+2]+p[c*3+2]>0
+    groups[+right+2*front].push(a,b,c)
+  }
+  return groups.map(ids=>{
+    const map=new Map(),vertices=[]
+    const index=Uint16Array.from(ids,i=>{
+      if(!map.has(i)){map.set(i,vertices.length);vertices.push(i)}
+      return map.get(i)
+    })
+    function copy(array,n=3){
+      const data=new Float32Array(vertices.length*n)
+      for(let j=0;j<vertices.length;j++)for(let k=0;k<n;k++)data[j*n+k]=array[vertices[j]*n+k]
+      return data
+    }
+    const position=copy(p)
+    const sphere=new T.Box3().setFromArray(position).getBoundingSphere(new T.Sphere())
+    return {position,index,sphere,count:vertices.length,normal:copy(source.normal),
+      uv:copy(source.uv,2),detail:copy(source.detail,2),palettes:source.palettes.map(a=>copy(a))}
+  })
+}
+
 // Immutable CPU templates are shared across replays and preview canvases.
 function masters(){
   if(library)return library
@@ -33,6 +62,13 @@ function masters(){
   for(const id of shapes){
     const low=build(casting(id,1)),high=build(casting(id,2))
     entries.set(id,[low,low,high,high])
+    // Subassemblies that are already separating reuse the mid-distance
+    // casting, including on the nearest frame of a handheld collision.
+    entries.set(id+'#lo',Array(4).fill(low))
+  }
+  for(const id of [...families,'Cargo','Drone','Block','Shutter','Jump','Slide','Iris','Door','Pipe','Slab','Trailer','Girder']){
+    const pieces=fracture(entries.get(id)[1])
+    for(let i=0;i<4;i++)entries.set(id+'#'+i,Array(4).fill(pieces[i]))
   }
   for(const charge of Object.values(charges))charge.parts.forEach((name,layer)=>{
     const levels=[0,1,2,3].map(lod=>lod===0&&layer?null:build(cellSurface(charge,layer,lod)))
@@ -59,7 +95,7 @@ export function inventory(world,kit){
   const mesh=new T.Mesh(geo,kit.parts.inventory||kit.parts.skin)
   mesh.frustumCulled=false;mesh.name='Obstacle fleet';world.add(mesh)
   const queue=Array.from({length:256},()=>({matrix:new T.Matrix4(),sphere:new T.Sphere()}))
-  const m=new T.Matrix4(),nm=new T.Matrix3(),point=new T.Vector3()
+  const m=new T.Matrix4(),nm=new T.Matrix3()
   let size=0,limit=3,sector=0,submitted=0
   function begin(compact,mobile){
     size=0;submitted=0;limit=compact?1:mobile?2:3;sector=0
@@ -71,7 +107,7 @@ export function inventory(world,kit){
     // 30 metres. Traffic keeps its intermediate silhouette up to 80 m.
     const cap=limit===2&&d>30&&choices[0]===choices[1]?1:limit
     const l=Math.min(cap,d>(choices.cell?150:180)?0:d>80?1:d>30?2:3)
-    if(!choices[l])return true
+    if(!choices[l]?.count)return true
     const item=queue[size++]
     if(!item)throw Error('VECTOR FALL obstacle queue')
     item.shape=choices[l];item.low=choices[0]||choices[1];item.sector=sector
@@ -96,9 +132,21 @@ export function inventory(world,kit){
       const a=item.shape
       if(vertices+a.count>capacity)throw Error('VECTOR FALL obstacle vertices')
       m.multiplyMatrices(shift,item.matrix);nm.getNormalMatrix(m)
-      for(let i=0;i<a.count;i++){
-        point.fromArray(a.position,3*i).applyMatrix4(m).toArray(pos,3*(vertices+i))
-        point.fromArray(a.normal,3*i).applyMatrix3(nm).normalize().toArray(normal,3*(vertices+i))
+      // Poses are affine. All fragments have uniform absolute scale, so
+      // normalize the normal matrix once instead of every transformed vertex.
+      const e=m.elements,n=nm.elements,p=a.position,b=a.normal
+      const sx=n[0]**2+n[1]**2+n[2]**2,sy=n[3]**2+n[4]**2+n[5]**2,sz=n[6]**2+n[7]**2+n[8]**2
+      const uniform=sx>0&&Math.abs(sx-sy)+Math.abs(sx-sz)<sx*1e-6
+      const factor=uniform?1/Math.sqrt(sx):1
+      for(let i=0,o=vertices*3;i<p.length;i+=3,o+=3){
+        const x=p[i],y=p[i+1],z=p[i+2]
+        pos[o]=e[0]*x+e[4]*y+e[8]*z+e[12]
+        pos[o+1]=e[1]*x+e[5]*y+e[9]*z+e[13]
+        pos[o+2]=e[2]*x+e[6]*y+e[10]*z+e[14]
+        const u=b[i],v=b[i+1],w=b[i+2]
+        const nx=n[0]*u+n[3]*v+n[6]*w,ny=n[1]*u+n[4]*v+n[7]*w,nz=n[2]*u+n[5]*v+n[8]*w
+        const norm=uniform?factor:1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1)
+        normal[o]=nx*norm;normal[o+1]=ny*norm;normal[o+2]=nz*norm
       }
       color.set(a.palettes[item.sector],3*vertices)
       uv.set(a.uv,2*vertices);detail.set(a.detail,2*vertices)

@@ -87,7 +87,7 @@ function standings(s,t,active){
     cells.forEach((value,k)=>{if(row.children[k].textContent!==value)row.children[k].textContent=value})
   }
 }
-export function hud(s,t,p,track,watch,key,manual,self,shot){
+export function hud(s,t,p,track,watch,key,manual,self,shot,loss){
   const {time,v,d}=flight(p,Math.max(0,p.exit??t),s.settings)
   const index=Math.floor(time/BLOCK),b=track(index)
   const live=s.players.filter(q=>q.exit==null)
@@ -116,7 +116,7 @@ export function hud(s,t,p,track,watch,key,manual,self,shot){
       el.style.background=q.exit==null?q.profileColor||liveries[q.slot]:'#404854';return el
     }))
   }
-  text('speed',String(Math.round(indicatedSpeed(p,t,v))))
+  text('speed',String(Math.round(loss?loss.speed:indicatedSpeed(p,t,v))))
   text('clock',duration(p.exit??Math.max(0,s.closing!=null?s.tick:t)))
   text('distance',Math.floor(p.metres??d)+' m')
   text('shield',p.shield?'◆ '+tr('SCHILD','SHIELD'):'◇ '+tr('OFFEN','EXPOSED'))
@@ -206,7 +206,7 @@ export function hud(s,t,p,track,watch,key,manual,self,shot){
   if(mode!=='solo'&&t>=21000&&t<21600)alert='SUDDEN DEATH   '+Math.ceil(360-t/60)
   if(p.threat)alert=tr(...abilities[p.threat.a].split('|'))+'  ⚠  '+((p.threat.at-t)/60).toFixed(1)+' s'
   if(p.flash>t)alert=tr('Kontakt','Contact')+'  ×'
-  if(p.exit!=null)alert=fall(p.cause)&&fallProgress(p,t)<1?tr('Absturz','Falling'):tr('Platz ','Place ')+(p.rank||live.length+1)+'  /  '+duration(p.exit)
+  if(p.exit!=null)alert=(loss?loss.age<0:fall(p.cause)&&fallProgress(p,t)<1)?tr('Absturz','Falling'):tr('Platz ','Place ')+(p.rank||live.length+1)+'  /  '+duration(p.exit)
   let cue='',tint='#fff'
   if(t<0)cue=String(Math.ceil(-t/60))
   else if(p.exit!=null)cue=cause(p)
@@ -220,12 +220,12 @@ export function hud(s,t,p,track,watch,key,manual,self,shot){
     if(a==='J'||a==='C'){
       const jump=a==='J'
       tint=jump?'#ffda27':'#45eeff'
-      cue=(jump?'▲ ':'▼ ')+(watch?(jump?tr('Sprung','Lift'):tr('Absenken','Compress')):jump?key('jump'):key('down'))+'   '+(dt>29?(dt/60).toFixed(1):tr('JETZT','NOW'))
+      cue=(jump?'▲ ':'▼ ')+(watch?(jump?tr('Sprung','Lift'):tr('Absenken','Compress')):jump?key('jump'):key('down'))+'   '+(dt>(fall(next.k)?36:29)?(dt/60).toFixed(1):tr('JETZT','NOW'))
     }else{
       cue=lanes(next.n).map(x=>next.closed.includes(x)?'×':Math.abs(x-p.x)<.45?'◆':'□').join('  ')
       tint='#ffae4d'
-      if(!alert&&next.upperCell&&power&&dt<=45&&dt>8&&!watch)
-        alert=tr('Optional · Sprung +10','Optional · Jump +10')+(dt>29?' · '+((dt-29)/60).toFixed(1)+' s':'')
+      if(!alert&&next.highCell&&power&&dt<=45&&dt>8&&!watch)
+        alert=tr('Optional · Sprung +','Optional · Jump +')+next.cell+(dt>29?' · '+((dt-29)/60).toFixed(1)+' s':'')
     }
   }
   if(choosing||departing||shot){alert='';cue=''}

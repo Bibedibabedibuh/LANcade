@@ -37,7 +37,7 @@ test('three profiles × 1,000 seeds, through sudden death including seams',()=>{
             if(dt===18&&action(h.k)==='J')move(probe,'jump',b.n,t)
             if(dt===12&&action(h.k)==='C')move(probe,'down',b.n,t)
             const x=probe.x,y=height(probe)
-            step(probe,t,t<b.base?probe.n:b.n,travel(t,r).v)
+            step(probe,t,t<b.base?probe.n:b.n,travel(t,r).v,b)
             if(t===h.tick)assert.ok(!crossed(h,probe,x,y).collision,mode+' seed '+seed+' gate '+i+'/'+h.j)
           }
           end=h.tick
@@ -378,6 +378,42 @@ class Socket extends EventEmitter{
   act(type,args={}){this.emit('message',JSON.stringify({type,...args}))}
   close(){this.readyState=3;this.emit('close')}
 }
+test('Only the host can skip a bots-only finish, preserving exact results and one ceremony',async t=>{
+  let time=0,count=0,last
+  const [host,guest]=users(2),a=new Socket(),b=new Socket()
+  const room=createGame({host,clock:()=>time,onResult:r=>{count++;last=r}})
+  t.after(()=>room.close())
+  room.connect(a,host);room.connect(b,guest)
+  for(let i=0;i<4;i++)a.act('bot',{action:'add'})
+  a.act('settings',{mode:'hard',protect:0})
+  a.act('start',{round:0})
+  const game=room.debugState()
+  a.act('skipBots',{round:1})
+  assert.ok(!game.skipping)
+  game.players[0].exit=0;game.players[0].rank=6
+  a.act('skipBots',{round:1})
+  assert.ok(!game.skipping)
+  game.players[1].exit=1;game.players[1].rank=5
+  game.t=1
+  const expected=match(game.players.map(p=>({...p})),game.r,game.seed)
+  expected.t=1
+  expected.players=structuredClone(game.players)
+  b.act('skipBots',{round:1})
+  a.act('skipBots',{round:0})
+  assert.ok(!game.skipping)
+  a.act('skipBots',{round:1})
+  a.act('skipBots',{round:1})
+  assert.equal(b.state.botFinish,'pending')
+  advance(expected,250000)
+  assert.ok(expected.done)
+  for(let i=0;i<200&&!count;i++)await new Promise(r=>setTimeout(r,10))
+  assert.equal(count,1)
+  assert.equal(game.t,expected.t)
+  assert.deepEqual(game.players,expected.players)
+  assert.deepEqual(last.places,result(expected.players).places)
+  assert.equal(a.state.phase,'finished')
+  assert.deepEqual(a.state,b.state)
+})
 test('closing clock keeps the standings frozen through the winner camera and reports once',async t=>{
   // Seed 1 starts with a blocked centre lane and a safe right lane.
   // Other courses can eliminate the chosen winner or delay the first crash.

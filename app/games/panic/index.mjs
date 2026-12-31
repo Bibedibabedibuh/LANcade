@@ -4,7 +4,7 @@ import {Presentation} from '../../presentation.mjs'
 import {Board,STEP,hint} from './board.mjs'
 import {createCPU} from './cpu.mjs'
 import {MAX_START,LOSS_MS,difficulties,FAST_FORWARD,handicaps} from '../../public/panic/rules.js'
-import {awardRound,introDuration,standings} from '../../public/panic/standings.js'
+import {awardRound,standings} from '../../public/panic/standings.js'
 
 const modes={
   endless:[1,1],time:[1,12],royale:[2,12],training:[1,1]
@@ -124,7 +124,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     places=ranking(players,battle(),awards)
     const loss=players.some(p=>!p.quit&&p.eliminated===elapsed)||mode==='time'&&!awards.length&&players.length>1
     const delay=loss?LOSS_MS:0
-    podium.begin(players.length,awards,broadcast,delay,{duration:introDuration(players.length),round})
+    podium.begin(players.length,awards,broadcast,delay,{round})
     onResult?.({places,dnfIds:players.filter(p=>p.quit&&!p.cpu).map(p=>p.id),
       participants:players.filter(p=>!p.cpu).map(p=>p.id),presentationDone:podium.finished})
     broadcast(true)

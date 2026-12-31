@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VECTOR FALL · Kollisionslabor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eaf3ff;background:linear-gradient(115deg,#112334 0,transparent 35%),#080f18;font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+main{width:min(97%,1510px);margin:auto;padding:2.4vh 1.4vw 50px}
+header,nav,.controls,.tag,.sound,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #293e53;padding-bottom:15px}
+.brand{font:bold italic clamp(18px,2.1vw,34px)/1 Arial;letter-spacing:-.06em;display:flex;align-items:center;gap:8px}.brand b{color:#52e9e3}
+.brand:before{content:'';display:inline-block;width:36px;height:.8em;background:repeating-linear-gradient(90deg,#52e9e3 0 9px,transparent 9px 13px);transform:skewX(-25deg)}
+small,.tag,label,.count,figcaption,.eyebrow{font:600 12px/1.4 Consolas,monospace;text-transform:uppercase;letter-spacing:.13em}
+small,label,.count,.eyebrow{color:#93adc6}
+h1{font-size:clamp(23px,2.5vw,36px);line-height:1.13;letter-spacing:-.03em;margin:0}
+nav{margin:22px 0 15px;justify-content:space-between}
+button,select{background:#122133;border:1px solid #344d65;border-radius:6px;color:#eaf3ff;font:600 14px system-ui;padding:9px 13px;cursor:pointer;min-height:40px}
+button:hover,select:hover{border-color:#52e9e3}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #fff}
+button[aria-pressed=true],#play{background:#52e9e3;color:#081522;border-color:#52e9e3}#play{min-width:105px}select{max-width:70vw}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+figure{margin:0;position:relative;background:#050912;border:1px solid #435369;border-radius:7px;overflow:hidden}
+figure+figure{border-color:#52e9e3}figcaption{top:0;left:0;padding:7px 15px;background:#101926e8;position:absolute;border-radius:0 0 6px}
+figure+figure figcaption{color:#07141a;background:#52e9e3}
+video{display:block;width:100%;aspect-ratio:16/9}
+.tag{gap:17px;margin:9px 0 16px;color:#98b3c9}.tag b{color:#ffb561}.tag span:first-child{color:#69e8e5}
+.panel{padding:14px;background:#0e1a28;border:1px solid #283f55;border-radius:8px;margin:14px 0}
+.controls{gap:10px}#pos{font:14px Consolas,monospace;color:#69e8e5;min-width:102px}
+.scrub{position:relative;flex:1;min-width:110px;display:flex;align-items:center}
+.scrub:after{content:'';position:absolute;left:var(--impact);width:2px;height:20px;pointer-events:none;background:#ffb561}
+input{width:100%;accent-color:#52e9e3;cursor:pointer}
+.sound{gap:6px}.row{justify-content:space-between;gap:10px;margin-top:12px}
+p{margin:6px 0;color:#b8cce1}#note{margin:15px 0;color:#e7f0ff;max-width:96ch}strong{color:#52e9e3}
+details{margin-top:22px;border-top:1px solid #283f55;padding-top:14px}summary{cursor:pointer;font-weight:650;font-size:17px}
+.wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;margin:10px 0;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:8px 11px;border-bottom:1px solid #243b4e}th{color:#91abc4}td:first-child,th:first-child{text-align:left}
+footer{justify-content:space-between;font-size:13px;color:#93adc6;margin-top:17px}
+@media(max-width:770px){.pair{grid-template-columns:1fr}main{width:96%}nav{margin-top:12px}.tag{gap:9px;font-size:10px}.panel{padding:8px}.controls{gap:6px}button,select{font-size:13px;padding:7px 9px}#pos{min-width:auto}video{max-height:34vh}.count{display:none}header small{font-size:10px}}
+</style>
+<main>
+<header><div class="brand">VECTOR <b>FALL</b></div><small>Kollisionslabor &nbsp; / &nbsp; LANcade</small></header>
+<nav><h1 id="title"></h1><div class="controls"><span id="count" class="count"></span>
+<button id="prev" aria-label="Vorige Szene">←</button><select id="scene" aria-label="Hindernis"></select><button id="next" aria-label="Nächste Szene">→</button></div></nav>
+<div class="tag"><span id="sector"></span><span id="material"></span><b id="outcome"></b><span id="zone"></span></div>
+<div class="pair">
+<figure><video playsinline muted preload="auto" id="old"></video><figcaption>Vorher</figcaption></figure>
+<figure><video playsinline muted preload="auto" id="fresh"></video><figcaption>Nachher</figcaption></figure></div>
+<audio id="sound" preload="auto"></audio>
+<div class="panel">
+<div class="controls">
+<button id="play">Pause</button><span class="scrub" id="track"><input aria-label="Zeit" type="range" min="0" max="47" step="1" value="0" id="time"></span><span id="pos"></span>
+<button id="hit">Zum Kontakt</button><select id="rate" aria-label="Geschwindigkeit"><option value="1">1 ×</option><option value=".5">0,5 ×</option><option value=".25">0,25 ×</option></select>
+</div>
+<div class="row"><div class="sound"><label>Ton</label><button data-source="0" aria-pressed="true">Aus</button><button data-source="1">Vorher</button><button data-source="2">Nachher</button></div>
+<div class="controls"><button id="back" aria-label="Vorheriges Bild">−1 Bild</button><button id="step" aria-label="Nächstes Bild">+1 Bild</button>
+<button id="all" aria-pressed="false">Alle abspielen</button></div></div></div>
+<p id="note"></p>
+<p>Beide Aufnahmen verwenden dieselben Eingaben und denselben Streckenabschnitt. Der orange Strich markiert das Ereignis. Der Ton enthält Triebwerk und Treffer ohne Musik und HUD-Signale.</p>
+<details open><summary>Performance im Vergleich</summary>
+<div class="wrap"><table><thead><tr><th>Renderpfad</th><th>Ø FPS</th><th>P95 Bildzeit</th><th>P95 CPU¹</th><th>Draw Calls Ø</th><th>Maximum</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<p>Jeweils vorher → nachher. Mittelwerte aus sieben Szenen mit je 190 Bildintervallen im Profil Hoch mit Retro-Darstellung. ¹ Zeit des Renderaufrufs im Hauptthread einschließlich möglicher Wartezeit. Keine direkte GPU-Zeitmessung.</p>
+<p>Beide Läufe in Chrome unter Windows mit D3D11. Die mobile Ansicht aktiviert den Android-Renderpfad. Sie misst keine Android-Hardware. Die Größen bezeichnen die Fenster vor der internen Skalierung.</p>
+<details><summary>Einzelmessungen anzeigen</summary><div id="rows"></div></details></details>
+<footer><span>37 Szenen · 768 × 432 · 30 Bilder/s · Offline</span><span>← / → Szene wechseln &nbsp; · &nbsp; Leertaste für Pause</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const clips=/*CLIPS*/,stats=/*STATS*/
+const videos=[$('old'),$('fresh')],audio=$('sound'),base=videos[0],items=[...videos,audio]
+const n=(v,d=1)=>v.toFixed(d).replace('.',',')
+const fields=['fps','p95','cpu','calls','max']
+function cells(title,a,b){
+ return '<tr><td>'+title+'</td>'+fields.map(key=>{
+   const d=key==='max'?0:key==='cpu'?2:1,unit=['p95','cpu'].includes(key)?' ms':''
+   return '<td>'+n(a[key],d)+' → <strong>'+n(b[key],d)+unit+'</strong></td>'
+ }).join('')+'</tr>'
+}
+function average(a){return Object.fromEntries(fields.map(k=>[k,k==='max'?Math.max(...a.map(v=>v[k])):a.reduce((s,v)=>s+v[k],0)/a.length]))}
+for(const [title,a,b] of stats){
+ $('metrics').insertAdjacentHTML('beforeend',cells(title,average(a),average(b)))
+ $('rows').insertAdjacentHTML('beforeend','<div class="wrap"><table><thead><tr><th>'+title+'</th><th>FPS</th><th>P95 Bild</th><th>P95 CPU</th><th>Draw Calls Ø</th><th>Max.</th></tr></thead><tbody>'+a.map((v,i)=>cells(v.title,v,b[i])).join('')+'</tbody></table></div>')
+}
+let index=0,source=0,auto=false,playing=false,serial=0,loaded=false
+const num=i=>String(i+1).padStart(2,'0')
+clips.forEach((v,i)=>$('scene').add(new Option(num(i)+'   '+v.name,i)))
+function label(){
+ $('play').textContent=playing?'Pause':'Abspielen'
+ $('time').value=Math.min(47,Math.floor(base.currentTime*30+.01))
+ $('pos').textContent=n(base.currentTime,2)+' / 1,60 s'
+}
+function stop(){playing=false;items.forEach(v=>v.pause());label()}
+function speed(){items.forEach(v=>v.playbackRate=Number($('rate').value))}
+function start(){
+ if(!loaded)return
+ if(base.currentTime>=1.59)seek(0)
+ speed();playing=true
+ videos.forEach(v=>v.play().catch(e=>{if(e.name!=='AbortError')stop()}))
+ if(source)audio.play().catch(()=>{})
+ label()
+}
+function seek(t){
+ for(const el of items)if(el!==audio||source)el.currentTime=Math.max(0,Math.min(47/30,t))
+ label()
+}
+function sound(){
+ audio.pause()
+ if(source){
+   audio.src=clips[index].media[source-1][1]
+   audio.currentTime=base.currentTime;speed()
+   if(playing)audio.play().catch(()=>{})
+ }
+ document.querySelectorAll('[data-source]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.source===source)))
+}
+async function show(i,run=true){
+ const token=++serial
+ stop();loaded=false;index=(i+clips.length)%clips.length
+ const c=clips[index]
+ $('scene').value=index;$('title').textContent=c.name;$('count').textContent=num(index)+' / '+clips.length
+ for(const key of ['sector','zone','outcome','material','note'])$(key).textContent=c[key]
+ $('track').style.setProperty('--impact',c.at/96*100+'%')
+ $('hit').textContent=c.at===21?'Zur Kante':c.outcome==='Knapp vorbei'?'Zur Passage':'Zum Kontakt'
+ history.replaceState(null,'','#'+(index+1))
+ const ready=videos.map((v,j)=>new Promise(resolve=>{
+   v.onloadeddata=resolve;v.onerror=()=>{$('note').textContent='Das Video konnte nicht geladen werden.'}
+   v.src=c.media[j][0]
+ }))
+ sound()
+ await Promise.all(ready)
+ if(token!==serial)return
+ loaded=true;seek(0)
+ if(run)start()
+}
+base.onended=()=>{
+ if(!playing)return
+ if(auto)show(index+1)
+ else{seek(0);start()}
+}
+function frame(){
+ if(playing){
+   const t=base.currentTime
+   if(Math.abs(videos[1].currentTime-t)>.045)videos[1].currentTime=t
+   if(source&&Math.abs(audio.currentTime-t)>.075)audio.currentTime=t
+   label()
+ }
+ requestAnimationFrame(frame)
+}
+$('scene').onchange=e=>show(+e.target.value)
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1)
+$('rate').onchange=speed
+$('play').onclick=()=>playing?stop():start()
+$('time').oninput=e=>{const t=+e.target.value/30;stop();seek(t)}
+$('hit').onclick=()=>{stop();seek(clips[index].at/60)}
+$('back').onclick=()=>{stop();seek((+$('time').value-1)/30)}
+$('step').onclick=()=>{stop();seek((+$('time').value+1)/30)}
+$('all').onclick=()=>{auto=!auto;$('all').setAttribute('aria-pressed',String(auto));if(auto&&!playing)start()}
+document.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{source=+b.dataset.source;sound()})
+document.onkeydown=e=>{
+ if(['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.key==='ArrowRight')show(index+1)
+ if(e.key==='ArrowLeft')show(index-1)
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click()}
+}
+show((Number(location.hash.slice(1))||1)-1,!matchMedia('(prefers-reduced-motion: reduce)').matches)
+frame()
+</script></html>

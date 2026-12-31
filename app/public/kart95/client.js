@@ -588,28 +588,40 @@ function finishPhoto(rows){
   podium.extra.append(strip)
 }
 function report(){
-  if(!victory&&state.report&&startReel(state))showWinnerBackdrop()
+  if(!victory&&state.report&&!state.baseResult&&startReel(state))showWinnerBackdrop()
   const boss=id===state.hostId,cup=state.settings.mode==='cup',series=state.settings.mode==='series'
   const teams=state.teams?.map(t=>'Team '+t.team+' · '+t.points+' P.').join('   /   ')
-  const rows=state.players.slice().sort((a,b)=>(a.rank||99)-(b.rank||99)).map(p=>({...p,own:p.id===id,
+  const rows=state.players.map(p=>({...p,own:p.id===id,finishRank:p.rank,rank:p.dnf?null:p.teamRank??p.rank,
     detail:p.dnf?'DNF':p.team?'Team '+p.team+' · '+p.points+' P.':p.survived?'Letztes Kart im Rennen':p.eliminated?'Aus nach '+(p.eliminated/60)+' s':road.arena?p.hits+' Treffer':p.best?'Beste Runde '+time(p.best):p.lap+' Runden',
     values:[p.hits,p.balloons??p.coins,p.dnf?'DNF':p.points!=null?p.points:road.arena?p.rank:state.cutAt?(p.eliminated||p.survived)/60+' s':p.finish?time(p.finish):p.duelAge!=null?'2. Platz':'Limit']}))
+    .sort((a,b)=>(a.rank??99)-(b.rank??99)||(a.finishRank??99)-(b.finishRank??99))
+  const base=new Map(state.baseResult?.map(p=>[p.id,p]))
+  function rank(paid){
+    if(!base.size)return rows
+    return rows.map(p=>{
+      const original=base.get(p.id)
+      return {...p,rank:paid?p.rank:original.teamRank??original.rank,points:paid?p.points:original.points,
+        detail:p.team?'Team '+p.team:p.detail,
+        values:[original.points,paid&&!p.dnf?'+'+(p.bonus||0):'–',p.dnf?'DNF':paid?p.points:original.points]}
+    }).sort((a,b)=>(a.rank??99)-(b.rank??99))
+  }
   const repeat=boss&&!state.session&&!party.watching&&state.settings.mode==='race'
   mirrorRace.hidden=!repeat||$('again').hidden
   mirrorRace.textContent=state.settings.mirror?'Normal':'Mirror'
   if(state.settings.mode!=='race')podium.extra.replaceChildren()
-  podium.present({rows,report:state.report,host:boss,session:state.session,canAdvance:!party.watching,send,
+  podium.present({rows,rank,report:state.report,host:boss,session:state.session,canAdvance:!party.watching,send,
     summary:teams?()=>({label:'Teamsieg',name:'Team '+state.teams[0].team,info:teams}):null,
-    columns:['Treffer',road.arena&&state.settings.balloons?'Ballons':'Münzen',rows.some(p=>p.points!=null)?'Punkte':road.arena?'Platz':state.cutAt?'Dauer':'Zeit'],
-    meta:teams||(series?'Rennserie · '+(state.heat+1)+' Rennen':state.cutAt?'Last Kart Driving':cup?cupFor(state.settings.track).name:road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':'')),
+    columns:base.size?['Basis','Bonus','Punkte']:['Treffer',road.arena&&state.settings.balloons?'Ballons':'Münzen',rows.some(p=>p.points!=null)?'Punkte':road.arena?'Platz':state.cutAt?'Dauer':'Zeit'],
+    meta:series?'Rennserie · '+(state.heat+1)+' Rennen':state.cutAt?'Last Kart Driving':cup?cupFor(state.settings.track).name:road.name+(state.settings.mirror?' · Mirror':'')+(saved?' · Neuer Rekord':''),
     again:repeat?()=>rematch(false):null,againLabel:pending?'Abbrechen · warte auf Fahrer':'Revanche',
     onStep:({done})=>{
+      if(done&&!victory&&startReel(state))showWinnerBackdrop()
       if(done&&['deluxe','ultra'].includes(graphics.value)&&!reducedMotion.matches)celebratePodium(podium.root,state.round)
       if(!done)podium.extra.replaceChildren()
       mirrorRace.hidden=!done||!repeat
       if(done&&state.settings.mode==='race')finishPhoto(rows)
     },
-    back:boss?()=>{pickAfterRace=repeat;send({type:'lobby'})}:()=>party.back(),backLabel:repeat?'Andere Strecke':boss?'Startaufstellung':'Zur Lobby',
+    back:boss?()=>{pickAfterRace=repeat;send({type:'lobby'})}:()=>party.back(),
     stats:box=>{
       if(state.teams)box.append(statistics(['Team','Karts','Punkte'],state.teams.map(t=>({values:[t.team,rows.filter(p=>p.team===t.team).map(p=>p.name).join(', '),t.points]}))))
       if(rows.some(p=>p.bonus))box.append(statistics(['Name','Bonus','Punkte'],rows.map(p=>({values:[p.name,'+'+(p.bonus||0),p.points]}))))
@@ -763,7 +775,7 @@ function snapshot(s,joining=false){
     pickAfterRace=false
     return
   }
-  for(const dialog of document.querySelectorAll('dialog[open]:not(#statistics)')){
+  for(const dialog of document.querySelectorAll('dialog[open]:not(#statistics,#reportAwards)')){
     if(dialog.id==='courses'&&(s.pickTrack&&s.hostId===id||canPick(s,id)))continue
     dialog.close()
   }

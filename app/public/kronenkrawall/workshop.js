@@ -179,7 +179,7 @@ export function workshop({$,el,button,tr,act,build,home,world,guard,dragPlan}){
   return list
  }
  function troopCard({k,n,ready,duration,gold,food,reason,missing},p){
-  const [name,req,,,,hp,damage,range,speed]=units[k]
+  const [name,req,,,,hp,,range,speed]=units[k]
   const card=el('article','','recruit')
   card.dataset.kind=k
   const hire=control('',()=>missing?build(req,false,true):act('train',{k,n,fill:quantity==null}),'tile hire')
@@ -188,10 +188,10 @@ export function workshop({$,el,button,tr,act,build,home,world,guard,dragPlan}){
   face.append(icon(portraits[k]),el('b','×'+ready))
   const text=el('span','','troop-copy')
   const slots=units[k][9],interval=units[k][10]
-  const amount=Math.round(damage*(k===9?1:1+p.tech[0]*.12)/interval)
+  const amount=units[k][15].dps
   const space=slots+' '+tr(slots===1?'Platz|slot':'Plätze|slots')
-  const stats=el('small','♥ '+Math.round(hp*(1+p.tech[1]*.12))+'  '+(k===9?'✚ ':'⚔ ')+amount+'/s  ·  '+space)
-  stats.title=tr('Lebenspunkte mit Rüstung, Schaden oder Heilung je Sekunde und Platzbedarf je Einheit|Health with armour, damage or healing per second, and housing per unit')
+  const stats=el('small','♥ '+hp+'  '+(k===9?'✚ ':'⚔ ')+amount+'/s  ·  '+space)
+  stats.title=tr('Grundwerte je Einheit vor Forschung und Zaubern. Lebenspunkte, Schaden oder Heilung je Sekunde und Platzbedarf.|Base stats per unit before research and spells. Health, damage or healing per second, and housing.')
   const num=v=>String(v).replace('.',tr(',|.'))
   const tempo=num(speed)+tr(' Felder/s · Reichweite | tiles/s · Range ')+num(range)
   const cadence=k===5?num(interval)+tr(' s bis zur Sprengung| s to detonate'):

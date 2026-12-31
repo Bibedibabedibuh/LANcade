@@ -286,7 +286,7 @@ function present(){
   })
   report.present({report:state.report,rows,columns:['Löcher',timed()?'Schläge':'Zeit',metric()],host:host(),session:state.session,canAdvance:!!hero&&!hero.dnf,
     meta:tour.name+' · '+metric(),send,again:host()?()=>send({type:'start',round:state.round}):null,againLabel:'Revanche',
-    back:host()?()=>send({type:'lobby',round:state.round}):null,backLabel:'Zum Abschlag',
+    back:host()?()=>send({type:'lobby',round:state.round}):null,
     description:rules(),
     stats:box=>showCards(box,tour,rows)
   })

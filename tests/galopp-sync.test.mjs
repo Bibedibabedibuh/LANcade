@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {RaceMusic} from '../app/public/galopp/music.js'
-import {beatCue,beatDistance} from '../app/public/galopp/timing.js'
+import {beatCue} from '../app/public/galopp/timing.js'
 import {courses} from '../app/public/galopp/courses.js'
 import {makeRace,advance,ride} from '../app/games/galopp/race.mjs'
 import {clearsJump,jumpGrade} from '../app/public/galopp/jump.js'
-import {distanceAfter,timeToFence} from '../app/public/galopp/pace.js'
+import {beatPosition,distanceAfter,timeToFence} from '../app/public/galopp/pace.js'
 
 test('a fading turbo never advertises an early jump at the first hurdle on any course',()=>{
   // With 13 opening hits these timings put the old, constant-speed cue about 60 ms too early.
@@ -58,6 +58,33 @@ test('jump grade and track markers account for both expiring boosts',()=>{
   assert.equal(timeToFence(p,now,undefined),Infinity)
 })
 
+test('stripes hold their ground relative to hurdles through pace changes on all courses',()=>{
+  for(const {id,interval} of courses){
+    for(const mode of ['base','fast','turbo','recovery']){
+      const race=makeRace([{id:'rider'}],0,true,id)
+      const p=race.players[0],at=3*interval,start=race.startAt
+      if(mode==='fast')p.cruise=29
+      if(mode==='turbo'){
+        p.riskUntil=start+interval
+        p.turboUntil=start+at+25
+      }
+      if(mode==='recovery'){
+        p.distance=10
+        p.kickAt=start
+      }
+      const mark=beatPosition(p,start,-500,at)
+      const separation=race.hurdles[0]-mark
+      for(const elapsed of [0,80,240,480,750,at-100,at-1,at,at+30,at+90]){
+        advance(race,start+elapsed)
+        const projected=beatPosition(p,start,elapsed,at)
+        assert.ok(Math.abs(race.hurdles[0]-projected-separation)<1e-6,id+' '+mode+' '+elapsed)
+        if(elapsed===at)assert.ok(Math.abs(p.distance-mark)<1e-6)
+        if(elapsed>at)assert.ok(projected<p.distance,'stripe stopped during flash')
+      }
+    }
+  }
+})
+
 test('only the onset lights the target, independent of the scoring window',()=>{
   for(const {interval} of courses){
     const at=interval*3
@@ -65,12 +92,9 @@ test('only the onset lights the target, independent of the scoring window',()=>{
       const cue=beatCue(at+delta,at,interval)
       assert.equal(cue.hot,delta>=0&&delta<65)
       assert.equal(cue.pulse===1,delta===0)
-      if(cue.hot)assert.equal(beatDistance(-delta,interval),0)
-      if(delta<0)assert.ok(beatDistance(-delta,interval)>0)
     }
     assert.equal(beatCue(at-interval/2,at,interval).approach,.5)
     assert.equal(beatCue(at,undefined,interval).pulse,0)
-    assert.ok(beatDistance(-interval,interval)<-5)
   }
 })
 

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stahlhafen · Texturvergleich</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1140px,96%);color:#eaf1f2;background:#101b22;font:16px/1.5 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:24px 0 16px;gap:12px}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.2;margin:0}
+small{display:block;color:#ffca66;text-transform:uppercase;letter-spacing:2px;font-weight:700;margin-bottom:6px}
+nav{display:flex;gap:5px}
+button{color:inherit;background:#27353d;cursor:pointer;padding:9px 14px;border:1px solid #53656e;font:inherit;font-weight:650}
+button[aria-pressed=true]{background:#ffbf4a;color:#13212c;border-color:#ffc759}
+figure{margin:0;position:relative;--split:42%;isolation:isolate}
+img{display:block;width:100%;aspect-ratio:1100/650}
+#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure::after{content:"";position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:#ffca66;box-shadow:0 0 8px #111;pointer-events:none}
+input{display:block;width:100%;margin:12px 0;accent-color:#ffc759;cursor:ew-resize}
+b{position:absolute;top:10px;padding:4px 11px;background:#0f1b23ec;pointer-events:none}
+b:first-of-type{left:10px}b:last-of-type{right:10px;color:#ffca66}
+p{color:#bacbd2}
+</style>
+<header><div><small>Chaos &amp; Conquer</small><h1>Stahlhafen im Detail</h1></div>
+<nav aria-label="Landschaft"><button data-land="desert">Wüste</button><button data-land="forest">Wald &amp; Wiesen</button><button data-land="snow">Schnee</button></nav>
+</header>
+<figure><img id="fresh" alt="Neue Kartentexturen"><img id="old" alt="Bisherige Kartentexturen"><b>Vorher</b><b>Jetzt</b></figure>
+<input type="range" min="0" max="100" value="42" aria-label="Anteil des bisherigen Kartenbildes">
+<p>Verschiebe den Regler für den direkten Vergleich. Beide Aufnahmen zeigen denselben Ausschnitt im Spiel bei gleicher Zoomstufe. Die Wüsten- und Schneeaufnahmen stammen aus dem Duell, die Waldkarte aus einer Partie mit zwölf Plätzen.</p>
+<script>
+const buttons=document.querySelectorAll('button')
+function choose(button){
+ for(const b of buttons)b.setAttribute('aria-pressed',String(b===button))
+ const path='boden/'+button.dataset.land
+ document.querySelector('#fresh').src=path+'-neu.png'
+ document.querySelector('#old').src=path+'-alt.png'
+}
+for(const b of buttons)b.onclick=()=>choose(b)
+choose(buttons[0])
+const input=document.querySelector('input'),figure=document.querySelector('figure')
+input.oninput=()=>figure.style.setProperty('--split',input.value+'%')
+figure.onpointerdown=e=>{figure.setPointerCapture(e.pointerId);move(e)}
+function move(e){
+ const r=figure.getBoundingClientRect()
+ input.value=(e.clientX-r.left)*100/r.width
+ input.oninput()
+}
+figure.onpointermove=e=>{if(figure.hasPointerCapture(e.pointerId))move(e)}
+figure.style.touchAction='pan-y'
+figure.style.cursor='ew-resize'
+figure.ondragstart=()=>false
+</script>
+</html>

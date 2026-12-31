@@ -15,9 +15,14 @@ export function signature(g){
     case 14:case 15:case 17:return 'rotor'
   }
 }
-export const lengths={pickup:1.04,boost:1.03,brake:.81,hit:.72,blast:1.96,
-  jump:.61,land:.39,low:.41,up:.36,shield:1.06,activate:.63,perfect:1.23}
+export const detonations=['cityCrash','forgeCrash','plasmaCrash']
+export const crashLevels={strikesteel:.57,strikealloy:.55,strikecarbon:.6,strikeglass:.42,
+  strikeconcrete:.61,strikecircuit:.52,strikehydraulic:.57,strikeplasma:.55,
+  hexBreak:.38,brush:.36,debrisFly:.31,passing:.25}
+export const lengths={freefall:.54,scrape:.32,cityCrash:1.88,forgeCrash:1.64,plasmaCrash:1.76,pickup:1.04,boost:1.03,brake:.81,hit:.72,blast:1.96,
+  jump:.52,jumpGap:.59,land:.44,landGap:.64,landHard:.52,low:.41,up:.36,shield:1.06,activate:.63,perfect:1.23}
 for(const key of Object.keys(warningLevels))lengths[key]=1.57
+for(const key of Object.keys(crashLevels))lengths[key]=key==='passing'?.32:.69
 const {sin,PI}=Math,tau=2*PI
 export function synthesize(kind){
   const n=Math.ceil(lengths[kind]*sampleRate)
@@ -59,7 +64,61 @@ export function synthesize(kind){
     layer('drive',0,.23,level,hz,52,.003,.009)
     layer('grit',0,.079,level*.72,5100,520,.001,.005)
   }
-  if(kind==='traffic'){
+  if(kind.startsWith('strike')){
+    // The impact has a common chassis thud, then the struck material rings out.
+    punch(.61,209)
+    layer('drive',.011,.48,.52,91,42,.009,.022)
+    switch(kind.slice(6)){
+      case 'steel':
+        layer('steel',.003,.39,.45,393,186)
+        layer('ring',.019,.49,.39,1710,539)
+        layer('steel',.105,.32,.23,712,373)
+        break
+      case 'alloy':
+        layer('ring',0,.23,.43,4160,978)
+        for(const hz of [682,1197,1680])layer('sine',.02,.52,.19,hz,hz*.92)
+        break
+      case 'carbon':
+        for(let i=0;i<7;i++)layer('grit',i*i*.005,.067,.78-i*.075,3460-i*243,391,.001,.006)
+        layer('air',.03,.37,.45,817,157)
+        break
+      case 'glass':
+        for(let i=0;i<12;i++)layer('sine',i*i*.002,.24,.31,2080+i*231,1950+i*234,.001,.005)
+        break
+      case 'concrete':
+        layer('air',0,.53,.78,293,61,.005,.052)
+        for(let i=0;i<9;i++)layer('grit',i*i*.005,.085,.44,970+i*97,176,.002,.01)
+        break
+      case 'circuit':
+        for(let i=0;i<6;i++)layer('steel',i*.047,.049,.4,1130+i*102,309,.001,.005)
+        layer('ring',.039,.26,.43,4610,387)
+        break
+      case 'hydraulic':
+        layer('steel',.015,.25,.36,315,102)
+        layer('air',.052,.56,.67,4200,1490,.012,.09)
+        layer('ring',.14,.36,.23,1770,153)
+        break
+      case 'plasma':
+        layer('drive',0,.44,.47,657,68,.002,.017)
+        layer('ring',.031,.54,.56,191,3710,.025,.02)
+        break
+    }
+  }else if(kind==='hexBreak'){
+    layer('sine',0,.22,.62,471,1810)
+    layer('ring',.075,.23,.61,3750,865)
+    for(let i=0;i<9;i++)layer('sine',.092+i*.019,.24,.24,4010-i*217,3190-i*181,.002,.009)
+  }else if(kind==='brush'){
+    layer('grit',0,.32,.84,2830,580)
+    layer('steel',0,.33,.32,704,328)
+  }else if(kind==='debrisFly'){
+    for(let i=0;i<6;i++){
+      layer('ring',i*.072,.16,.47,2740-i*237,614,.001,.007)
+      layer('steel',i*.072,.097,.25,483+i*57,181)
+    }
+  }else if(kind==='passing'){
+    layer('air',0,.3,.76,2900,218,.019,.012)
+    layer('drive',0,.19,.32,299,73)
+  }else if(kind==='traffic'){
     layer('drive',0,1.29,.49,121,383,1.13,.052)
     layer('steel',.13,1.16,.22,218,429,.99,.06)
     layer('grit',.23,1.12,.43,522,2900,.92,.026)
@@ -169,6 +228,49 @@ export function synthesize(kind){
     layer('drive',.035,.64,.46,276,51,.01,.095)
     layer('ring',.05,.44,.28,2130,490,.008,.02)
     layer('grit',.23,.52,.43,480,88)
+  }else if(kind==='freefall'){
+    layer('drive',0,.37,.58,165,41,.012,.024)
+    layer('sine',0,.19,.32,380,970,.014,.006)
+    layer('ring',.045,.38,.27,866,123,.019,.016)
+    layer('air',.01,.5,.53,410,2620,.27,.09)
+    for(let i=0;i<5;i++){
+      layer('grit',.065+i*.056,.056,.25,3160,241,.002,.003)
+      layer('steel',.082+i*.056,.083,.15,375-i*42,133,.004,.008)
+    }
+  }else if(kind==='scrape'){
+    layer('steel',0,.29,.47,1487,314,.003,.054)
+    layer('grit',0,.31,.52,3850,653,.014,.063)
+  }else if(detonations.includes(kind)){
+    // Contact, engines, main reactor and secondary detonations line up
+    // with the animation even when the audio callback spans two frames.
+    const sector=detonations.indexOf(kind)
+    punch(.62,251)
+    layer('steel',.004,.34,.47,375,129,.002,.023)
+    layer('grit',.042,.24,.31,5270,1170,.002,.018)
+    layer('drive',.08,.32,.6,263,74,.004,.012)
+    layer('air',.08,.46,.66,1420,103,.004,.023)
+    layer('sine',.14,.91,.94,54,34,.009,.071)
+    layer('drive',.14,.62,.65,109,61,.005,.033)
+    layer('grit',.142,.72,.74,2940,187,.004,.039)
+    layer('air',.15,1.08,.82,550,63,.026,.13)
+    for(const t of [.45,.536]){
+      layer('drive',t,.34,.44,181,48)
+      layer('grit',t,.32,.47,1370,180)
+    }
+    for(let i=0;i<12;i++)layer('ring',.24+i*.063,.135,.18-i*.011,4200-i*112,637,.002,.004)
+    if(!sector){
+      for(const t of [.34,.57,.84,1.07]){
+        layer('drive',t,.69,.32/t**.32,158,51,.042,.016)
+        layer('air',t,.71,.36,840,120,.067,.017)
+      }
+    }else if(sector===1){
+      layer('air',.125,1.41,.7,3430,316,.031,.13)
+      for(let i=0;i<7;i++)layer('drive',.33+i*.096,.21,.23,74,173,.012,.006)
+    }else{
+      layer('ring',.024,.62,.26,4420,317,.01,.021)
+      layer('sine',.122,.85,.39,956,61,.004,.01)
+      layer('steel',.18,1.45,.31,273,122,.048,.12)
+    }
   }else if(kind==='blast'||kind==='hit'){
     const big=kind==='blast',span=big?1.46:.63
     punch(.86,big?152:227)
@@ -192,17 +294,22 @@ export function synthesize(kind){
       layer('ring',delay,.105+i*.008,.39-i*.021,f,f*.35,.001,.002)
       layer('steel',delay,.094+i*.011,(big?.102:.17)-i*.009,f*.47,big?f*.41:390+i*27,.001,.001)
     }
-  }else if(kind==='land'){
-    layer('drive',0,.32,.72,111,46,.005,.018)
-    layer('air',.007,.23,.48,1630,90)
-    layer('steel',.051,.16,.27,202,72)
-    layer('grit',.057,.117,.32,2650,426,.002,.007)
-  }else if(kind==='jump'){
-    layer('sine',0,.33,.61,78,185,.018,.02)
-    layer('air',0,.48,.69,420,4250,.065,.037)
-    layer('ring',.055,.46,.38,740,2670,.045,.009)
-    layer('sine',.052,.42,.24,334,912,.035,.02)
-    layer('air',.107,.46,.39,2700,370,.028,.02)
+  }else if(kind==='land'||kind==='landGap'||kind==='landHard'){
+    // Five bands in one cached voice. The mechanical partials carry the
+    // impact on small speakers, with a much faster attack on forced dives.
+    const heavy=kind==='landGap',hard=kind==='landHard'
+    layer('sine',0,heavy?.56:.35,heavy?.82:.55,65,41,.014,.026)
+    layer('drive',.006,.34,.48,146,82,.018,.042)
+    layer('steel',.012,hard?.32:.23,hard?.52:.19,357,161,hard?.002:.014,.008)
+    layer('air',.004,heavy?.48:.31,.45,2100,514,.017,.024)
+    layer('ring',.061,.24,hard?.24:.13,4820,2130,.009,.012)
+  }else if(kind==='jump'||kind==='jumpGap'){
+    const gap=kind==='jumpGap'
+    layer('drive',0,.21,gap?.72:.51,124,51,.006,.009)
+    layer('air',0,.28,.59,410,3360,.041,.023)
+    layer('sine',.009,.25,.36,151,gap?612:477,.037,.023)
+    layer('ring',.035,.25,.29,620,2860,.038,.007)
+    layer('drive',.085,.33,.23,376,685,.032,.011)
   }else if(kind==='activate'){
     // Relay click followed by two upward steps into a bright ready tone.
     layer('grit',0,.06,.36,1350,4280,.001,.004)
@@ -230,17 +337,18 @@ export function synthesize(kind){
     left[i]=fade*Math.tanh(gain*(body+.21*(dry[i-577]||0)+.13*(dry[i-2713]||0))+l)
     right[i]=fade*Math.tanh(gain*(body+.21*(dry[i-883]||0)+.13*(dry[i-3331]||0))+r)
   }
-  if(kind==='blast')pressureWave(left,right)
+  if(kind==='blast'||detonations.includes(kind))pressureWave(left,right,kind==='blast'?0:.14)
   return [left,right]
 }
 
 // Keep the pressure component centred. The stereo debris above stays wide.
 // A fast front, delayed detonation and filtered turbulent tail, with upper
 // partials that survive small speakers and mono downmixing.
-function pressureWave(left,right){
+function pressureWave(left,right,delay){
   let phase=0,after=0,seed=713,rumble=0,drift=0
-  for(let i=0;i<left.length;i++){
-    const t=i/sampleRate,u=Math.max(0,t-.164)
+  const start=Math.round(delay*sampleRate)
+  for(let i=start;i<left.length;i++){
+    const t=(i-start)/sampleRate,u=Math.max(0,t-.164)
     seed=(Math.imul(seed,1664525)+1013904223)>>>0
     rumble+=.024*(seed/2147483648-1-rumble)
     drift+=.009*(rumble-drift)

@@ -142,6 +142,12 @@ async function run(){
   if(process.env.LC_ONLY&&!process.env.LC_ONLY.split(',').includes(id))continue
   console.log('Checking',id)
   const h=await enter(host,id),g=await enter(guest,id)
+  await g.locator('.room-player-keys').click()
+  await guest.waitForSelector('#keySettings[open]')
+  await guest.click('#keyGamepad')
+  assert.deepEqual(await guest.locator('#keyGames button:visible').evaluateAll(tabs=>tabs.map(t=>t.dataset.bind)),[id])
+  assert.ok(await guest.locator('#keyRows [data-action]:visible').count(),id+' gamepad bindings')
+  await guest.click('#keyDone')
   if(id==='chaosconquer'||id==='kronenkrawall')await strategyBots(id,h,g)
   if(['dagebaem','tauziehen','jetoni','kickring','kart95','funtracks'].includes(id))await checkBotSkills(id,h,g)
   for(const frame of [h,g]){
@@ -461,7 +467,7 @@ async function run(){
       if(!await rules.evaluate(el=>el.open))await rules.locator('summary').click()
       // Panel Panic, Time Attack level 4: 667 PAL frames at 20 ms each.
       await rules.locator('#pace').filter({hasText:'13,34 s pro Reihe'}).waitFor()
-      await rules.locator('#levelInfo').filter({hasText:'6 Farben · 0,4 s Rettung'}).waitFor()
+      await rules.locator('#levelInfo').filter({hasText:'6 Farben · 3 s Rettung'}).waitFor()
       await frame.locator('.room-mode-name').filter({hasText:'Battle Royale · 2–12 Spieler'}).waitFor()
       await frame.locator('[aria-controls="room-page-0"]').click()
     }

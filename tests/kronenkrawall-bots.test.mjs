@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {maintain} from '../app/games/kronenkrawall/champions.mjs'
 import {match,tick,act} from '../app/games/kronenkrawall/engine.mjs'
 import {invasion,objective,think,waves} from '../app/games/kronenkrawall/bots.mjs'
 import {footprint,inside,approach,covers} from '../app/public/kronenkrawall/defense.js'
@@ -71,6 +72,86 @@ test('Mode priorities respect shield, team, defeated kingdoms and contested alli
  }
 })
 
+test('A lone besieger alternates tower and keep assaults, then focuses the keep in the finale',()=>{
+ const g=match(roster(2),{mode:'siege',minutes:10,protect:0,magic:false,heroes:false})
+ const p=g.players[1]
+ Object.assign(p,{progress:5,age:2,stage:3})
+ const orders=[]
+ for(const t of [120,160,200,240,450,490]){
+  g.t=t;p.reserve[0]=18
+  think(g,p,(s,player,m)=>{
+   if(m.cmd!=='march')return false
+   assert.equal(m.to,0)
+   assert.equal(m.delay,0)
+   orders.push(m.order)
+   return true
+  })
+ }
+ assert.deepEqual(orders,[2,0,2,0,0,0])
+})
+
+test('Siege readiness uses the three lobby levels and accepts an exact full wave threshold',()=>{
+ for(const [bot,threshold] of [33,36,39].entries()){
+  const g=match(roster(2),{mode:'siege',minutes:10,protect:0,magic:false,heroes:false})
+  const p=g.players[1]
+  Object.assign(p,{bot,progress:5,age:4,stage:10})
+  p.base.push(...Array.from({length:4},()=>plot(19,1,1)))
+  assert.equal(limits(p,g.speed).cap,60)
+  const sent=[]
+  for(const n of [threshold-1,threshold]){
+   g.t+=100
+   p.reserve[0]=n
+   think(g,p,(_g,_p,m)=>{
+    if(m.cmd!=='march')return false
+    sent.push(m.troops[0])
+    return true
+   })
+  }
+  assert.deepEqual(sent,[threshold])
+ }
+})
+
+test('A second anti-garrison squad needs a supporting army and respects permanent departures',()=>{
+ for(const [seats,left,expected] of [[5,0,[4]],[9,0,[4]],[10,0,[4,8]],[10,2,[5]],[12,0,[4,8]]]){
+  const g=match(roster(seats),{mode:'siege',minutes:25,protect:0,magic:false,heroes:false})
+  g.t=480
+  if(left)g.players[left].dnf=true
+  const raids=[]
+  for(const p of g.players.slice(1)){
+   if(p.dnf)continue
+   Object.assign(p,{bot:1,progress:5,age:2,stage:3})
+   p.reserve[0]=18
+   let order
+   think(g,p,(_g,_p,m)=>{
+    if(m.cmd!=='march')return false
+    order=m.order
+    return true
+   })
+   assert.notEqual(order,undefined)
+   if(order===3)raids.push(p.i)
+  }
+  assert.deepEqual(raids,expected)
+ }
+})
+
+test('A solo bot with a large camp masses troops but releases a last wave before timeout',()=>{
+ const g=match(roster(2),{mode:'siege',minutes:60,protect:0,magic:false,heroes:false})
+ const p=g.players[1]
+ Object.assign(p,{progress:5,age:5,stage:11})
+ p.base.push(...Array.from({length:4},()=>({...plot(19,1,1),l:2})))
+ assert.equal(limits(p,g.speed).cap,200)
+ const sent=[]
+ for(const [t,n] of [[2550,130],[2600,160],[3560,130]]){
+  g.t=t;p.reserve[0]=n
+  think(g,p,(s,player,m)=>{
+   if(m.cmd!=='march')return false
+   sent.push(m.troops[0])
+   return true
+  })
+ }
+ assert.deepEqual(sent,[160,130])
+})
+
 test('Scouts prefer an uncovered flank, ignore hidden traps and distinguish anti-air',()=>{
  const {p}=setup()
  p.base.push(plot(9,3,13),plot(9,13,3),plot(9,24,13),plot(21,13,24))
@@ -111,14 +192,52 @@ test('Incoming air raid redirects construction and recalls an exposed island for
  assert.equal(p.mana,100)
  assert.equal(p.attacks,0)
 })
+test('Medium defenders use Ice Block only against three simultaneous armies in a large siege',()=>{
+ for(const scenario of ['overlap','same army','late','return','frozen','small','quit','easy','disabled','locked']){
+  const g=match(roster(scenario==='small'?5:6),{mode:'siege',minutes:35,protect:0,magic:scenario!=='disabled',heroes:false})
+  const p=g.players[0]
+  Object.assign(p,{bot:scenario==='easy'?0:1,progress:5,age:5,stage:scenario==='locked'?3:12,mana:100})
+  if(scenario==='quit')g.players[5].dnf=true
+  g.t=210
+  const lead=group(1,0,0,15)
+  const flank=group(scenario==='same army'?1:2,0,0,5,scenario==='late'?211:200)
+  if(scenario==='return')flank.back=true
+  if(scenario==='frozen')lead.ice=g.t+3
+  g.groups.push(lead,flank,group(3,0,0,5))
+  think(g,p,act)
+  const noCast=['easy','disabled','locked'].includes(scenario)
+  assert.deepEqual(g.fields.map(f=>f.k),noCast?[]:[scenario==='overlap'?5:0],scenario)
+  assert.equal(p.mana,noCast?100:65,scenario)
+ }
+})
+
+test('In a duel only hard siege defenders use Ice Block against a single army',()=>{
+ for(const bot of [0,1,2])for(const attacking of [false,true]){
+  const g=match(roster(2),{mode:'siege',minutes:10,protect:0,heroes:false})
+  const p=g.players[Number(attacking)]
+  Object.assign(p,{bot,progress:5,age:5,stage:12,mana:100})
+  g.t=210
+  g.groups.push(group(1,0,0,15))
+  const casts=[]
+  think(g,p,(_g,_p,m)=>{
+   if(m.cmd!=='spell')return false
+   casts.push(m.k)
+   return true
+  })
+  assert.deepEqual(casts,bot===0?[]:[attacking?3:bot===2?5:0])
+ }
+})
+
 test('Bots time defensive magic at contact, respecting disabled magic and skill level',()=>{
  for(const magic of [true,false])for(const bot of [0,3]){
   const {p,g}=setup('crown',{magic})
   p.bot=bot
-  g.groups.push(group(1,0,0,15))
+  maintain(g,p)
+  const {x,y}=g.champions[0]
+  g.groups.push({...group(1,0,0,15),x,y})
   think(g,p,act)
   assert.equal(p.mana,magic&&bot===3?65:100)
-  assert.equal(!!p.guard,magic&&bot===3)
+  assert.equal(g.fields.some(f=>f.k===5&&f.x===x&&f.y===y),magic&&bot===3)
   assert.ok(p.boost>g.t)
   g.t++
   think(g,p,act)

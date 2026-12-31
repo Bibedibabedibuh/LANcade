@@ -16,7 +16,7 @@ const neighbours=points.map(({x,y},i)=>{
 })
 export const barrier=b=>b.k===16||b.k===17
 export const resource=b=>[1,2,3,20].includes(b.k)
-export const rangeOf=u=>u.stats?.range??units[u.k][7]
+export const rangeOf=u=>u.stats?.range??u.summon?.reach??units[u.k][7]
 export function entry(edge,slot=C){
  const [x,y]=entrances[edge]
  return edge%2?{x:slot,y:y+(edge===3?1:-1)}:{x:x+(edge===2?1:-1),y:slot}

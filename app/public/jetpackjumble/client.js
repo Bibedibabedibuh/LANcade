@@ -182,7 +182,6 @@ function report(elapsed=0){
     description:'Die Distanz entscheidet. Achievements geben keine Punkte.',
     summary:()=>({label:rows.length===1?'Solo':'Zieleinlauf',info:finishText(rows.filter(p=>!p.dnf))}),
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby',round:state.round}):()=>party.back(),
-    backLabel:host?'Startplätze':'Zur Lobby',
     stats:box=>flightStats(box,rows,duel)})
 }
 const own=()=>state?.players.find(p=>p.id===id)

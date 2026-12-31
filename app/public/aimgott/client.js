@@ -502,7 +502,7 @@ function results(){
       return {label:sides.size===1?'Teamsieg':'Unentschieden',name:sides.size===1?'Team '+byId.get(leaders[0].id).side.toUpperCase():'CT und T',
         info:teams.map(team=>team.name+' · '+team.score).join('   /   ')}
     }):undefined,again:host&&$('start').onclick,
-    back:host&&(()=>send({type:'lobby'})),backLabel:'Zum Schießstand',
+    back:host&&(()=>send({type:'lobby'})),
     description:teams?'Die Teamwertung zählt alle Punkte aus sechs Runden. Die Tabelle zeigt den Beitrag jedes Spielers.':'Alle '+unit+' aus sechs Runden zählen. Bei Gleichstand wird der Platz geteilt. Ehrentitel geben keine Zusatzpunkte.',
     stats:box=>{
       box.append(shotStatistics(rows,byId,unit))

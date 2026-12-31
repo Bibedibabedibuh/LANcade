@@ -18,6 +18,44 @@ function live(s){
   Object.assign(s.players[1],{x:14,y:15,a:Math.PI})
 }
 for(const mode of [3,4]){
+  test('12 seats · ten seconds of home-zone shopping, including side switch · '+mode,()=>{
+    for(let arena=0;arena<5;arena++){
+      const s=match(seats,91,arena,{mode,switchAt:1,buyTime:5})
+      for(let round=1;round<=2;round++){
+        advance(s,300)
+        assert.equal(s.stage,'live')
+        for(const [i,p] of s.players.entries()){
+          const self=view(s,p).players[i]
+          assert.equal(self.buyUntil,s.t+600)
+          assert(starterOffers(view(s,p),self).length)
+          const home=p.x
+          p.x=s.map.W-home
+          send(s,p,'buy9')
+          assert.equal(p.cash,800)
+          assert.equal(view(s,p).players[i].buyUntil,undefined)
+          p.x=home
+        }
+        s.t+=599
+        for(const p of s.players){send(s,p,'buy9');assert.deepEqual(p.utility,[9])}
+        tick(s)
+        for(const p of s.players){
+          for(const order of ['buy6','quick','replace:'+round+':9:10','rebuy'])send(s,p,order)
+          assert.equal(p.cash,600)
+          assert.deepEqual(p.utility,[9])
+        }
+        s.until=s.t+1;advance(s,181)
+      }
+    }
+  })
+  test('Smoke volume survives a blocked centre, fire remains occluded · '+mode,()=>{
+    const s=game(mode),[p]=s.players
+    live(s)
+    s.blocks=[{l:10.7,r:11.2,t:14,b:16}]
+    s.zones=[9,21].map(k=>({x:12,y:15,k,radius:2.55,until:480}))
+    const state=view(s,p)
+    assert.deepEqual(state.zones.map(z=>z.k),[9])
+    assert.equal(state.players[1].x,undefined)
+  })
   test('12 seats · catalogue enforced for each side, mode '+mode,()=>{
     for(const role of [0,1]){
       const legal=[2,3,role?14:4,5,19,6,...(mode===3&&!role?[7]:[]),9,10,21]

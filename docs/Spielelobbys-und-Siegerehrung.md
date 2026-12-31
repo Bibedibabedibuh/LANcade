@@ -6,6 +6,10 @@ Als durchgängiges Beispiel eignen sich [Tank Tantrum im Browser](../app/public/
 
 ## 1. Spielelobby
 
+### Tastenbelegung
+
+In jeder Spielelobby öffnet **Tastenbelegung** über den Button oder F2 nur die Belegung des aktiven Spiels. Alle verfügbaren Geräte und Spielphasen dieses Spiels bleiben auswählbar. Die vollständige Spieleauswahl gibt es in der Party-Lobby unter **Tasten**. Verwende dafür den gemeinsamen Dialog aus [keys.js](../app/public/keys.js).
+
 ### Spiel registrieren
 
 1. Verwende dieselbe Kennung unter `app/games/<id>/`, `app/public/<id>/`, in `games.set` in [server.mjs](../app/server.mjs), auf der Spielkarte mit `data-game` und am Spiel-Body mit `data-ui`. Ergänze Titel, Genre, Spielerzahl und Titelbild in [index.html](../app/public/index.html) und [lobby.js](../app/public/lobby.js).
@@ -99,7 +103,7 @@ Der Windows-Host speichert die Bewertungen mit Anzeigenamen lokal unter `%LOCALA
 2. Hinterlege die serverseitigen Standardwerte in `nativePresets` in [room-settings.js](../app/public/room-settings.js). Verwende `fields` für Eingabefelder, `groups` für Button-Gruppen und `radios` für Optionsfelder. Zusammengesetzte Werte können über `registerRoomSettings(id, {defaults, read, apply, cancel})` angebunden werden. Prüfe abhängige Werte nach jeder Serverantwort.
 3. **Standard** und **Letzte Runde** betreffen die Spielregeln. Persönliche Optionen, Namen, Bots und Sitzverteilung bleiben getrennt. Auch ein Start per Tastatur oder Gamepad muss denselben Startpfad auslösen. Bei einem eigenen Startpfad meldet `lancaderoundrequest` am Startknopf den Startversuch.
 4. Nur die Raumleitung ändert die gemeinsamen Einstellungen, verwaltet Bots und startet. Nutze [bot-controls.js](../app/public/bot-controls.js) mit `botControls` oder `rosterBots`. Gäste sehen die Regeln und bearbeiten ihren eigenen Spieler. Zuschauer stimmen nicht ab. Der Server prüft jede Aktion, die Belegung, zulässige Werte und Startbedingungen einschließlich `beforeStart`.
-5. Nutze den gemeinsamen Bereitschaftsstreifen aus [lobby.js](../app/public/lobby.js). **Alle bereitstellen** setzt die Stimmen und startet keine Runde. Eine Änderung der Teilnehmer, ein Verbindungswechsel oder der Wechsel der Raumleitung darf keine fremde Stimme übernehmen.
+5. Nutze den gemeinsamen Bereitschaftsstreifen aus [lobby.js](../app/public/lobby.js). Der Button zeigt den eigenen, vom Server bestätigten Status über die Beschriftung und `aria-pressed` an. **Nicht bereit** erscheint mit leerem Kästchen auf gelber Fläche, **Bereit** mit Haken auf hellgrüner Fläche. Der Button bleibt in beiden Zuständen bedienbar. **Alle bereitstellen** setzt die Stimmen und startet keine Runde. Eine Änderung der Teilnehmer, ein Verbindungswechsel oder der Wechsel der Raumleitung darf keine fremde Stimme übernehmen.
 
 ### Verbindliche Hilfe für jedes neue Spiel
 
@@ -115,7 +119,7 @@ Der Windows-Host speichert die Bewertungen mit Anzeigenamen lokal unter `%LOCALA
 
 - Lege pro Spielraum eine [Presentation](../app/presentation.mjs) mit `new Presentation(session)` an. Ermittle Rangfolge, Gleichstände und Auszeichnungen auf dem Server. Titel ohne Einfluss auf das Ergebnis haben `points: 0` und `honor: true`.
 - Starte die Anzeige einmal pro Ergebnis mit `show.begin(count, awards, notify)`. Veröffentliche den ersten Stand und sende danach bei jeder Änderung `report: show.snapshot()` zusammen mit den Ergebnisdaten. Auch neu verbundene Clients erhalten den aktuellen Stand. `notify` veröffentlicht den aktualisierten Zustand.
-- Leite `skipReport`, `nextAward` und `finishReport` an `show.handle(msg, isHost, isParticipant)` weiter. Bestimme beide Rechte anhand der Verbindung. Runde und Schritt schützen vor alten und doppelten Befehlen. Überspringen verändert die Wertung nicht.
+- Leite `skipReport`, `nextAward` und `finishReport` an `show.handle(msg, isHost, isParticipant)` weiter. Bestimme beide Rechte anhand der Verbindung. Runde und Schritt schützen vor alten und doppelten Befehlen. Der Server zeigt die Grundwertung 1,6 Sekunden und die Bonusphase 1,9 Sekunden. Die drei Stände verwenden die Schrittwerte `0`, `awards.length` und `awards.length + 1`. Reine Ehrentitel erscheinen direkt im Endstand. Manuelles Weiterschalten verändert die Wertung nicht.
 - Übergib beim Abschluss `presentationDone: show.finished` an `onResult`. In Party-Sessions wartet der Ablauf auf die gemeinsame Anzeige. Zwischenergebnisse innerhalb einer Partie verwenden bei Bedarf `settle: false`. Beende Timer mit `show.stop()` beim Verlassen, Zurücksetzen oder Neustart.
 - Entscheide, ob die Revanche direkt startet oder erst zur Aufstellung führt. Für die Rückkehr zur Aufstellung ergänze `setupFirst` in [readiness.mjs](../app/readiness.mjs). Bei direkter Revanche gelten dieselben serverseitigen Startbedingungen wie für die erste Runde.
 
@@ -140,13 +144,14 @@ function renderResult(state, host, ownId, send, start) {
     host, session: state.session, report: state.report, rows, send,
     columns: ['Sterne', 'Zeit', 'Punkte'],
     again: host && start, againLabel: 'Revanche',
-    back: host && (() => send({type: 'lobby'})), backLabel: 'Aufstellung'
+    back: host && (() => send({type: 'lobby'}))
   })
 }
 ```
 
 - Für eine Rangfolge, die sich mit der Vergabe von Titeln ändert, verwende `ceremony(...).update(...)` mit `rank(paid, done)`. [Galaxy Brawl](../app/public/galaxy/client.js) zeigt diese Variante. Einträge brauchen eine eindeutige ID, den Namen, Rang und Werte passend zu den Spalten. Weicht die Spiel-ID von der Profil-ID ab, setze `partyId`. Eine Auszeichnung enthält `id`, `name`, `goal`, `result` und `points`.
-- Die gemeinsame Ansicht führt durch Plätze, Titel und Endstand. Rangliste, Auszeichnungen, Statistikdialog und untere Aktionsleiste verwenden [ceremony.css](../app/public/ceremony.css). Verwende `stats`, `summary`, `onStep` und `onCue` für spielbezogene Ergänzungen.
+- Die gemeinsame Ansicht zeigt alle Grundplätze auf einmal, fasst die Wertungsboni zusammen und hebt Rangänderungen hervor. Die hervorgehobene eigene Platzierung und bis zu zwei Ehrentitel ergänzen den Endstand. Vollständige Auszeichnungen und Statistik bleiben über lokale Dialoge verfügbar, solange der Spielraum geöffnet ist. Verwende `stats`, `summary`, `onStep` und `onCue` für spielbezogene Ergänzungen. Zeitbonusse können mit `displayBonus` als Zeit angezeigt werden. Die Session zeigt ihre eigenen Punkte nach Abschluss der spielinternen Wertung.
+- Die Rückkehr zur Spieleinstellung heißt immer **Zur Spiellobby**. Das Framework beschriftet dafür standardmäßig `back` der Raumleitung. Führt stattdessen `again` in die Spiellobby, setze `againToLobby: true`. Der Ausgang zur Party-Lobby heißt **Zur Lobby**. Direkte Revanchen und Bereitschaftsmeldungen behalten ihre eigene Beschriftung.
 - Bei direkter Revanche sitzt der Bereitschaftsstreifen in `.lc-result-ready` innerhalb von `.lc-actions`. Das Framework verschiebt ihn beim Wechsel der Ansicht. Es gibt genau einen Streifen. Zuschauer, Party-Sessions und Spiele mit Rückkehr zur Aufstellung erhalten am Endstand keine Revanche-Abstimmung.
 - Teilnehmer dürfen nach der Freigabe weiterblättern. Nur die Raumleitung darf im freien Spiel überspringen. Sitzungen wechseln auch ohne Eingaben automatisch weiter. Bei der Rückkehr zur Lobby müssen Fokus, Eingaben und Bereitschaft wieder funktionieren.
 

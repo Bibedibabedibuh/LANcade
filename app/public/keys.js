@@ -29,22 +29,22 @@
     jetpackjumbleMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     motocrossWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD']},
     jetpackjumbleWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD'],ranks:['Rangliste','Tab']},
-    motocrossReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Startplätze','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
+    motocrossReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Zur Spiellobby','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
     jetpackjumbleReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     rohrkrepierer:{left:['Fahren links','KeyA'],right:['Fahren rechts','KeyD'],aimL:['Rohr gegen Uhrzeigersinn','ArrowLeft'],aimR:['Rohr im Uhrzeigersinn','ArrowRight'],
       more:['Mehr Kraft','KeyW','ArrowUp'],less:['Weniger Kraft','KeyS','ArrowDown'],fire:['Laden und feuern','Mouse0','KeyJ'],shield:['Druckschild','Mouse2','KeyK'],
       prev:['Vorige Waffe','KeyQ'],next:['Nächste Waffe','KeyE'],mode:['Zünder / Anflug / Auslösen','KeyR'],ranks:['Rangliste','Tab'],
-      home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF'],tanks:['Alle Panzer zeigen','Mouse1'],
+      home:['Panzer zentrieren','KeyC'],fit:['Ansicht wechseln','KeyF'],tanks:['Alle Panzer zeigen','Mouse1'],
       ...Object.fromEntries(['Kesselbolzen','Maulwurf','Drilling','Pfuschfix','Zusatzwaffe'].map((name,i)=>['w'+i,[name,'Digit'+(i+1)]]))},
     rohrkrepiererMenu:{start:['Starten / Weiter','KeyS'],add:['Bot hinzufügen','KeyB'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
-    rohrkrepiererWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab'],home:['Panzer zentrieren','KeyC'],fit:['Gesamte Karte','KeyF'],tanks:['Alle Panzer zeigen','Mouse1']},
+    rohrkrepiererWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab'],home:['Panzer zentrieren','KeyC'],fit:['Ansicht wechseln','KeyF'],tanks:['Alle Panzer zeigen','Mouse1']},
     rtminigolf:{left:['Nach links drehen','KeyA','ArrowLeft'],right:['Nach rechts drehen','KeyD','ArrowRight'],
       place:['Ball versetzen (halten)','KeyF'],
       up:['Stärker','KeyW','ArrowUp'],down:['Schwächer','KeyS','ArrowDown'],fine:['Feinjustierung','ShiftLeft','ShiftRight'],
       shot:['Schlagen','Space'],cancel:['Abbrechen','KeyX'],ranks:['Rangliste','Tab']},
     tauziehen:{pull:['Ziehen','Space']},
     tauziehenMenu:{start:['Runde starten','KeyS']},
-    tauziehenReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Neue Teams','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
+    tauziehenReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Zur Spiellobby','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
     jumpprixWorld:{...directions,jump:['Springen / Bestätigen','Space','KeyZ'],use:['Rennen / Greifen','KeyE','ShiftLeft'],spin:['Drehsprung','KeyX'],run:['Rennen / Feuer','KeyJ'],start:['Start / Pause','Enter'],select:['Select / Reserve','ShiftRight'],l:['Kamera links','KeyQ'],r:['Kamera rechts','KeyR'],ranks:['Rangliste','Tab'],retreat:['Level verlassen','Backspace']},
     jumpprixMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     jumpprixWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab']},
@@ -128,23 +128,23 @@
     jetpackjumbleMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     motocrossWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5']},
     jetpackjumbleWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
-    motocrossReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Startplätze','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
+    motocrossReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Zur Spiellobby','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     jetpackjumbleReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     rohrkrepierer:{left:['Fahren links','Pad32','Pad14'],right:['Fahren rechts','Pad33','Pad15'],
       aimL:['Rohr nach links','Pad36'],aimR:['Rohr nach rechts','Pad37'],aimU:['Rohr nach oben','Pad38'],aimD:['Rohr nach unten','Pad39'],
       raise:['Rohr anheben','Pad12'],lower:['Rohr senken','Pad13'],
       more:['Mehr Kraft','Pad34'],less:['Weniger Kraft','Pad35'],fire:['Laden und feuern','Pad7'],shield:['Druckschild','Pad2'],
-      home:['Panzer zentrieren','Pad1'],fit:['Gesamte Karte','Pad3'],
+      home:['Panzer zentrieren','Pad1'],fit:['Ansicht wechseln','Pad3'],
       prev:['Vorige Waffe','Pad4'],next:['Nächste Waffe','Pad5'],mode:['Zünder / Anflug / Auslösen','Pad0'],ranks:['Rangliste','Pad8']},
     rohrkrepiererMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
-    rohrkrepiererWatch:{left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8'],home:['Panzer zentrieren','Pad1'],fit:['Gesamte Karte','Pad3']},
+    rohrkrepiererWatch:{left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8'],home:['Panzer zentrieren','Pad1'],fit:['Ansicht wechseln','Pad3']},
     rtminigolf:{...padDirections,shot:['Schlagen','Pad0'],cancel:['Abbrechen','Pad1'],
       place:['Ball versetzen (halten)','Pad3'],
       fine:['Feinjustierung','Pad6'],ranks:['Rangliste','Pad8'],options:['Optionen','Pad9']},
     rtminigolfMenu:menuNavigation,
     tauziehen:{pull:['Ziehen','Pad0']},
     tauziehenMenu:menuNavigation,
-    tauziehenReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Neue Teams','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
+    tauziehenReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Zur Spiellobby','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
     jumpprixWorld:{...padDirections,jump:['Springen','Pad0'],spin:['Drehsprung','Pad1'],use:['Rennen / Greifen','Pad2'],run:['Rennen / Feuer','Pad3'],start:['Start / Pause','Pad9'],select:['Select / Reserve','Pad8'],l:['Kamera links','Pad4'],r:['Kamera rechts','Pad5'],ranks:['Rangliste','Pad10'],retreat:['Level verlassen','Pad11']},
     jumpprixMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     jumpprixWatch:{left:['Zurück','Pad14','Pad4'],right:['Weiter','Pad15','Pad5'],ranks:['Rangliste','Pad3']},
@@ -259,7 +259,7 @@
     },
     dagebaemReport:{
       nextAward:['Weiter / Endstand','Pad0'],details:['Statistik öffnen','Pad2'],
-      reportBack:['Schließen / Zur Auswahl','Pad1'],again:['Neue Runde','Pad9'],
+      reportBack:['Schließen / Zur Spiellobby','Pad1'],again:['Neue Runde','Pad9'],
       skipReport:['Plätze überspringen','Pad4'],finishReport:['Direkt zum Endstand','Pad5']
     },
     dagebaem:{
@@ -280,7 +280,7 @@
     },
     kickringReport:{
       nextAward:['Weiter / Endstand','Pad0'],details:['Statistik öffnen','Pad2'],
-      reportBack:['Schließen / Zur Auswahl','Pad1'],again:['Neue Runde','Pad9'],
+      reportBack:['Schließen / Zur Spiellobby','Pad1'],again:['Neue Runde','Pad9'],
       skipReport:['Plätze überspringen','Pad4'],finishReport:['Direkt zum Endstand','Pad5']
     },
     brickstorm:{
@@ -687,6 +687,9 @@
     },
     open(game,command){
     if(dialog.open)return
+    const single=!!game&&game!=='lobby'
+    dialog.classList.toggle('single-game',single)
+    for(const tab of tabs)tab.hidden=single&&tab.dataset.bind!==game
     select(game||selected)
     dialog.showModal()
     const target=command&&rows.querySelector('[data-action="'+CSS.escape(command)+'"] button')

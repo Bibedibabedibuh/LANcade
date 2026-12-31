@@ -6,7 +6,7 @@ import {scene} from './scene.js'
 import {gameAudio} from './audio.js'
 import {icon,levelArt,ready,siteArt,prepareCouncil} from './art.js'
 import * as art from './catalog.js'
-import {foundation,plots,firstSquad,established,council,buildCost,buildSeconds,production,baseYield,housing,siegeArmor,milestones,unlocked,canAdvance,choices} from './rules.js'
+import {foundation,plots,firstSquad,established,council,buildCost,buildSeconds,production,baseYield,housing,siegeAttackers,siegeFinale,siegeArmor,garrisonReadyAt,duelPauseLimit,milestones,unlocked,canAdvance,choices} from './rules.js'
 import {tips,objectives,entries,newTip} from './coach.js'
 import {benefits,mission,occupied,portion,recommend,sum as total,transit} from './expedition.js'
 import {opening,discoveries,practicePlan,breachLesson} from './tutorial.js'
@@ -99,8 +99,7 @@ function menu(){
   a.disabled=!boss||field==='assist'&&['last','horde'].includes(r.mode)
  }
  $('heroRow').hidden=!r.heroes||watch
- $('hero').options[2].disabled=!r.magic
- $('hero').value=!r.magic&&me()?.hero===2?0:me()?.hero??0
+ $('hero').value=me()?.hero??0
  $('objective').textContent=$('mode').selectedOptions[0]?.dataset.tip||tr(modes[r.mode])
  $('count').textContent=all.length+' / '+MAX
  $('bots').hidden=$('start').hidden=!boss
@@ -161,7 +160,6 @@ function report(){
  podium.present({host:host(),session:s.session,report:s.report,rows,send,canAdvance:!watch,
   meta:tr(modes[s.settings.mode])+' · '+clock(s.t),columns:[tr('Burgen|Keeps'),tr('Besiegt|Defeated'),tr('Punkte|Points')],
   again:host()&&start,againLabel:tr('Revanche|Rematch'),back:host()?()=>send({type:'lobby'}):()=>party.back(),
-  backLabel:host()?tr('Aufstellung|Setup'):tr('Zur Lobby|Lobby'),
   summary:leaders=>({label:lost?tr('Niederlage|Defeat'):tr('Sieg|Victory'),name:lost?tr('Die Horde|The horde'):leaders.map(p=>p.name).join(' & '),info:tr(modes[s.settings.mode])}),
   onCue:()=>audio.play('chime'),
   stats:box=>{replay(box);box.append(statistics(['#',tr('Reich|Realm'),tr('Angriffe|Attacks'),tr('Beute|Loot'),tr('Krone|Crown'),tr('Inseln|Islands'),tr('Verluste|Losses')],
@@ -256,7 +254,7 @@ function guide(p,add){
  if(!step&&!placing&&!end)add(hint(goal(p,s.settings)))
  if(p.shield>s.t)add(info(tr('Schutz|Shield'),wait(p.shield)+' s'))
 }
-const goal=(p,r)=>tr(objectives[r.mode==='siege'&&!p.i?'defend':r.mode])
+const goal=(p,r)=>tr(objectives[r.mode!=='siege'?r.mode:!p.i?'defend':siegeAttackers(s)===1?'duel':'siege'])
 const openJournal=i=>{journalStage=i;navigate('journal')}
 const usable=(p,i)=>entries(i,p,s.settings).filter(e=>e.kind==='unit'?has(units[e.k][1]):e.kind!=='research'||has(12))
 function showDiscovery(prev,p){
@@ -398,9 +396,26 @@ function brief(heading,body,style=''){
  return box
 }
 function siegeInfo(p,add){
- if(s.settings.mode!=='siege'||p.i!==0||s.players.length<=2)return
- add(info(tr('Schutz gegen Truppen|Troop resistance'),Math.round(100*(1-1/siegeArmor(s)))+' %'))
- add(hint(tr('Der Schutz der Gebäude lässt mit der Zeit nach. Die Verteidigung feuert stärker gegen mehrere Angreifer.|Building resistance fades over time. Defences fire harder against multiple attackers.')))
+ if(p.i!==0)return
+ const attackers=siegeAttackers(s)
+ if(!attackers)return
+ const armor=siegeArmor(s)
+ const reduction=factor=>(100*(1-1/factor)).toFixed(2).replace('.',tr(',|.'))+' %'
+ add(info(tr('Schutz gegen Truppen|Troop resistance'),reduction(armor)))
+ add(info(tr('Burgschutz|Keep resistance'),reduction(siegeArmor(s,0))))
+ if(attackers===1){
+  const keep=p.base[0]
+  if(keep.job&&!keep.repair){
+   const paused=wait(garrisonReadyAt(s,keep))
+   add(info(tr('Garnison|Garrison'),paused?tr('Pause · |Paused · ')+clock(paused):tr('Bereit|Ready')))
+  }
+ }
+ const left=wait(siegeFinale(s))
+ add(info(tr('Schlussangriff|Final assault'),left?tr('in |in ')+clock(left):tr('Jetzt|Now')))
+ add(hint(tr(me()?.i===0?
+  'Im letzten Viertel sinkt dein Gebäudeschutz schneller. Halte Reserven für den Schlussangriff bereit.|Your buildings lose resistance faster in the last quarter. Keep reserves for the final assault.':
+  attackers===1?'Im letzten Viertel sinkt der Gebäudeschutz schneller. Schicke deine stärkste Welle mit dem Befehl Sturm zur Burg.|Building resistance drops faster in the last quarter. Send your strongest wave with the Assault order.':
+  'Im letzten Viertel sinkt der Gebäudeschutz schneller. Stimmt eure Ankunft aufeinander ab.|Building resistance drops faster in the last quarter. Coordinate your arrivals.')))
 }
 function guardPanel(p,add){
  siegeInfo(p,add)
@@ -411,8 +426,8 @@ function guardPanel(p,add){
   for(const u of incoming.slice(0,4))add(info(directions[u.edge]+' '+title(u.i)+' · '+u.n+' '+tr(units[u.k][0]),wait(u.eta)?wait(u.eta)+' s':tr('Angriff!|Attack!')))
   add(brief(tr(air?'Luftangriff|Air attack':'Bodenangriff|Ground attack')+' '+directions[first.edge],
    air?'Flieger überqueren Mauern. Wachtürme, Runentürme und Flak treffen sie. Lass Reserven bei der Burg.|Fliers cross walls. Watchtowers, rune towers and flak hit them. Keep reserves at home.':
-   'Lass Soldaten in der Burg. Sie feuern automatisch. Verschiebe den Burgausbau, denn währenddessen schweigt die Burg.|Keep soldiers at home. They fire automatically. Delay upgrades because the keep cannot fire while upgrading.','danger'))
-  const abroad=s.groups.filter(u=>u.i===p.i&&!u.back)
+   'Lass Soldaten in der Burg. Sie feuern automatisch. Verschiebe den Ausbau, denn die Garnison pausiert zu Beginn.|Keep soldiers at home. They fire automatically. Delay upgrades because the garrison pauses when work starts.','danger'))
+  const abroad=s.groups.filter(u=>u.i===p.i&&!u.summon&&!u.back)
   for(const to of new Set(abroad.map(u=>u.to))){
    const n=sumGroups(abroad.filter(u=>u.to===to))
    add(button('← '+n+' ⚔ · '+title(to)+tr(' zurückrufen| · Recall')+' · '+s.speed.travel+' s',()=>act('return',{to})))
@@ -423,7 +438,7 @@ function guardPanel(p,add){
   if(council(p)&&(s.settings.magic||p.hero>=0)){
    councilUI.heroCard(p,s.t,add,true)
    add(button(tr('Hilfe im Rat|Council support'),()=>navigate('magic')))
-   if(s.settings.magic)add(hint(tr('Heilung repariert beschädigte Gebäude. Wähle im Rat den Zauber und dann die Burg.|Heal repairs damaged buildings. Select it in the council, then target your keep.')))
+   if(s.settings.magic)add(hint(tr('Setze Frost auf die Angreifer oder heile verwundete Wachen im Kampf.|Freeze the attackers or heal wounded guards in combat.')))
   }
  }else{
   add(brief(directions[lane.edge]+' '+tr(lane.guns.length?'Deckung verstärken|Strengthen coverage':'Zugang sichern|Cover this approach'),
@@ -761,7 +776,7 @@ function showBook(){
   if(p.shield>s.t)add(info(tr('Schutz|Shield'),wait(p.shield)+' s'))
   siegeInfo(p,add)
   if(r.mode==='horde')add(info(tr('Welle|Wave'),s.wave+' / 11'))
-  for(const j of new Set(s.groups.filter(u=>u.i===p.i).map(u=>u.to))){
+  for(const j of new Set(s.groups.filter(u=>u.i===p.i&&!u.summon).map(u=>u.to))){
    const troops=s.groups.filter(u=>u.i===p.i&&u.to===j)
    add(button(title(j)+' · '+total(troops.map(u=>u.n))+' ⚔',()=>focus(j)))
   }
@@ -773,6 +788,7 @@ function showBook(){
    const price=buildCost(p,picked).map(v=>v*opt.length)
    const busy=busySlots(p)>=limits(p,s.speed).slots
    add(tile(levelArt(picked,opt.move?.level),tr(d[0])+(opt.length>1?' ×'+opt.length:''),opt.move?tr('Versetzen|Relocate'):costText(price),cancel),hint(tr(tips.build[picked])))
+   add(info(tr(opt.length>1?'Pro Segment|Per segment':'Lebenspunkte|Health'),health(picked,opt.move?.level??1)+' HP'))
    if(picked&&reach(picked))for(const row of weaponInfo({k:picked,l:opt.move?.level??1},tr))add(info(...row))
    if(reach(picked))add(hint(tr(picked===23?'Hell zeigt die Reichweite, Rot den toten Winkel. Granaten können bewegliche Ziele verfehlen.|Light shows range, red the blind spot. Shells can miss moving targets.':
     picked===18?'Der Kreis zeigt, wo Bodentruppen die Falle auslösen.|The circle marks where ground troops trigger the trap.':
@@ -803,9 +819,13 @@ function showBook(){
  }else if(page==='building'){
   const b=opt.selected
   if(!b)return navigate('overview')
-  const d=buildings[b.k],max=health(b.k,b.l)*(!b.k&&!p.i&&r.mode==='siege'?s.players.length:1)
+  const d=buildings[b.k],max=health(b.k,b.l)
   label=tr(d[0])+' · '+b.l
   add(tile(levelArt(b.k,b.l),tr(d[6]),b.hp+' / '+max+' HP',()=>navigate('overview')),hint(tr(tips.build[b.k])))
+  if(!b.k&&p.i===0&&siegeAttackers(s)===1&&!b.repair&&b.l<5){
+   const pause=b.until?wait(garrisonReadyAt(s,b)):Math.min(duelPauseLimit(s.speed,b.l),Math.ceil(buildSeconds(s.speed,0,b.l)))
+   add(info(tr('Garnison · Ausbaupause|Garrison · Upgrade pause'),pause?clock(pause):tr('Bereit|Ready')))
+  }
   if(!b.k||isFortification(b.k))add(button(tr('Burg verteidigen|Defend the keep'),guard))
   if(b.k>=1&&b.k<=3){
    const rate=l=>perMinute(baseYield(s.speed,b.k,l))
@@ -827,6 +847,7 @@ function showBook(){
   else{
    if(!b.k&&p.age<5&&!canAdvance(p))add(button(tr('Neue Gebäudetypen bauen|Build new types')+'  ›',home,'gold'))
    else if(b.l<(b.k?Math.min(3,p.age):5)){
+    add(info(tr('Nächste Stufe|Next level'),health(b.k,b.l+1)+' HP'))
     const storage=cost(b.k,b.l).some(n=>n>limits(p,s.speed).store)
     add(tile(levelArt(b.k,b.l+1),tr('Ausbauen|Upgrade'),buildLabel(b.k,b.l),()=>act('up',{x:b.x,y:b.y}),storage||b.k===16&&(!movable(b)||p.invaded)))
     if(storage)add(hint(tr('Baue zuerst ein Lagerhaus oder erhöhe seine Stufe.|Build or upgrade a storehouse first.')))
@@ -1076,7 +1097,7 @@ function update(){
   const busy=busySlots(p)
   status='⚒ '+busy+'/'+limits(p,s.speed).slots+'     ⚔ '+used(p)+'/'+cap()+'     '+tr('Heim |Home ')+total(p.reserve)
   if(!established(p))status=tr(modes[r.mode])
-  if(p.hero!==2&&p.boost>s.t)status='★ '+tr(heroes[p.hero])+' · '+wait(p.boost)+' s'
+  if(p.boost>s.t)status='★ '+tr(heroes[p.hero])+' · '+wait(p.boost)+' s'
   if(p.out)status=tr('Ausgeschieden|Eliminated')
  }
  const sheet=canPlay()&&established(p)&&(page==='army'||page==='build'&&picked==null)?page:null
@@ -1108,7 +1129,7 @@ function receive(a){
  if(s.phase==='lobby')return menu()
  if(s.phase==='finished')return report()
  for(const p of s.players)p.base=p.base.map(([k,x,y,l,hp,until,repair,batch,job,ice])=>({k,x,y,l,hp,until,repair,batch,job,ice}))
- const unpack=([id,i,to,k,n,x,y,start,eta,back,ice,edge,pose,gear,hero,hp,max,assist,level])=>({id,i,to,k,n,x,y,start,eta,back,ice,edge,pose,gear,hero,hp,max,assist,level})
+ const unpack=([id,i,to,k,n,x,y,start,eta,back,ice,edge,pose,gear,hero,hp,max,assist,level,summon])=>({id,i,to,k,n,x,y,start,eta,back,ice,edge,pose,gear,hero,hp,max,assist,level,summon})
  s.groups=s.groups.map(unpack)
  s.guards=(s.guards??[]).map(unpack)
  for(const u of [...s.guards,...s.groups])if(u.hero!=null)s.players[u.i].champion=u

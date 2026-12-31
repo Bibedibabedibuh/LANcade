@@ -182,7 +182,6 @@ function report(){
       podium.extra.replaceChildren()
       if(done&&personal)podium.extra.append(personal.button)
     },
-    backLabel:host?'Startplätze':'Zur Lobby',
     stats:box=>{
       if(personal)box.append(personal.report)
       box.append(statistics(['#','Name','Höhe',...dockColumn('Zeit'),...(rate?['Zeitbonus']:[]),'Punkte','Uran','Superuran','Flow','Flow-Sprünge'],

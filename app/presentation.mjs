@@ -1,6 +1,4 @@
-import {showDuration,showStep} from './public/reveal.js'
-
-const sessionIdleMs=15000
+import {baseMs,bonusMs,scoringAward,showStep} from './public/reveal.js'
 
 // Games without scoring bonuses still celebrate unique records. These titles
 // deliberately have no effect on the sport's result or on party points.
@@ -15,24 +13,6 @@ export function honors(players,metrics){
   return awards
 }
 
-// Authorise transitions on the server. Two clients pressing "Weiter" on the
-// same step can never pay two bonuses. A skip never changes the settled score.
-export function advanceReport(report,msg,{duration,awards,host,participant,session,round,now=performance.now()}){
-  const age=now-report.start
-  if(round!=null&&msg.round!==round)return false
-  if(msg.type==='skipReport'&&host&&!session&&age>=0&&age<duration){
-    report.start=now-duration
-    return true
-  }
-  if(age<duration||!awards||report.step>awards||msg.step!==report.step)return false
-  if(msg.type==='finishReport'&&host&&!session)report.step=awards+1
-  else if(msg.type==='nextAward'&&(host||participant)&&age>=report.unlock){
-    report.step++
-    report.unlock=age+450
-  }else return false
-  return true
-}
-
 export class Presentation {
   constructor(session=false,clock=()=>performance.now()){
     this.session=session
@@ -40,33 +20,41 @@ export class Presentation {
     this.round=0
     if(session)this.finished=new Promise(resolve=>{this.resolve=resolve})
   }
-  begin(count,awards,notify,leadMs=0,{duration=showDuration(count),settle=true,round=this.round+1}={}){
+  begin(count,awards,notify,leadMs=0,{settle=true,round=this.round+1}={}){
     this.stop()
     this.round=round
     this.count=count
-    this.duration=duration
     this.awards=awards
+    this.scored=awards.some(scoringAward)
     this.notify=notify
-    this.step=this.unlock=0
+    this.step=0
+    this.unlock=500
     // A game may reserve time for its closing shot. Negative elapsed
     // values keep the first podium reveal and session timer in sync.
     this.start=this.clock()+leadMs
     this.settle=settle
-    if(this.session)this.schedule(duration+leadMs)
+    if(this.scored)this.schedule(baseMs+leadMs)
+    else if(this.session)this.schedule(leadMs)
   }
-  schedule(introRemaining=0){
+  schedule(delay){
     clearTimeout(this.timer)
-    const count=this.awards.length
-    // Let the room progress if everyone is away. An intermediate report can
-    // finish without settling the enclosing match (e.g. Brickstorm).
     this.timer=setTimeout(()=>{
-      if(count){
-        this.step=count+1
-        this.notify()
-      }
-      if(this.settle)this.resolve()
-    },introRemaining+(count?sessionIdleMs:0))
+      if(this.scored)this.advance()
+      else if(this.settle)this.resolve?.()
+    },delay)
     this.timer.unref?.()
+  }
+  advance(){
+    if(!this.step){
+      this.step=this.awards.length
+      this.unlock=this.clock()-this.start+650
+      this.schedule(bonusMs)
+    }else{
+      clearTimeout(this.timer)
+      this.step=this.awards.length+1
+      if(this.settle)this.resolve?.()
+    }
+    this.notify()
   }
   stop(){
     clearTimeout(this.timer)
@@ -75,21 +63,19 @@ export class Presentation {
   snapshot(){
     if(!this.notify)return
     return {elapsed:this.clock()-this.start,step:this.step,unlock:this.unlock,round:this.round,
-      awards:this.awards,duration:this.duration}
+      awards:this.awards}
   }
   get active(){return !!this.notify}
   get done(){
-    return this.active&&showStep(this.count,this.awards.length,this.clock()-this.start,this.step,this.duration).done
+    return this.active&&showStep(this.count,this.awards,this.clock()-this.start,this.step).done
   }
   handle(msg,host,participant){
-    if(!this.notify||!advanceReport(this,msg,{round:this.round,host,participant,session:this.session,
-      duration:this.duration,awards:this.awards.length,now:this.clock()}))return false
-    if(this.session){
-      clearTimeout(this.timer)
-      if(this.done){if(this.settle)this.resolve()}
-      else this.schedule()
-    }
-    this.notify()
+    if(!this.active||!this.scored||this.done||msg?.round!==this.round||msg.step!==this.step)return false
+    const age=this.clock()-this.start
+    if(age<0)return false
+    const skip=host&&!this.session&&(this.step?msg.type==='finishReport':msg.type==='skipReport')
+    if(!skip&&!(msg.type==='nextAward'&&(host||participant)&&age>=this.unlock))return false
+    this.advance()
     return true
   }
 }

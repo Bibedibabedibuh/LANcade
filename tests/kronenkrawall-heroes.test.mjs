@@ -63,11 +63,16 @@ test('A guarding hero fights, can be frozen and knocked out, then returns once a
  g.groups.push(u)
  v.stage=8
  assert.ok(act(g,v,{cmd:'spell',k:2,x:16,y:14,to:0}))
- step(2)
- assert.equal(u.hp,225)
  step(1.5)
- assert.ok(u.hp<225)
+ const before=u.hp
+ assert.ok(before<225)
+ assert.equal(h.ice,g.t+2.5)
+ step(2.25)
+ assert.equal(u.hp,before)
+ step(1)
+ assert.ok(u.hp<before)
  assert.ok(g.fx.some(f=>f[7]===h.id&&f[10]==='queen'))
+ p.skill=g.t+10 // An unavailable ability cannot rescue the guard.
  u.x=h.x;u.y=h.y;u.n=80;u.hp=u.n*45;u.hit=0
  step(1)
  assert.equal(h.n,0)
@@ -147,7 +152,7 @@ test('Personal goals only pay once and defensive victories count without a march
  }
  assert.deepEqual(p.stars,['recover','duel'])
 })
-test('A deployed hero heals and equips its own formation, leaving distant fronts untouched',()=>{
+test('A deployed hero heals itself and shields its own formation, leaving distant fronts untouched',()=>{
  const {g,p,step,send}=setup()
  p.gear=1
  assert.ok(send(4))
@@ -158,7 +163,40 @@ test('A deployed hero heals and equips its own formation, leaving distant fronts
  const far={...near,id:100,to:5}
  g.groups.push(near,far)
  assert.ok(act(g,p,{cmd:'skill'}))
- assert.ok(h.tome&&near.tome&&!far.tome&&near.hp>100&&h.hp>h.stats.max-40)
+ assert.ok(h.tome&&near.tome&&!far.tome&&near.hp===100&&h.hp>h.stats.max-40)
  assert.equal(far.hp,100)
 })
 
+test('A ready cloak rescues the queen once, and her escort never joins the reserve',()=>{
+ const {g,p,step}=setup()
+ const h=g.champions[0]
+ h.hp=1
+ const u={id:++g.uid,i:1,to:0,k:0,n:80,hp:3600,x:h.x,y:h.y,eta:0,hit:0}
+ g.groups.push(u)
+ step(1)
+ assert.equal(h.hp,291)
+ assert.ok(h.hidden>g.t&&p.skill>g.t)
+ assert.equal(g.groups.find(v=>v.summon).n,5)
+ assert.equal(occupied(g,p),0)
+ assert.ok(!act(g,p,{cmd:'skill'}))
+ u.ice=99
+ step(4.5)
+ g.groups.push({id:++g.uid,i:1,to:0,k:0,n:80,hp:3600,x:h.x,y:h.y,eta:g.t,hit:0})
+ step(2.5)
+ assert.equal(g.champions[0],null)
+ assert.ok(!g.groups.some(v=>v.summon))
+ assert.equal(p.reserve[2],0)
+})
+test('Escorts disappear upon recall, including delayed batches',()=>{
+ for(const hero of [0,1,7]){
+  const {g,p,send,step}=setup(hero)
+  assert.ok(send(4));step(7)
+  assert.ok(act(g,p,{cmd:'skill'}))
+  assert.ok(g.groups.some(u=>u.summon))
+  assert.ok(act(g,p,{cmd:'heroReturn',to:4}))
+  step(.25)
+  assert.ok(!g.groups.some(u=>u.summon))
+  step(10)
+  assert.equal(occupied(g,p),0)
+ }
+})

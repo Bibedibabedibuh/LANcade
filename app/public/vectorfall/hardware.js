@@ -278,8 +278,9 @@ export function hardware(world,atlas,mobile=false,sky){
   const exhaust=new T.PointLight(0xff6729,.9,2.5,2)
   // Reparent this one lamp when the followed pilot changes. Hidden pilots
   // and ghosts must not add another light or another shader permutation.
+  const magnetic=new T.Color(0x66efff)
   const idle=new T.Color(0xff6314),turbo=new T.Color(0x27ffab),stop=new T.Color(0xff1126)
-  function power(root,t,speed,motion,crash,pulse=0){
+  function power(root,t,speed,motion,crash,pulse=0,fx,loss){
     const {socket,rotors,cores}=root.userData
     // A hidden ship would otherwise remove a point light and trigger new
     // permutations of every lit shader on the very first crash.
@@ -288,6 +289,13 @@ export function hardware(world,atlas,mobile=false,sky){
     const phase=motion?Math.sin(t*.31):0
     exhaust.color.copy(idle).lerp(pulse>0?turbo:stop,Math.abs(pulse))
     exhaust.intensity=crash?0:.34+.18*speed+.04*phase+Math.abs(pulse)*.38
+    const field=fx?Math.min(1,fx.pulse+.79*fx.pre+.34*fx.apex):0
+    if(field&&!crash){
+      exhaust.color.lerp(magnetic,field*(1-Math.abs(pulse)))
+      exhaust.intensity+=field*.55
+    }
+    if(loss)exhaust.intensity*=loss.power
+    if(root.userData.shoes)root.userData.shoes.position.y=fx&&motion?-.14*field-.51*fx.settle:0
     for(const rotor of rotors)rotor.rotation.z=motion?t*.066:0
     for(const core of cores)core.scale.z=.97+.32*speed+.08*phase+.54*pulse
   }

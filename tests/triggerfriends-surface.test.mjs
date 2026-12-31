@@ -3,6 +3,22 @@ import assert from 'node:assert/strict'
 import {relief,floorFinish,partitionLights} from '../app/public/triggerfriends/surface.js'
 import {Scene} from '../app/public/triggerfriends/three.module.min.js'
 import {company} from '../app/public/triggerfriends/operators.js'
+import {detailAtlas} from '../app/public/triggerfriends/prop-atlas.js'
+
+test('Static prop finishes reuse one padded UV region per material and scene',()=>{
+  const atlas=detailAtlas(),slots=[]
+  for(const name of ['sheet','fan','basin','carton','keys','weave','slats','invoice','hide']){
+    const tile=atlas.slot(name)
+    assert.equal(atlas.slot(name),tile)
+    assert(tile.span>0&&tile.u>0&&tile.v>0&&tile.u+tile.span<1&&tile.v+tile.span<1)
+    for(const other of slots){
+      assert(Math.abs(tile.u-other.u)>tile.span||Math.abs(tile.v-other.v)>tile.span)
+    }
+    slots.push(tile)
+  }
+  assert.throws(()=>atlas.slot('screen'),/Static prop atlas/)
+  assert.deepEqual(detailAtlas().slot('sheet'),slots[0])
+})
 
 test('Surface relief wraps each axis separately on rectangular floors',()=>{
   const width=7,height=5

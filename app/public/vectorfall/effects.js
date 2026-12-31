@@ -3,14 +3,14 @@ const {sin,cos,PI}=Math
 // Blast sprites use the same dynamic buffer as the engine glow.
 // All lifetimes are measured on the server clock, even during a boost.
 export function pilotEffects(put){
-  return (p,t,d,x,y,compact,motion,lights,compression)=>{
+  return (p,t,d,x,y,compact,motion,lights,compression,contact)=>{
     if(t<0)return
     const glow=lights.spread,dead=p.exit!=null
     const hole=fall(dead?p.cause:p.impact)
     const age=t-(dead?p.exit+(hole?FALL_TICKS:0):p.flash-20)
     if(dead&&age<0)return
     const impact=age>=0&&age<(dead?53:28)
-    if(impact){
+    if(impact&&!contact){
       const u=age/(dead?53:28),f=1-u,burst=1-f*f*f
       const center=hole?y-burst*2:y
       const tone=dead?'#ff791c':p.immune>t?'#5adfff':'#ffb548'
@@ -50,8 +50,34 @@ export function pilotEffects(put){
     }
     if(dead)return
     // Persistent exhaust sputter while the hull is exposed.
+    if(p.scar){
+      const {zone,side:s,at}=p.scar
+      const repair=p.repairAt>=at?Math.max(0,Math.min(1,(t-p.repairAt)/20)):0
+      const dx=x+s*(zone==='wing'?1.19:zone==='visor'?.15:.46)
+      const z=zone==='nose'?d+2.32:zone==='visor'?d+.48:d-1.42
+      const h=zone==='keel'?y-.35:zone==='visor'?y+.49:y+.09
+      if(repair){
+        glow(z,dx,h,2.25,1.66,0x71ebff,.75*sin(PI*repair))
+        if(motion)lights.sprite(7,d,x,y-.27,2+repair*2,4.6,0,sin(PI*repair))
+      }else{
+        const pulse=motion?.45+.32*sin(t*.58):.33
+        glow(z,dx,h,.77,.48,0xff682a,pulse)
+        if(motion){
+          for(let i=0;i<(compact?2:4);i++){
+            const v=(t+i*6)%22/22
+            lights.mist(z-v*3.1,dx,h+v*.5,.34+v*.61,.46+v*.81,v*3,0x868594,.32*(1-v))
+            if(zone==='keel'||zone==='wing')lights.spark(d-1.6-v*2,dx+s*v*.29,.12,.04,.62,s*.44,0xffbc47,.81*(1-v))
+          }
+          if(zone==='tail'||zone==='engine'){
+            const flex=.11*sin(t*.62)
+            put(d-1.88,dx,h-.16,.045,.53,.054,0x263346,0,s*.36+flex)
+            glow(d-1.93,dx+.1*s,h-.41,.27,.25,0xff5512,pulse)
+          }
+        }
+      }
+    }
     if(p.hits&&!p.shield){
-      const s=p.slot%2?1:-1
+      const s=p.scar?.side||(p.slot%2?1:-1)
       glow(d-1.6,x+s*.84,y,.87,.7,'#ff401d',motion?.54+.22*sin(t*.43):.4)
       if(motion)for(let i=0;i<5;i++){
         const u=(t+i*3)%15/15
@@ -64,15 +90,6 @@ export function pilotEffects(put){
       for(const s of [-1,1]){
         glow(d-1.7,x+s*1.2,y,2,1.4,tone,.7*sin(pad*PI))
         if(motion&&p.pad>0)put(d-1.92,x+s*1.38,y-.1,.06,.065,(1-pad)*2.8,tone)
-      }
-    }
-    if(p.air>0&&p.air<18&&!p.low){
-      const u=p.air/18
-      glow(d,x,y-.38,4,3,'#40ddff',.63*(1-u))
-      if(motion)for(let i=0;i<14;i++){
-        const a=i*PI/7,r=1.42+.45*u,dx=x+r*cos(a),z=d+r*sin(a)
-        put(z,dx,.12+u*(y+.17),.058,(1-u)*.9,.068,i%2?'#ffffff':'#50eaff')
-        glow(z,dx,u*y,.41,2.1,'#43ceff',.65*(1-u))
       }
     }
     if(compression>.01)for(const s of [-1,1]){

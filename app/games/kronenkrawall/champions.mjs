@@ -59,7 +59,7 @@ export function awardStar(g,p,to,goal){
 // Distances use half tiles, as in the assault planner. Keep paths off the wire.
 const paths=new WeakMap()
 function follow(p,u,goal,reach,step,advance){
- if(u.stats.air)return advance(u,goal,step,reach)
+ if(u.stats?.air??u.k>=9)return advance(u,goal,step,reach)
  const key=Math.round(goal.x*2)+':'+Math.round(goal.y*2)
  let plan=paths.get(u)
  if(!plan?.path.length||plan.key!==key){
@@ -78,7 +78,7 @@ function follow(p,u,goal,reach,step,advance){
 export function sentry(g,p,u,attackers,step,advance,strike,hit){
  if(u.ice>g.t||p.base[0].repair){u.winding=null;return}
  const home=center(p.base[0])
- const eligible=v=>v.n&&!v.back&&(v.k<9||u.stats.targets)&&distance(home,v)<=12
+ const eligible=v=>v.n&&!v.back&&!(v.hidden>g.t)&&(v.k<9||(u.stats?.targets??[2,10].includes(u.k)))&&distance(home,v)<=12
  let target=attackers.find(v=>v.id===u.rival&&eligible(v))
  if(!target)for(const v of attackers)if(eligible(v)&&(!target||distance(u,v)<distance(u,target)))target=v
  u.rival=target?.id
@@ -88,7 +88,7 @@ export function sentry(g,p,u,attackers,step,advance,strike,hit){
   if(distance(u,post)>.05)follow(p,u,post,0,step,advance)
   return
  }
- const reach=u.stats.range
+ const reach=u.stats?.range??u.summon.reach
  if(distance(u,target)>reach+.001){
   u.winding=null;follow(p,u,target,reach,step,advance)
  }else if(strike(g,u,target.id,target))hit(u,target)

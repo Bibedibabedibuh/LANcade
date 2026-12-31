@@ -45,6 +45,7 @@ adapt(fun_tracks_recomp game/application/update_race_participant_rankings.c
     ".laps_completed < 3" ".laps_completed < lc_laps")
 adapt(fun_tracks_recomp game/application/race_loading.c
     "FT_RACE_PARTICIPANT_STORAGE_SIZE = 836" "FT_RACE_PARTICIPANT_STORAGE_SIZE = 12 * 76"
+    "FT_RACE_PARTICIPANT_RECORDS + 176" "FT_RACE_PARTICIPANT_RECORDS + sizeof(FT_RACE_PARTICIPANT_RECORDS)"
     "if (ft_race_load_profile()->configure_settings != NULL) {"
     "extern int lc_active(void); if(lc_active()){g_settings_race=g_settings_menu;}else if (ft_race_load_profile()->configure_settings != NULL) {"
     "initial_count = FT_ACTIVE_CAR_COUNT;" "extern int lc_active(void); initial_count = lc_active() ? 0 : FT_ACTIVE_CAR_COUNT;"
@@ -122,6 +123,8 @@ foreach(ext h c)
         "g_sim_car_shadow_bounds[960]" "g_sim_car_shadow_bounds[12*120]"
         "g_race_is_best_time_recorded[8]" "g_race_is_best_time_recorded[12]")
     adapt(fun_tracks_recomp game/data/global_data_links.${ext}
+        # Commands are indexed by driver, not by the eleven vehicle models.
+        "g_sim_saved_car_command_sets[176]" "g_sim_saved_car_command_sets[12*16]"
         "g_race_finish_banner_timers[11]" "g_race_finish_banner_timers[12]"
         "g_race_track_scores[8]" "g_race_track_scores[12]")
     adapt(fun_tracks_recomp game/simulation/car_simulation_runtime.${ext}

@@ -1,11 +1,12 @@
 import {readyHero,maintain,knockout,bringHome,awardStar,sentry} from './champions.mjs'
-import {capacity} from '../../public/kronenkrawall/champions.js'
+import {firePool} from '../../public/kronenkrawall/balance-data.js'
+import {capacity,canHeal} from '../../public/kronenkrawall/champions.js'
 import {validPin,deployments,validDrops,position,pin,sideOf,spoils} from '../../public/kronenkrawall/raids.js'
 import {activate,cast,updateFields} from './magic.mjs'
 import {canEquip,upgrade,manaCost,viable} from '../../public/kronenkrawall/magic.js'
 import {think} from './bots.mjs'
 import {MAX,C,SIZE,defaults,buildings,units,side,limits,pace,health,power,cost,colors,
- foundation,firstSquad,established,council,buildCost,buildSeconds,training,occupied,production,siegeArmor,unlocked,canAdvance,choices} from '../../public/kronenkrawall/rules.js'
+ foundation,firstSquad,established,council,buildCost,buildSeconds,training,occupied,production,siegeAttackers,siegeArmor,garrisonReadyAt,unlocked,canAdvance,choices} from '../../public/kronenkrawall/rules.js'
 import {center,edgeDistance,footprint,planMove,refund,wallOffer,strip,vacant,threats,canHit,inRange,weapon,baseHit,busySlots,distance} from '../../public/kronenkrawall/defense.js'
 import {acquire,attackPlan,barrier,rangeOf,resource,terrain} from '../../public/kronenkrawall/routes.js'
 
@@ -23,14 +24,13 @@ export function match(roster,settings={},seed=7351){
   const team=side(r.mode,i)
   const hero=p.hero??i%8
   const base=[building(0,C,C)]
-  if(r.mode==='siege'&&!i)base[0].hp*=roster.length
   return {...p,i,team,color:['team','siege'].includes(r.mode)?colors[team]:p.profileColor||colors[i],base,age:1,progress:0,
    gold:0,wood:0,food:0,mana:0,stage:0,built:[],reserve:Array(units.length).fill(0),queue:[],tech:[0,0,0],
-   stars:[],rest:0,gear:-1,spellLevels:Array(6).fill(1),hero:r.heroes?(!r.magic&&hero===2?0:hero):-1,spell:0,skill:0,shield:speed.peace,losses:0,kills:0,conquests:0,raids:0,
+   stars:[],rest:0,gear:-1,spellLevels:Array(6).fill(1),hero:r.heroes?hero:-1,spell:0,skill:0,shield:speed.peace,losses:0,kills:0,conquests:0,raids:0,
    loot:0,glory:0,crown:0,wonder:0,attacks:0,score:0,rank:1}
  })
  return {players,r,speed,seed,t:0,uid:0,champions:[],groups:[],sites:[0,1,2,3,4].map(j=>({owner:-1,hp:j?220:630,max:j?220:630})),
-  raids:new Map(),fields:[],history:[],news:[],fx:[],shells:[],bombs:[],wave:0,event:-1,done:false}
+  raids:new Map(),fields:[],powers:[],fires:[],history:[],news:[],fx:[],shells:[],bombs:[],wave:0,event:-1,done:false}
 }
 function random(g,n){
  g.seed=(Math.imul(g.seed,1664525)+1013904223)>>>0
@@ -79,6 +79,7 @@ function sendGroup(g,i,to,k,n,edge,order,delay=0,point=pin(edge),raid){
  g.groups.push({id:++g.uid,i,to,k,n,hp:n*units[k][5],x,y,edge:sideOf(point),raid,order,start:g.t+delay,eta:now(g,travel+delay),hit:0})
 }
 function recall(g,u){
+ if(u.summon){u.n=0;return}
  if(u.back)return
  u.back=true;u.start=g.t;u.eta=now(g,g.speed.travel)
 }
@@ -217,7 +218,7 @@ export function act(g,p,m){
   return !!here.length
  }
  case 'equip':
-  if(!asInt(k,2)||p.gear===k||p.boost>g.t||!canEquip(p)||!hasHero(g,p))return false
+  if((k!==-1&&!asInt(k,2))||p.gear===k||p.boost>g.t||!canEquip(p)||!hasHero(g,p))return false
   p.gear=k
   return true
  case 'spellUp':{
@@ -230,40 +231,50 @@ export function act(g,p,m){
  case 'skill':
   if(!hasHero(g,p)||p.rest>g.t||g.champions[p.i]?.back||g.champions[p.i]?.eta>g.t||p.skill>g.t||p.base[0].repair)return false
   const hero=g.champions[p.i]
-  if(hero&&hero.hp<hero.stats.max*.75)awardStar(g,p,hero.to,'recover')
+  if(!hero?.n||hero.ice>g.t)return false
+  if(hero.hp<hero.stats.max*.75)awardStar(g,p,hero.to,'recover')
   activate(g,p)
   return true
  case 'spell':{
   if(!g.r.magic||!asInt(k,6)||!unlocked(p,'spell',k)||!cell(x)||!cell(y)||p.mana<manaCost||p.spell>g.t||
      !asInt(to,g.players.length+5)||!viable(g,p,k,to))return false
-  p.mana-=manaCost;p.spell=now(g,6);effect(g,to,m,m,10+k)
-  cast(g,p,k,to,x,y,hurt)
+  p.mana-=manaCost;p.spell=now(g,6)
+  cast(g,p,k,to,x,y)
   return true
  }
  }
  return false
 }
 const hasHero=(g,p)=>g.r.heroes&&p.hero>=0&&council(p)
-function maxHP(g,p,b){
- return health(b.k,b.l)*(!b.k&&g.r.mode==='siege'&&!p.i?g.players.length:1)
-}
 function hurt(g,u,amount,p){
  if(u.tome>g.t)return
  const q=g.players[u.i],old=u.n
- const armor=1+(q?.tech[1]||0)*.12+(u.guard>g.t?u.armor:0)+(q?.hero===1&&q.boost>g.t?1:0)
- u.hp=Math.max(0,u.hp-amount/armor)
- u.n=u.stats?Number(u.hp>0):Math.ceil(u.hp/units[u.k][5])
+ const armor=1+(q?.tech[1]||0)*.12
+ amount*=(1-(u.guard>g.t?u.protection:0))/armor
+ if(u.lifeUntil>g.t){
+  const absorbed=Math.min(u.life,amount)
+  amount-=absorbed;u.life-=absorbed
+ }
+ u.hp=Math.max(0,u.hp-amount)
+ // An unused active can rescue its bearer once before the cooldown starts.
+ if(!u.hp&&old&&q&&g.champions[u.i]===u&&hasHero(g,q)&&q.skill<=g.t&&!q.base[0].repair){
+  awardStar(g,q,u.to,'recover')
+  activate(g,q,true)
+ }
+ u.n=u.stats?Number(u.hp>0):Math.ceil(u.hp/((u.summon?.hp??units[u.k][5])-(u.decay||0)))
  if(u.stats&&old&&!u.n)knockout(g,u)
  if(old&&!u.n&&u.wave&&!g.groups.some(v=>v.n&&v.to===u.to&&v.wave===u.wave))for(const guard of g.champions){
   if(guard?.to===u.to)awardStar(g,g.players[guard.i],u.to,-u.wave)
  }
  if(u.raid)u.raid.lost+=old-u.n
  if(p){p.kills+=old-u.n;p.glory+=(old-u.n)*2}
- if(old&&!u.n&&u.k===5&&g.players[u.to]&&!u.back&&u.eta<=g.t)blast(g,g.players[u.to],u,units[5][6]*old*.4)
+ if(old>u.n&&u.k===5&&g.players[u.to]&&!u.back&&u.eta<=g.t)blast(g,g.players[u.to],u,old-u.n)
 }
 function damage(g,u){
  const p=g.players[u.i]
- return (u.stats?.hit??units[u.k][6]/units[u.k][13])*u.n*(1+(p?.tech[0]||0)*.12+(p?.hero===0&&p.boost>g.t?.7:0)+(u.fury>g.t?u.rageDamage:0)+(u.vial>g.t?u.vialDamage:0))
+ const base=u.stats?.hit??(u.summon?u.summon.dps*u.summon.interval:units[u.k][6]/units[u.k][13])
+ const bonus=Math.max(u.fury>g.t?u.rageDamage:0,u.vial>g.t?u.vialDamage:0)
+ return (base+(u.hidden>g.t?(u.flat||0):0))*u.n*(1+(p?.tech[0]||0)*.12+bonus)
 }
 function removeArmy(g,p){
  g.champions[p.i]=null
@@ -316,8 +327,9 @@ function battlefield(p){
 }
 const combatStep=.05
 function speed(g,u){
- const a=g.players[u.i]
- return (u.stats?.speed??units[u.k][8])*(1+(u.fury>g.t?u.rageSpeed:0)+(u.vial>g.t?u.vialSpeed:0))*(a?.hero===3&&a.boost>g.t?1.8:1)*Math.min(combatStep,Math.max(0,g.t-u.eta))
+ const base=u.stats?.speed??u.summon?.speed??units[u.k][8]
+ const bonus=Math.max(u.fury>g.t?u.rageSpeed:0,u.vial>g.t?u.vialSpeed:0)
+ return (base+bonus)*(1-(u.chill>g.t?u.slow:0))*Math.min(combatStep,Math.max(0,g.t-u.eta))
 }
 function advance(u,pos,budget,stop=0){
  const d=distance(u,pos),step=Math.min(budget,Math.max(0,d-stop))
@@ -326,7 +338,12 @@ function advance(u,pos,budget,stop=0){
 }
 // Preparation and recovery are separate. Changing targets cancels a windup.
 function strike(g,u,target,aim=target){
- const row=units[u.k],interval=u.stats?.interval??row[10],first=u.stats?.first??row[12]
+ if(u.disarm>g.t)return false
+ const row=units[u.k],interval=u.stats?.interval??u.summon?.interval??row[10],first=u.stats?.first??u.summon?.first??row[12]
+ if(u.chill>g.t){
+  if(u.hit>g.t-combatStep)u.hit+=combatStep*u.slow
+  else if(u.winding===target)u.release+=combatStep*u.slow
+ }
  const count=row[13],delay=row[14]
  if(u.shots&&u.winding!==target){
   u.shots=0;u.hit=g.t+interval-first-(count-1)*delay
@@ -350,7 +367,7 @@ function strike(g,u,target,aim=target){
  return true
 }
 function support(g,u,here){
- const ally=v=>v.i===u.i&&v.k<9&&alive(v)
+ const ally=v=>v.i===u.i&&v.k<9&&canHeal(v)&&alive(v)
  const injured=v=>v.hp<capacity(v)
  const friends=here.filter(ally)
  if(!friends.length){
@@ -366,22 +383,54 @@ function support(g,u,here){
   u.winding=null;advance(u,follow,speed(g,u),range);return
  }
  if(!injured(follow)||!strike(g,u,follow))return
- for(const v of friends)if(distance(follow,v)<=(u.to<g.players.length?3:1.5))v.hp=Math.min(capacity(v),v.hp+units[u.k][6]*u.n)
+ const heal=units[u.k][15]
+ for(const v of friends)if(distance(follow,v)<=heal.radius)
+  v.hp=Math.min(capacity(v),v.hp+units[u.k][6]*u.n*(v.stats?heal.heroScale:1))
  effect(g,u.to,u,follow,3)
 }
-function hitBuilding(g,p,u,b,amount){
+function hitBuilding(g,p,u,b,amount,spell=false){
  if(!b.hp||b.k===18||p.out)return
  // One siege defender shares the same camp and build slots against every rival.
- const fortification=g.r.mode==='siege'&&!p.i?siegeArmor(g):1
- b.hp-=amount/(fortification*(1+p.tech[1]*.13+(b.guard>g.t?b.armor:0)))
+ const fortification=g.r.mode==='siege'&&!p.i?siegeArmor(g,b.k):1
+ b.hp-=spell?amount:amount/(fortification*(1+p.tech[1]*.13))
  if(b.hp<=0){
   breakBuilding(g,p,b,u)
   grids.delete(p)
  }
 }
-function blast(g,p,u,damage){
+function blast(g,p,u,count,target,strength=0){
+ const {death,deathRadius,radius}=units[5][15],pos=target&&center(target)
  effect(g,p.i,u,u,4)
- for(const b of p.base)if(edgeDistance(u,b)<=2)hitBuilding(g,p,u,b,damage*(barrier(b)?units[5][11]:1))
+ for(const b of p.base){
+  const impact=pos&&edgeDistance(pos,b)<=radius?strength:0
+  const dying=edgeDistance(u,b)<=deathRadius?death*count:0
+  if(impact||dying)hitBuilding(g,p,u,b,(impact+dying)*(barrier(b)?units[5][11]:1))
+ }
+}
+// All Flame Flinger pools on a building share one burn allowance. Each
+// projectile still contributes its direct pulse, including the wall bonus.
+const exposure=new WeakMap()
+function updateFires(g,battles){
+ const f=firePool
+ g.fires=g.fires.filter(pool=>{
+  const {to,source}=pool,p=g.players[to]
+  if(!online(p)||!battles[to].some(u=>u.i===source.i&&alive(u)))return false
+  if(pool.next>g.t+1e-8)return true
+  const at=pool.next
+  for(const b of p.base){
+   if(!b.hp||b.k===18||edgeDistance(pool,b)>f.radius)continue
+   const state=exposure.get(b)??{since:at,last:-Infinity,budget:0}
+   if(at>state.last+f.linger+6)state.since=at
+   const cap=f.dps*f.interval
+   state.budget=Math.min(cap,state.budget+Math.max(0,at-state.last)*f.dps)
+   const burn=Math.min(state.budget,cap*Math.min(1,(at-state.since+f.interval)/5))
+   state.budget-=burn;state.last=Math.max(state.last,at)
+   exposure.set(b,state)
+   hitBuilding(g,p,source,b,f.hit*(barrier(b)?f.wall:1)+burn)
+  }
+  pool.next+=f.interval
+  return --pool.left>0
+ })
 }
 function assault(g,p,u){
  const grid=battlefield(p),a=g.players[u.i]
@@ -414,10 +463,11 @@ function assault(g,p,u){
   if(edgeDistance(u,b)>range+.001){u.winding=null;return}
  }
  if(!strike(g,u,b,center(b)))return
- const strength=damage(g,u)*(a?.hero===4&&a.boost>g.t?2:1)
+ const strength=damage(g,u)
  if(u.k===5){
   if(u.raid)u.raid.lost+=u.n
-  u.hp=u.n=0;blast(g,p,u,strength);return
+  const count=u.n
+  u.hp=u.n=0;blast(g,p,u,count,b,strength);return
  }
  effect(g,p.i,u,center(b),rangeOf(u)>2?2:0)
  if(u.order===3&&!b.k&&sum(p.reserve)){
@@ -426,14 +476,17 @@ function assault(g,p,u){
   if(a){a.kills+=lost;a.glory+=lost*2}
   return
  }
- const factor=u.k===6?3:u.k===7?1.7:u.k===4&&resource(b)?units[4][11]:1
- hitBuilding(g,p,u,b,strength*factor)
- const radius=u.stats?0:u.k===7?3.1:u.k===8||u.k===11?2.2:0
- if(radius){
-  const pos=center(b)
-  effect(g,p.i,u,pos,4)
-  for(const other of p.base)if(other!==b&&edgeDistance(pos,other)<=radius)
-   hitBuilding(g,p,u,other,strength*.55)
+ const radius=u.stats||u.summon?0:units[u.k][15].radius,pos=center(b)
+ const impact=v=>{
+  const bonus=u.k===4?(resource(v)||[0,13,14].includes(v.k)):(u.k===6||u.k===7)&&barrier(v)
+  hitBuilding(g,p,u,v,strength*(bonus?units[u.k][11]:1))
+ }
+ impact(b)
+ if(!radius)return
+ effect(g,p.i,u,pos,4)
+ for(const other of p.base)if(other!==b&&edgeDistance(pos,other)<=radius)impact(other)
+ if(u.k===7){
+  g.fires.push({...pos,to:p.i,source:{i:u.i,k:u.k,raid:u.raid},next:u.fired+firePool.delay,left:firePool.pulses})
  }
 }
 function duel(g,u,v,amount){
@@ -449,17 +502,19 @@ function defend(g,p,here,guards){
  for(const u of guards)if(alive(u))sentry(g,p,u,here,speed(g,u),advance,strike,hit)
  if(!here.length)return
  const i=p.i
- const defenders=g.r.mode==='siege'&&!p.i?Math.sqrt(g.players.length-1):1
- const boost=defenders*(p.hero===6&&p.boost>g.t?2:1)
+ const boost=g.r.mode==='siege'&&!p.i?Math.sqrt(siegeAttackers(g)):1
  for(const b of p.base){
   const w=weapon(b.k)
-  if(!w||!power(b)||b.ice>g.t)continue
+  if(!w||b.ice>g.t)continue
+  if(!power(b)){
+   if(p.i||b.k||!b.hp||!b.up||siegeAttackers(g)!==1||garrisonReadyAt(g,b)>g.t)continue
+  }
   const origin=center(b)
   let range=Infinity,target
   const lock=locks.get(b)
   const locked=lock&&lock.last>=g.t-combatStep-1e-8?lock.target:null
   for(const u of here){
-   if(!alive(u)||!canHit(b.k,u.k>=9))continue
+   if(!alive(u)||u.hidden>g.t||!canHit(b.k,u.k>=9))continue
    const d=distance(u,origin)
    if(!inRange(b.k,d))continue
    if(u===locked){target=u;range=d;break}
@@ -469,17 +524,18 @@ function defend(g,p,here,guards){
   // A new draw/charge starts on acquisition, never before post-shot recovery.
   const windup=w.windup??0
   const aim=target===locked?lock:{target,release:Math.max(g.t+windup,b.hit??0)}
+  if(b.chill>g.t&&target===locked)aim.release+=b.slow*combatStep
   aim.last=g.t
   locks.set(b,aim)
   if(aim.release>g.t+1e-8)continue
   b.fired=aim.release
   aim.release+=w.rate
   b.hit=aim.release
-  const strength=b.k?baseHit(b):p.reserve.reduce((s,n,j)=>s+(j===9?0:units[j][6]/units[j][10]*n*.35),0)*(1+.45*(b.l-1))
+  const strength=b.k?baseHit(b):p.reserve.reduce((s,n,j)=>s+(j===9?0:units[j][15].dps*n*.35),0)*(1+.45*(b.l-1))
   if(!strength)continue
   // The monolith's percentage is per target, independent of Rage and squad size.
-  const bonus=w.bonus?w.bonus[b.l-1]*(target.stats?.max??units[target.k][5]):0
-  const amount=strength*boost*(1+p.tech[0]*.1+(b.fury>g.t?b.rageDamage:0))+bonus
+  const bonus=w.bonus?w.bonus[b.l-1]*(target.stats?.max??target.summon?.hp??units[target.k][5]):0
+  const amount=strength*boost*(1+p.tech[0]*.1)+bonus
   if(b.k===18){
    g.bombs.push({to:i,...origin,end:g.t+w.delay,amount})
    b.hp=0;b.repair=true;b.until=g.t+w.delay+35
@@ -499,7 +555,7 @@ function defend(g,p,here,guards){
   // Siege engines and sappers stay on structures. Fighters engage a
   // defending hero within weapon range before resuming the building order.
   if(guards.length&&![4,5,6,7].includes(u.k)){
-   const canShoot=v=>alive(v)&&(!v.stats.air||(u.stats?.targets??[2,8,10,11].includes(u.k)))&&
+   const canShoot=v=>alive(v)&&!(v.hidden>g.t)&&(!(v.stats?.air??v.k>=9)||(u.stats?.targets??[2,8,10,11].includes(u.k)))&&
     distance(u,v)<=rangeOf(u)+1e-6
    const target=guards.find(v=>v.id===u.winding&&canShoot(v))??guards.find(canShoot)
    if(target){
@@ -517,10 +573,10 @@ function battle(g,j,here){
  for(const u of here){
   if(!alive(u))continue
   const ally=team(u)===owner?.team
-  if(!ally&&(!target||distance(u,centre)<distance(target,centre)))target=u
+  if(!ally&&!(u.hidden>g.t)&&(!target||distance(u,centre)<distance(target,centre)))target=u
   if(u.ice>g.t){u.winding=null;continue}
   if(u.k===9){support(g,u,here);continue}
-  const rival=v=>v&&present(g,v)&&v.to===to&&team(v)!==team(u)
+  const rival=v=>v&&present(g,v)&&!(v.hidden>g.t)&&v.to===to&&team(v)!==team(u)
   let v=here.find(other=>other.id===u.rival&&rival(other))
   if(!v){
    for(const other of here)if(rival(other)&&(!v||distance(u,other)<distance(u,v)))v=other
@@ -540,8 +596,9 @@ function battle(g,j,here){
   if(u.k===5)u.n=u.hp=0
   if(v){
    duel(g,u,v,amount)
-   if(!u.stats&&[5,7,8,11].includes(u.k))for(const other of here){
-    if(other!==v&&rival(other)&&distance(v,other)<1.5)hurt(g,other,amount*.55,g.players[u.i])
+   const radius=u.stats||u.summon?0:units[u.k][15].radius
+   if(radius)for(const other of here){
+    if(other!==v&&rival(other)&&(v.k>=9)===(other.k>=9)&&distance(v,other)<=radius)hurt(g,other,amount,g.players[u.i])
    }
   }else{
    s.hp-=amount
@@ -571,15 +628,15 @@ function economy(g,p){
     p.built.push(b.k)
    }
    if(b.resume){
-    b.hp=maxHP(g,p,b)
+    b.hp=health(b.k,b.l)
     if(b.resume>t)b.until=b.resume
     delete b.resume;delete b.repair
     if(b.until>t)continue
    }
-   if(!b.repair&&b.up){b.l++;if(!b.k){p.age=b.l;p.stage++;p.glory+=85}}
-   b.hp=maxHP(g,p,b);delete b.until;delete b.up;delete b.repair;delete b.batch;delete b.job
+   if(!b.repair&&b.up){b.l++;if(!b.k){p.age=b.l;if(p.age===2&&g.r.magic)p.mana=Math.max(p.mana,manaCost);p.stage++;p.glory+=85}}
+   b.hp=health(b.k,b.l);delete b.until;delete b.up;delete b.repair;delete b.batch;delete b.job
   }
-  if(t%2===0&&b.hp>0&&b.hp<maxHP(g,p,b)&&!p.invaded)b.hp=Math.min(maxHP(g,p,b),b.hp+6)
+  if(t%2===0&&b.hp>0&&b.hp<health(b.k,b.l)&&!p.invaded)b.hp=Math.min(health(b.k,b.l),b.hp+6)
  }
  while(p.queue.some(q=>q.end<=t)){
   const q=p.queue.splice(p.queue.findIndex(q=>q.end<=t),1)[0]
@@ -598,7 +655,6 @@ function economy(g,p){
   p.glory+=(t>=speed.time*.75?2:1)*1800/speed.time*3
  }
  if(level(p,13)){p.wonder++;p.glory+=1}
- if(p.hero===7&&p.boost>t)for(const u of g.groups)if(u.i===p.i)u.hp=Math.min(capacity(u),u.hp+35)
  if(p.bot!=null)think(g,p,act)
 }
 function standings(g){
@@ -620,7 +676,7 @@ export function tick(g){
  if(g.done)return
  const end=g.t+.25
  for(let j=4;j>0;j--){
-  if(!g.groups.length&&!g.shells.length&&!g.bombs.length&&!g.fields.length&&!g.champions.some(Boolean))break
+  if(!g.groups.length&&!g.shells.length&&!g.bombs.length&&!g.fields.length&&!g.powers.length&&!g.champions.some(Boolean))break
   g.t=(end*20-j)/20
   fight(g,false)
  }
@@ -637,7 +693,11 @@ export function tick(g){
    const k=[0,3,6,7,11][Math.floor(g.wave/3)]
    const n=Math.ceil((4+g.wave*2)/units[k][9])
    for(let j=0;j<1+Math.floor(g.wave/4);j++){
-    sendGroup(g,-1,p.i,k,n,(j+g.wave)%4,0)
+    // Full-strength siege engines lead one lane. The others bring escorts.
+    const siege=k===6||k===7
+    const kind=siege&&j?(j===1?2:1):k
+    const count=!siege?n:j?Math.ceil(n*1.5/j):1
+    sendGroup(g,-1,p.i,kind,count,(j+g.wave)%4,0)
     g.groups.at(-1).wave=g.wave
    }
   }
@@ -655,13 +715,32 @@ function fight(g,frame){
  const {t,players}=g,n=players.length
  const battles=Array.from({length:n+5},()=>[])
  for(const u of g.groups){
+  if(u.summon){
+   const h=g.champions[u.i]
+   if(!h?.n||h.to!==u.to||h.back||u.back){u.n=0;continue}
+  }
   if(u.back&&u.eta<=t&&u.n){
    if(u.stats)bringHome(g,u)
    else {players[u.i].reserve[u.k]+=u.n;u.n=0}
   }
-  if(present(g,u))battles[u.to].push(u)
+  if(!present(g,u))continue
+  const stats=units[u.k][15]
+  if(!u.stats&&stats.decay){
+   // Each machine loses HP from deployment onward, independent of armour.
+   const loss=Math.floor((t-u.eta+1e-8)/stats.decayTime)*stats.decay
+   if(loss>(u.decay||0)){
+    const old=u.n
+    u.hp=Math.max(0,u.hp-old*(loss-(u.decay||0)))
+    u.decay=loss
+    u.n=u.hp?Math.ceil(u.hp/(units[u.k][5]-loss)):0
+    if(u.raid)u.raid.lost+=old-u.n
+    if(!u.n)continue
+   }
+  }
+  battles[u.to].push(u)
  }
- if(g.fields.length)updateFields(g,battles,hurt)
+ updateFields(g,battles,hurt,hitBuilding,effect)
+ if(g.fires.length)updateFires(g,battles)
  // Both explosions stay at their original coordinates, even if the target has moved.
  const pendingBlast=(shell,k)=>{
   if(shell.end>t+1e-8)return true

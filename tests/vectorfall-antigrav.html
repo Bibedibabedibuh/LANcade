@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTOR FALL · Sprünge über Schluchten</title>
+<style>
+*{box-sizing:border-box}
+body{background:#070e18;color:#ddeaf8;font:16px/1.5 system-ui;margin:0 auto;width:min(1140px,96%)}
+header,nav,.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{margin:18px 0;justify-content:space-between}
+h1{font-size:clamp(23px,3vw,34px);margin:0;letter-spacing:-.03em}
+strong,b{color:#74ebff}
+strong{font-style:italic;letter-spacing:.05em}
+button{color:#ccdae9;background:#152536;border:1px solid #294258;padding:.56em .85em;font:600 14px system-ui;cursor:pointer;border-radius:4px}
+button[aria-pressed=true],button:hover{background:#7bebfc;color:#091221}
+#frame{aspect-ratio:16/9;position:relative;background:#142134;margin:auto;width:min(100%,112vh);overflow:hidden}
+canvas{width:100%;height:100%;position:absolute}
+#new{clip-path:inset(0 0 0 var(--split))}
+#frame.pair{aspect-ratio:32/9;width:100%}
+#frame.pair canvas{width:50%}
+#frame.pair #new{left:50%;clip-path:none}
+#frame.pair:after,#frame.pair #drag,#frame.pair+input{display:none}
+#frame.pair .tag{display:block}
+#frame:after{content:'';position:absolute;inset:0 auto 0 var(--split);width:2px;background:#d9fcff}
+.tag{position:absolute;background:#031123db;padding:5px 12px;top:3%;left:2%;font-size:13px;font-weight:bold}
+.right{left:auto;right:2%;color:#74ebff}
+input{accent-color:#74ebff;cursor:ew-resize}
+#divide{width:min(100%,112vh);display:block;margin:10px auto 16px}
+#drag{width:100%;height:100%;position:absolute;z-index:1;cursor:ew-resize;touch-action:pan-y}
+.controls{margin:12px 0;justify-content:center}
+#play{background:#b3ffde;color:#001a23;min-width:120px}
+p{color:#adbed0;font-size:15px;max-width:95ch}
+#info{text-align:center;margin:14px auto}
+h2{border-top:1px solid #24415b;margin:30px 0 12px;padding-top:20px;font-size:22px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid #253344;padding:10px}
+th:first-child{text-align:left}
+footer{padding-bottom:42px}
+@media(max-width:620px){button{padding:.44em .55em;font-size:13px}header{gap:12px}.tag{font-size:11px}}
+</style>
+<header><h1><strong>VECTOR FALL</strong>　<span id="title">Schluchtensprung</span></h1><nav id="sector"><button>Metroplex</button><button>Foundry</button><button>Meltdown</button></nav></header>
+<div id="frame" class="pair" style="--split:25%">
+<canvas width="1280" height="720" id="old"></canvas><canvas width="1280" height="720" id="new"></canvas>
+<span class="tag">VORHER</span><span class="tag right">NACHHER</span>
+<div id="drag"></div>
+</div>
+<input id="divide" type="range" min="0" max="100" value="25" aria-label="Anteil des Vorher-Bildes">
+<nav class="controls" id="layout"><button aria-pressed="true">Nebeneinander</button><button aria-pressed="false">Schieberegler</button></nav>
+<nav class="controls" id="phase"><button>Anflug</button><button>Absprung</button><button>Scheitelpunkt</button><button>Sinkflug</button><button>Landung</button></nav>
+<div class="controls"><button id="play">▶ Abspielen</button><span>Ton</span><nav id="mix"><button>Vorher</button><button>Nachher</button><button>Aus</button></nav></div>
+<div class="controls"><label><input id="half" type="checkbox"> Halbe Geschwindigkeit</label></div>
+<p id="info" aria-live="polite"></p>
+<h2>Performance während des Sprungs</h2>
+<p>Vorher → <b>Nachher</b> · Je 476 Bildintervalle über vier Durchläufe. Bei 95 Prozent der gemessenen Bildintervalle lag der Abstand zwischen zwei Bildanforderungen höchstens beim angegebenen P95-Wert. Die CPU-Spalte misst die Zeit im Renderaufruf bis zur Übergabe der Zeichenbefehle.</p>
+<div style="overflow:auto"><table><thead><tr><th>Renderpfad · Sektor</th><th>FPS</th><th>P95 in ms</th><th>CPU P95 in ms</th><th>Ø Draw Calls</th><th>Ø Dreiecke</th></tr></thead><tbody><!--metrics--></tbody></table></div>
+<footer>
+<p>¹ Beide Messungen liefen in Chrome unter Windows mit aktiviertem WebGL2 und Grafikprofil Hoch, im Desktopfenster mit 1280 × 720 und mit Android-Kennung bei 800 × 450. Beide verwenden den Retrofilter. Die Werte zeigen die Bildabstände bei 60 Hz. Sie messen weder die reine GPU-Zeit noch die Leistung eines physischen Android-Geräts.</p>
+<p id="details">Für die Bilder und Filme ist der Retrofilter ausgeschaltet. Sektoren, Zeitpunkte, Spur und Sprungbefehl sind paarweise identisch. Die Filme zeigen zwei Sekunden bei 30 Bildern pro Sekunde. Den Ton erzeugt die Web-Audio-Engine mit 560 km/h ohne Musik oder Warnsignale. Die Tonwahl gilt für alle Sektoren.</p>
+</footer>
+<script>
+const data=/*data*/
+const el=id=>document.getElementById(id)
+if(data.crash){
+ document.title='VECTOR FALL · Abstürze in Schluchten'
+ el('title').textContent='Abstürze in Schluchten'
+ document.querySelector('h2').textContent='Performance während des Absturzes'
+ el('details').textContent='Jedes Paar zeigt dieselbe Eingabefolge bei 560 km/h. Die Aufnahmen zeigen das Spiel ohne HUD und Retrofilter für zwei Sekunden ab dem Anflug, mit 30 Bildern pro Sekunde. Der separat berechnete Web-Audio-Mix enthält Triebwerk und Absturz ohne Musik. Für den Vergleich läuft die Kamera nach dem Aufprall weiter, im Rennen folgt die Überblendung zum nächsten Piloten.'
+ const phases=['Anflug','Kontrollverlust','Einschlagphase','Explosion','Trümmer']
+ Array.from(el('phase').children).forEach((button,j)=>button.textContent=phases[j])
+}
+const descriptions=data.crash?['Metroplex · Sprung verpasst, Einschlag unter der Fahrbahnkante','Foundry · Tiefflug in die Schmelze','Meltdown · Spurwechsel, Wandkontakt und Reaktortreffer']:['Lichtverkehr und Fassaden im blauen Dunst','Glühende Schmelze, Funken und Rohrleitungen','Lichtbögen über dem offenen Reaktorschacht']
+const notes=data.crash?['−33 ms','+233 ms','+467 ms','+733 ms','+933 ms']:['Gelbe Absprungkante und weißes Ziel','Magnetring, Flügellicht und verlängerter Schub','Freie Sicht auf die Landekante','Die Magnetfelder bauen sich unter dem Gleiter auf','Federung, Druckring und seitliche Plasmastrahlen']
+const ctx=['old','new'].map(id=>el(id).getContext('2d'))
+let sector=0,phase=data.crash?3:2,mix=1,token=0,playing=false,voice
+const buttons=id=>Array.from(el(id).children)
+function selected(id,i){buttons(id).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
+function stop(){
+ token++
+ if(voice){voice.pause();voice=null}
+ el('play').textContent='▶ Abspielen'
+ playing=false
+}
+async function load(src){
+ const img=new Image()
+ img.src=src
+ await img.decode()
+ return img
+}
+function paint(pair){pair.forEach((img,j)=>ctx[j].drawImage(img,0,0,1280,720))}
+async function show(){
+ stop()
+ const t=token
+ selected('sector',sector);selected('phase',phase);selected('mix',mix)
+ el('info').textContent=descriptions[sector]+' · '+notes[phase]
+ const pair=await Promise.all(data.slides[sector].map(list=>load(list[phase])))
+ if(t===token)paint(pair)
+}
+buttons('layout').forEach((b,i)=>b.onclick=()=>{
+ el('frame').classList.toggle('pair',!i)
+ selected('layout',i)
+ split()
+})
+function split(){
+ const n=+el('divide').value
+ el('frame').style.setProperty('--split',n+'%')
+ document.querySelectorAll('.tag').forEach((tag,i)=>tag.hidden=!el('frame').classList.contains('pair')&&(i?n>82:n<18))
+}
+el('divide').oninput=split
+function drag(e){
+ const r=el('frame').getBoundingClientRect()
+ el('divide').value=(e.clientX-r.left)*100/r.width
+ split()
+}
+el('drag').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);drag(e)}
+el('drag').onpointermove=e=>{if(e.target.hasPointerCapture(e.pointerId))drag(e)}
+buttons('sector').forEach((b,i)=>b.onclick=()=>{sector=i;show()})
+buttons('phase').forEach((b,i)=>b.onclick=()=>{phase=i;show()})
+buttons('mix').forEach((b,i)=>b.onclick=()=>{mix=i;selected('mix',mix);if(playing){stop();play()}})
+el('half').onchange=()=>{if(playing){stop();play()}}
+async function play(){
+ if(playing){show();return}
+ playing=true
+ const t=++token
+ el('play').textContent='■ Stopp'
+ selected('phase',-1)
+ el('info').textContent=descriptions[sector]+' · 560 km/h'
+ const frames=data.films[sector].map(list=>list.map(src=>{const img=new Image();img.src=src;return img}))
+ await Promise.all(frames.flat().map(img=>img.decode()))
+ if(t!==token)return
+ const rate=el('half').checked?.5:1
+ if(mix!==2){
+   voice=new Audio(data.sound[sector][mix])
+   voice.playbackRate=rate
+   try{await voice.play()}catch{if(t===token)voice=null}
+ }
+ let last=-1
+ const start=performance.now()
+ function frame(){
+   if(token!==t)return
+   const i=Math.floor((performance.now()-start)*.03*rate)
+   if(i>=60){stop();phase=4;show();return}
+   if(last!==i){paint(frames.map(a=>a[i]));last=i}
+   requestAnimationFrame(frame)
+ }
+ frame()
+}
+el('play').onclick=play
+show()
+</script>
+</html>

@@ -43,6 +43,11 @@ async function run(){
     window.mockButtons=[]
     window.mockAxes=[0,0,0,0]
     Object.defineProperty(navigator,'getGamepads',{value:()=>[{mapping:'standard',connected:true,buttons:window.mockButtons,axes:window.mockAxes}]})
+    const outline=CanvasRenderingContext2D.prototype.strokeRect
+    CanvasRenderingContext2D.prototype.strokeRect=function(x,y,w,h){
+      if(this.canvas.id==='mapNav')this.canvas.dataset.viewWidth=w+3
+      return outline.call(this,x,y,w,h)
+    }
     const draw=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,...args){
       if(this.canvas.id==='field'&&text==='−90')this.canvas.dataset.lossColor=this.fillStyle
@@ -114,11 +119,11 @@ async function run(){
         return write.call(this,text,x,y,...args)
       }
       const [a,b]=g.players
-      Object.assign(a,{x:1180,y:420,angle:52})
-      Object.assign(b,{x:1250,y:420,angle:52})
+      Object.assign(a,{x:1180,y:420,angle:52,hp:86})
+      Object.assign(b,{x:1250,y:420,angle:52,hp:17})
       g.events=[{type:'hit',x:a.x,y:a.y,i:0,t:g.tick,n:14}]
       render()
-      const team=texts.find(t=>t.text==='DU T1'),other=texts.find(t=>t.text==='2 T2'),hit=texts.find(t=>t.text==='−14')
+      const team=texts.find(t=>t.text==='DU ♥ 86 T1'),other=texts.find(t=>t.text==='♥ 17 T2'),hit=texts.find(t=>t.text==='−14')
       g.events=[{type:'impact',w:0,x:830,y:400,id:123,t:g.tick-4}]
       render({light:false});const unlit=pixels()
       render();const light=diff(unlit,pixels())
@@ -135,10 +140,10 @@ async function run(){
       const steep=[]
       for(const angle of [82,90,98]){
         a.angle=angle;texts.length=0;render({},close)
-        const mark=texts.find(t=>t.text==='DU T1')
+        const mark=texts.find(t=>t.text==='DU ♥ 86 T1')
         const center=(a.x-close.x)*canvas.width/close.w
         // The entire team badge must clear the vertical line through the pivot.
-        steep.push(Math.abs(center-mark.x)-24.5*canvas.width/close.w)
+        steep.push(Math.abs(center-mark.x)-37*canvas.width/close.w)
       }
       a.angle=52;render()
       const overlaps=[]
@@ -146,7 +151,7 @@ async function run(){
       for(const v of [view,close,{x:700,y:80,w:960,h:540}]){
         for(const reduced of [true,false])for(const angle of [0,52,82,90,98,128,180]){
           a.angle=angle
-          const layout=muzzleLayout(canvas,v,a,g.L,68,'3,0')
+          const layout=muzzleLayout(canvas,v,a,g.L,68)
           g.events=[{id:id++,type:'hit',x:a.x,y:a.y,i:0,t:g.tick,n:45,direct:true}]
           for(const age of [0,4,12,24,38]){
             texts.length=0
@@ -183,7 +188,7 @@ async function run(){
     assert.ok(results.mapDiff>10000)
     assert.ok(results.team.size>=11&&Math.abs(results.team.y-results.other.y)>16)
     assert.ok(results.hit.y<Math.min(results.team.y,results.other.y)-10)
-    assert.ok(results.local.includes('DU T1')&&results.local.length<12)
+    assert.ok(results.local.includes('DU ♥ 86 T1')&&results.local.length<12)
     assert.ok(results.steep.every(gap=>gap>0))
     assert.deepEqual(results.overlaps,[])
     assert.ok(results.light>200&&results.reducedDiff===0&&results.arrow>0)
@@ -383,7 +388,7 @@ async function run(){
     }
     if(mode==='pad'){
       Object.assign(g,{tick:60,shots:[],events:[],squads:[],zones:[]})
-      Object.assign(me,{angle:128,goal:128,weapon:0,power:68,special:TELEPORT,reserve:[],lock:90})
+      Object.assign(me,{angle:128,goal:128,weapon:0,power:68,special:TELEPORT,reserve:[],lock:0})
     }
     let publish
     const fireActions=[]
@@ -392,8 +397,12 @@ async function run(){
       ws.onMessage(raw=>{
         const m=JSON.parse(raw)
         if(['down','up','trigger'].includes(m.action))fireActions.push(m.action)
-        if(mode==='feel'&&m.action==='down')g.tick=62
-        if(m.type==='input'){input(g,me,m);publish()}
+        if(mode==='feel'&&m.action==='down'&&me.shots===0)g.tick=62
+        if(m.type==='input'){
+          input(g,me,m)
+          // Hold back acknowledgements so a rapid repeat must work without them.
+          if(mode!=='feel'||me.shots===0||me.shots>=3)publish()
+        }
       })
       ws.send(JSON.stringify({type:'welcome',id:me.id}))
       publish()
@@ -407,6 +416,22 @@ async function run(){
       const button=(i,pressed)=>frame.evaluate(([i,pressed])=>window.mockButtons[i]={pressed},[i,pressed])
       const stick=(i,value)=>frame.evaluate(([i,value])=>window.mockAxes[i]=value,[i,value])
       await frame.evaluate(()=>window.focus())
+      const nav=h.locator('#mapNav')
+      const width=()=>nav.evaluate(el=>Number(el.dataset.viewWidth))
+      await h.locator('#mapNav[data-view-width]').waitFor()
+      const initial=await width()
+      const nextFrame=()=>frame.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+      for(const cycle of [async()=>{await button(3,true);await nextFrame();await button(3,false);await nextFrame()},
+        ()=>host.keyboard.press('KeyF'),()=>h.locator('#fit').click()]){
+        await cycle()
+        await h.locator('#mapNav[data-view-width="600"]').waitFor()
+        await cycle()
+        await h.locator('#mapNav:not([data-view-width="600"])').waitFor()
+        const framed=await width()
+        assert.ok(framed>0&&framed<600&&framed!==initial)
+        await cycle()
+        await h.locator('#mapNav[data-view-width="'+initial+'"]').waitFor()
+      }
       await button(12,true);await until(()=>me.goal===90)
       await button(12,false);await button(13,true);await until(()=>me.goal>95)
       await button(13,false);assert.equal(me.power,68)
@@ -417,9 +442,6 @@ async function run(){
       await stick(1,-1);await until(()=>me.power>69);await stick(1,0)
       await button(4,true);await until(()=>me.weapon===TELEPORT);await button(4,false)
       await cursor.waitFor()
-      await button(7,true);await sleep(180);await button(7,false);await sleep(120)
-      assert.equal(me.special,TELEPORT);assert.equal(me.since,null)
-      g.tick=95;publish()
       const start=(await cursor.boundingBox()).x
       await stick(2,1);await sleep(290);await stick(2,0)
       assert.ok((await cursor.boundingBox()).x>start+20)
@@ -501,7 +523,7 @@ async function run(){
       await host.touchscreen.tap(x,y)
       await until(()=>me.shots===1)
       assert.deepEqual(fireActions,['down','down','up'])
-      g.tick=me.lock;me.special=TELEPORT;publish()
+      me.special=TELEPORT;publish()
       await item(TELEPORT).tap()
       await h.locator('#reticle').waitFor()
       await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
@@ -570,18 +592,12 @@ async function run(){
       await host.keyboard.up('KeyJ')
       await until(()=>me.shots===1)
       assert.equal(me.power,68)
-      await h.locator('#reload').waitFor()
-      // Record the short flash inside the frame instead of polling it
-      // across the browser connection after it may already be gone.
-      await h.locator('#reload').evaluate(el=>{
-        new MutationObserver(()=>{
-          if(el.classList.contains('denied'))el.dataset.flashed='yes'
-        }).observe(el,{attributes:true,attributeFilter:['class']})
-      })
-      await host.keyboard.down('KeyJ')
-      await h.locator('#reload[data-flashed=yes]:not(.denied)').waitFor()
-      await host.keyboard.up('KeyJ')
-      assert.deepEqual(fireActions,['down','up'])
+      assert.equal(await h.locator('#reload,.cool').count(),0)
+      await host.keyboard.press('KeyJ')
+      await host.keyboard.press('KeyJ')
+      await until(()=>me.shots===3)
+      assert.deepEqual(g.shots.map(b=>b.born),[69,69,69])
+      assert.deepEqual(fireActions,['down','up','down','up','down','up'])
       g.shots=[];g.tick+=10;me.shield=g.tick+90;me.absorb=50
       const hit=()=>resolve(g,[{id:++g.serial,owner:1,target:0,w:0,x:me.x,y:me.y-10,origin:enemy.x}])
       hit();publish()
@@ -594,7 +610,7 @@ async function run(){
       g.tick+=39;publish()
       await h.locator('#feedback.guarded').waitFor({state:'detached'})
       assert.deepEqual(errors,[])
-      console.log('OK · Wiederholung, gesperrtes Feuer, Voll- und Teilblock')
+      console.log('OK · Drei Schüsse ohne Bestätigung, Voll- und Teilblock')
       return
     }
     if(mode==='recap'){
@@ -650,9 +666,9 @@ async function run(){
       await until(()=>g.shots.some(s=>s.trigger))
       assert.equal(me.since,null)
       assert.equal(me.shots,1)
-      await h.locator('#reload').waitFor()
+      assert.equal(await h.locator('#reload,.cool').count(),0)
       const muzzle=async text=>h.locator('#field[data-muzzle="'+text+'"]').waitFor()
-      await muzzle('3,2 s')
+      await muzzle(me.power+'%')
       await h.locator('#options').click()
       assert.equal(await h.locator('#mobile').count(),0)
       assert.equal(await h.locator('#reduced').count(),0)
@@ -669,22 +685,13 @@ async function run(){
       await h.locator('#rivalry').filter({hasText:'REVENGE'}).waitFor()
       assert.equal(me.score,5)
       await h.locator('#wanted').waitFor({state:'hidden'})
-      await muzzle('1,2 s')
+      await muzzle(me.power+'%')
       await snap('revenge')
       const saved=await h.locator('#power').textContent()
-      await host.keyboard.down('KeyJ')
-      g.tick=me.lock-1;publish()
-      await h.locator('.cool:visible').filter({hasText:'0,1'}).waitFor()
-      await muzzle('0,1 s')
-      assert.equal(await h.locator('#power').textContent(),saved)
-      g.tick=me.lock;publish()
-      await h.locator('#reload').waitFor({state:'hidden'})
-      await muzzle(saved.replace(' ',''))
-      await host.keyboard.up('KeyJ')
-      g.tick+=19;publish()
+      g.tick+=91;publish()
       await h.locator('#rivalry').filter({hasText:'KINGSLAYER  +2'}).waitFor()
       assert.equal(await h.locator('#power').textContent(),saved)
-      assert.deepEqual(fireActions,['down','up','trigger'])
+      assert.deepEqual(fireActions,['down','up','down','trigger'])
       await host.keyboard.down('KeyJ')
       await until(()=>me.since===g.tick)
       g.tick+=48;publish()
@@ -694,7 +701,7 @@ async function run(){
       await until(()=>me.shots===2)
       assert.equal(me.power,50)
       assert.deepEqual(errors,[])
-      console.log('OK · Trefferkombination, Nachladen, Wind, drei Paketstufen, Anflug, Zünder und Fernzündung')
+      console.log('OK · Trefferkombination, Schussstärke, Wind, drei Paketstufen, Anflug, Zünder und Fernzündung')
       return
     }
     await item(BANANA).click()
@@ -930,7 +937,7 @@ async function run(){
     await until(()=>moves.slice(before).some(m=>m.weapon===2))
     await host.mouse.click(545,180,{button:'right'})
     await until(()=>moves.some(m=>m.action==='shield'))
-    await until(()=>state.tick>=state.players[0].lock&&!state.players[0].dead)
+    await until(()=>!state.players[0].dead)
     const beforeClick=moves.length
     await host.mouse.click(720,236)
     await until(()=>moves.slice(beforeClick).some(m=>m.action==='up'))

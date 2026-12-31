@@ -68,7 +68,7 @@ export function audio(prefs){
     }else if(key==='end'){
       for(const [i,n] of [330,392,494,660].entries())note(n,n,.56,.11,'triangle',0,i*.16)
     }else{
-      const a=({shield:[270,990],ready:[950,1200],hit:[330,95],danger:[1200,520],load:[190,700],go:[440,880]})[key]
+      const a=({shield:[270,990],hit:[330,95],danger:[1200,520],load:[190,700],go:[440,880]})[key]
       if(a)note(...a,key==='load'?.85:.22,v*.65,'sine',pan)
     }
   }

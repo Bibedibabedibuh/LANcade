@@ -74,7 +74,7 @@ async function run(){
   await h.locator('.room-lobby-count').filter({hasText:'2/12'}).waitFor()
   assert(await h.isDisabled('#start'))
   assert(await m.isHidden('#bots'))
-  assert.equal(await phone.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Ready')
+  assert.equal(await phone.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Not ready')
   await h.click('[data-bot-action=add]')
   await h.locator('.room-lobby-count').filter({hasText:'3/12'}).waitFor()
   const botName=await h.locator('#roster .room-bot-name').textContent()

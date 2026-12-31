@@ -1,6 +1,65 @@
 import {W} from './pieces.js'
 const canvas=document.getElementById('trails'),g=canvas.getContext('2d')
 const reduced=globalThis.LANcadeMotion
+const viewAnimations=new Set()
+export function cancelViewChange(){
+  for(const a of viewAnimations)a.cancel()
+  viewAnimations.clear()
+}
+reduced.addEventListener('change',cancelViewChange)
+window.addEventListener('resize',cancelViewChange)
+
+function animate(el,frames,duration,delay=0,cleanup){
+  const a=el.animate(frames,{duration,delay,fill:'backwards',easing:'cubic-bezier(.36,0,.24,1)'})
+  viewAnimations.add(a)
+  a.onfinish=a.oncancel=()=>{
+    viewAnimations.delete(a)
+    cleanup?.()
+  }
+}
+export function fadeIn(el,delay=0){
+  if(!reduced.matches)animate(el,[{opacity:0},{opacity:1}],330,delay)
+}
+
+// Read geometry once, just before a layout change. Keep the actual game
+// canvases live, including their pointer hit areas, throughout the move.
+export function prepareViewChange(moving,outgoing){
+  if(reduced.matches)return
+  const positions=moving.map(el=>[el,el.getBoundingClientRect()])
+  const exits=outgoing.map(c=>[c,c.getBoundingClientRect(),getComputedStyle(c.parentElement).opacity])
+  return ()=>{
+    for(const [el,from] of positions){
+      const to=el.getBoundingClientRect()
+      if(!from.width||!to.width)continue
+      const dx=from.x-to.x+(from.width-to.width)/2
+      const dy=from.y-to.y+(from.height-to.height)/2
+      const scale=el.id==='center'?from.width/to.width:1
+      if(dx||dy||scale!==1)animate(el,[{transform:`translate(${dx}px,${dy}px) scale(${scale})`},{transform:'none'}],540)
+    }
+    // Fade only detached canvases. No duplicate buttons or stale hit areas.
+    for(const [c,{x,y,width,height},opacity] of exits){
+      if(!width||c.isConnected)continue
+      Object.assign(c.style,{position:'fixed',left:x+'px',top:y+'px',width:width+'px',height:height+'px',
+        objectFit:'contain',pointerEvents:'none',opacity:'0'})
+      c.setAttribute('aria-hidden','true')
+      document.getElementById('play').append(c)
+      animate(c,[{opacity},{opacity:0}],210,0,()=>c.remove())
+    }
+  }
+}
+
+export function prepareDuel(portrait){
+  const moving=portrait?['center']:['center','stats','preview','playingRanks']
+  const change=prepareViewChange(moving.map(id=>document.getElementById(id)),
+    [...document.querySelectorAll('#arena .rival canvas')])
+  if(!change)return
+  return ()=>{
+    change()
+    const fade=portrait?['east','finalName','stats','preview','playingRanks']:['east','finalName']
+    for(const id of fade)fadeIn(document.getElementById(id),210)
+  }
+}
+
 let flight=[],frame=0
 export function clearFlights(){
   flight=[]

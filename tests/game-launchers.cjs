@@ -54,6 +54,11 @@ async function run(){
     if(id==='bugbusters')assert.equal(await frame.locator('#touch:visible').count(),0,id)
     else assert.equal(await frame.locator('#touch,#touchControls,#dpad,#stickZone,#touchPause,#mobile,.hand .stick,#adventure #pad,.dpad,.abxy').count(),0,id)
     assert(await host.locator('#gameGraphics').isVisible(),id)
+    await frame.locator('.room-player-keys').click()
+    await host.waitForSelector('#keySettings[open]')
+    assert.deepEqual(await host.locator('#keyGames button:visible').evaluateAll(tabs=>tabs.map(t=>t.dataset.bind)),[id])
+    assert.ok(await host.locator('#keyRows [data-action]:visible').count(),id+' bindings')
+    await host.click('#keyDone')
     // Touch-enabled games also accept taps in their setup panes.
     const tab=frame.locator('.room-tab:visible').nth(1)
     await frame.evaluate(()=>{
@@ -384,6 +389,8 @@ async function run(){
     if(await host.isVisible('#accept'))await host.click('#accept')
     await host.waitForSelector('#home:visible')
   }
+  await host.click('#lobbyKeys')
+  assert.equal(await host.locator('#keyGames button:visible').count(),ids.length+1,'all games and lobby restored')
   assert.deepEqual(errors,[])
   console.log('PASS',targets.length,'game launchers, art, metadata, nine viewport sizes, start controls and invitations')
 }

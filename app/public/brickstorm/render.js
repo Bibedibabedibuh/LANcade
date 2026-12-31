@@ -19,7 +19,7 @@ export function drawPreview(canvas,pref){
     for(const [dx,dy] of shapes[type][2].cells){
       const a=(x+dx)*s,b=(y+dy)*s
       if(pref.ghost!==false&&type===4)ghost(g,a,b+s,s)
-      g.drawImage(spritesFor(s)[type],a,b,s,s)
+      g.drawImage(spritesFor(s,pref.blockStyle)[type],a,b,s,s)
       tileDetail(g,pref,a,b,s,type)
     }
   }
@@ -127,7 +127,7 @@ export function draw(c,p,main=false,aim=-1){
 function paint(c,p,main,aim,cache,age){
   const pref=globalThis.lcPersonal||{}
   const key=!main&&aim<0&&staticRival(p)
-    ?[p.id,p.x,p.y,p.rotation,p.type,p.critical,c.width,c.height,pref.symbols,pref.block].join('|')
+    ?[p.id,p.x,p.y,p.rotation,p.type,p.critical,c.width,c.height,pref.symbols,pref.blockStyle].join('|')
     :null
   if(key&&cache.key===key&&cache.grid===p.grid)return
   cache.key=null
@@ -140,7 +140,7 @@ function paint(c,p,main,aim,cache,age){
   c.classList.toggle('danger',p.critical&&!p.out)
   c.classList.toggle('shield',!!p.effects.Schild&&!p.out)
   c.classList.toggle('reflect',!!p.reflect&&!p.out)
-  const sprites=spritesFor(s)
+  const sprites=spritesFor(s,pref.blockStyle)
   if(main)backdrop(g,c,pref.grid)
   else{
     g.fillStyle='#0a0c26'
@@ -322,7 +322,10 @@ function paint(c,p,main,aim,cache,age){
     g.restore()
   }
   if(p.out){
+    g.save()
+    if(motion)g.globalAlpha=Math.min(1,loss*3)
     g.fillStyle='#0c082e88';g.fillRect(0,0,c.width,c.height)
+    g.restore()
     if(loss>0&&loss<1)debris(g,s,5,9,loss,4)
   }
 }
@@ -372,14 +375,15 @@ function debris(g,s,x,y,t,width,magic=false,count=54){
 }
 export function queue(c,types,position=1,core=-1,sideways=false){
   const cache=canvasState(c)
-  const limit=[5,3,1][globalThis.lcPersonal?.next]??5
+  const {next,blockStyle=0}=globalThis.lcPersonal||{}
+  const limit=[5,3,1][next]??5
   const width=sideways?600:120
   if(c.width!==width){c.width=width;c.height=sideways?72:360;cache.key=null}
   const visible=types.slice(0,limit)
-  const key=core>=0&&position<=visible.length?null:[c.width,c.height,...visible].join('|')
+  const key=core>=0&&position<=visible.length?null:[c.width,c.height,blockStyle,...visible].join('|')
   if(key&&cache.key===key)return
   const g=c.getContext('2d')
   g.clearRect(0,0,c.width,c.height)
-  visible.forEach((type,i)=>piece(g,type,sideways?60+i*120:60,sideways?36:36+i*72,type===11?22:24,0,i+1===position?core:-1))
+  visible.forEach((type,i)=>piece(g,type,sideways?60+i*120:60,sideways?36:36+i*72,type===11?22:24,0,i+1===position?core:-1,blockStyle))
   cache.key=key
 }

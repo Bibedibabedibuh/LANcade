@@ -87,7 +87,11 @@ function powerplant(root,kit,exhaust,compact){
   }
   const fire=fittings(mount,'Ion cores',kit.geometry.lens,kit.parts.glow,burners)
   fire.position.z=exhaust[0][2];cores.push(fire)
-  Object.assign(root.userData,{rotors,cores,socket})
+  const shoes=fittings(mount,'Magnetic dampers',kit.geometry.plate,kit.parts.glow,[
+    ['#93f5ff',-.37,-.249,.86,.21,.062,.76,0,-.08,-.14],
+    ['#93f5ff', .37,-.249,.86,.21,.062,.76,0, .08, .14]
+  ])
+  Object.assign(root.userData,{rotors,cores,socket,shoes})
 }
 
 // Mesh density changes only when constructing a cached assembly.
@@ -151,9 +155,10 @@ export function craft(index,slot,color,ghost,material,flameMaterial,quality,kit,
   const grate=width*[.66,.83,.57,.5][family],top=peak-.045
   const hood=(u,t)=>[(2*u-1)*(grate*(1-t)+.21*t),deck+.008+(top-deck)*t,aft+(.48-aft)*t]
   skin.grid(2,2,hood,'#ffffff',tex.drive,1,false,true)
-  const exhaust=[],armor=[],vents=[],lights=[],rails=[],vanes=[],sensors=[],struts=[]
+  const pods=[],exhaust=[],armor=[],vents=[],lights=[],rails=[],vanes=[],sensors=[],struts=[]
   function nozzle(x,r,stretch=1){
     const y=-.034,at=aft+.052
+    const pod={first:metal.pos.length,start:metal.index.length,side:x<0?-1:1}
     const lip=[]
     for(let i=0;i<=bevel;i++){
       const a=i*Math.PI/(2*bevel)
@@ -170,6 +175,7 @@ export function craft(index,slot,color,ghost,material,flameMaterial,quality,kit,
     metal.lathe(x,y,at,r,[[.772,.064],[.68,.005],[.37,.006]],steps,ink)
     metal.lathe(x,y,at,r,[[.37,.006],[.29,.032],[.08,.031]],steps,'#e57913')
     for(let i=start;i<metal.pos.length;i+=3)metal.pos[i]=x+(metal.pos[i]-x)*stretch
+    if(!ghost)pods.push({...pod,end:metal.pos.length,count:metal.index.length-pod.start})
     exhaust.push([x,y,at+.049,r,stretch])
   }
   if(!offset){
@@ -236,15 +242,21 @@ export function craft(index,slot,color,ghost,material,flameMaterial,quality,kit,
     skin.finish(airframe,'Hologram',material)
   }else{
     const body=skin.finish(airframe,'Monocoque and lifting surfaces',kit.parts.skin)
-    root.userData.damage=breakaway(body,wings)
-    metal.finish(airframe,'Turbines and ducts',kit.parts.joints)
-    glass.finish(airframe,'Canopy',kit.parts.visor)
+    const turbines=metal.finish(airframe,'Turbines and ducts',kit.parts.joints)
+    const canopy=glass.finish(airframe,'Canopy',kit.parts.visor)
+    root.userData.damage=breakaway(body,wings,turbines,pods,canopy)
     badge.finish(airframe,'Race transponder',material)
     fittings(airframe,'Inlet rails and louvers',kit.geometry.plate,kit.parts.hull,[...armor,...rails,...vanes])
     fittings(airframe,'Hydraulic braces',kit.geometry.strut,kit.parts.frame,struts)
     fittings(airframe,'Transponders',kit.geometry.lens,kit.parts.glow,sensors)
     fittings(airframe,'Recesses and actuators',kit.geometry.plate,kit.parts.frame,vents)
     fittings(airframe,'Position lights',kit.geometry.plate,kit.parts.glow,lights)
+    const cracks=fittings(airframe,'Canopy fractures',kit.geometry.plate,kit.parts.glow,[
+      ['#b2dcff',-.054,peak+.166,.18,.014,.013,.25,.075,.59],
+      ['#f1ffff',-.083,peak+.135,.36,.011,.014,.19,.32,-.41],
+      ['#a7d6ef',.046,peak+.16,.088,.015,.013,.184,.12,-.9]
+    ])
+    cracks.userData.fracture=true
     powerplant(root,kit,exhaust,compact)
     const trail=new Panels(flameMaterial,16)
     for(const [x,y,,r,stretch] of exhaust){
@@ -270,7 +282,7 @@ export function craft(index,slot,color,ghost,material,flameMaterial,quality,kit,
       if(i>=streaks)trail.shade.fill(94,i*12,i*12+12)
       trail.uv.set([u,0,u+.48,0,u+.48,1,u,1],i*8)
     }
-    mesh.position.z=exhaust[0][2]
+    mesh.position.z=exhaust[0][2];mesh.userData.engines=exhaust.length
     mesh.renderOrder=3;root.add(mesh);root.userData.jet=mesh
   }
   root.userData.fittings=[]

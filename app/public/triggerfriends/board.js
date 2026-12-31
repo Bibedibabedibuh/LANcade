@@ -371,7 +371,12 @@ export function renderer(canvas,{use3d=true}={}){
       if(q[2]===4)reserved.push({x,y,w:.54,h:.54})
     }
     for(const p of infected)zombie(c,p,t,z,mesh)
-    for(const actor of shown)figure(c,actor,actor.id===id,t,z,locked,mesh)
+    for(const actor of shown){
+      c.save()
+      if(mesh&&actor.id===me?.id&&layer.behind)c.globalAlpha*=.3
+      figure(c,actor,actor.id===id,t,z,locked,mesh)
+      c.restore()
+    }
     if(!mesh)blood.spray2d(c,t)
     c.restore()
     c.lineWidth=.09;c.strokeStyle='#966438';c.strokeRect(0,0,map.W,map.H)

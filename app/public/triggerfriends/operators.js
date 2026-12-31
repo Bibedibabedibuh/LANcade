@@ -113,7 +113,7 @@ function batches(scene){
     tailored([[0,-.5],[.419,-.5],[.454,-.37],[.51,.19],[.491,.35],[.37,.5],[0,.5]]),new T.SphereGeometry(.5,20,14)]
   const layers=geometries.map((geo,i)=>{
     const material=i===12?halo:i===4?bright:i===5?shadow:i===3||(i>=8&&i<=10)?metal:fabric
-    let mesh,size=i===4||i===5||i===12?64:512,used=0
+    let mesh,size=i===4||i===5||i===12?64:512,used=0,local=0
     function allocate(){
       const old=mesh
       mesh=new T.InstancedMesh(geo,material,size);mesh.frustumCulled=false
@@ -129,6 +129,8 @@ function batches(scene){
     }
     allocate()
     return {
+      mark(){local=material.transparent?0:used},
+      isolate(){mesh.count=local;mesh.visible=local>0},
       put(matrix,color){
         if(used===size){size*=2;allocate()}
         mesh.setMatrixAt(used,matrix);mesh.setColorAt(used++,color)
@@ -178,6 +180,8 @@ function batches(scene){
     rod(frame,a.x,a.y,a.z,b.x,b.y,b.z,w,color,6)
   }
   return {...details,light,limb,vest:shape(11),shell:shape(7),box:shape(0),details,blob:shape(5),halo:shape(12),
+    mark(){layers.forEach(l=>l.mark())},
+    isolate(){layers.forEach(l=>l.isolate())},
     finish(){layers.forEach(l=>l.finish());index=0},
     dispose(){layers.forEach(l=>l.dispose());[fabric,metal,bright,shadow,halo].forEach(m=>{m.map?.dispose();m.dispose()})}}
 }
@@ -673,15 +677,19 @@ export function casualties(){
 
 export function company(scene,lighting){
   const draw=batches(scene),tracks=new Map()
-  function update(view,people,t,scale=1,elevation=()=>0,drops=[],grenades=[],bomb=null,tilt=.411,airborne){
+  function update(view,people,t,scale=1,elevation=()=>0,drops=[],grenades=[],bomb=null,tilt=.411,airborne,local=null){
     const visible=p=>p.x!=null&&p.x>view.x-2&&p.x<view.x+view.w+2&&p.y>view.y-2&&p.y<view.y+view.h+2
-    for(const p of people){
-      if(!visible(p))continue
+    function actor(p){
+      if(!visible(p))return
       const track=motion(tracks.get(p.id),p,t)
       if(p.deadAt==null)tracks.set(p.id,track)
       lighting?.sample(p.x,p.y,draw.light)
       pose(draw,p,t,scale,elevation(p),track,tilt,!!lighting)
     }
+    // Keep a prefix for the camera subject alone, before all other actors,
+    // effects and loose equipment. The next update restores full counts.
+    if(local){actor(local);draw.mark()}
+    for(const p of people)if(p!==local)actor(p)
     draw.light.setRGB(1,1,1)
     // Reuse the depth-tested low-poly sphere batch. Airborne drops pass
     // in front of the victim but are still occluded by walls and cover.
@@ -707,19 +715,42 @@ export function company(scene,lighting){
       weaponMesh(draw.details,draw.fork(item,-.55,0,0),p.k)
     }
     if(bomb&&visible(bomb)){
-      const base=draw.fork(identity,bomb.x,elevation(bomb)+.065,bomb.y,-.18)
-      draw.box(base,0,0,0,.74,.132,.54,sole)
-      for(const side of [-1,1]){
-        draw.box(base,0,.122,.167*side,.69,.143,.163,0x988158)
-        draw.box(base,.244*side,.176,0,.067,.068,.51,soot)
+      const height=elevation(bomb)
+      const base=draw.fork(identity,bomb.x,height+.06,bomb.y+Math.tan(tilt)*(height+.36),-.18)
+      draw.blob(draw.fork(base,0,-.038,0,0,0,-Math.PI/2),0,0,0,1.52,1.14,.01,0x0c0907)
+      draw.box(base,0,0,0,1.04,.112,.73,sole)
+      for(const j of [-1,0,1]){
+        draw.box(base,0,.138,.235*j,1.02,.185,.224,j===0?0xab8957:0xcfaa6b)
+        for(const s of [-1,1])draw.details.box(base,s*.502,.144,.235*j,.04,.14,.184,0x84603b)
       }
-      draw.box(base,-.03,.207,0,.37,.09,.335,slate)
-      draw.details.fire(base,-.03,.263,-.084,.268,.024,.087,0x95d48b)
-      for(let j=-1;j<=1;j++)draw.box(base,.074*j-.031,.262,.074,.052,.022,.072,0xbcc0ba)
-      draw.rod(base,-.289,.22,.134,-.167,.276,.12,.033,0x9f2824)
-      draw.details.fire(base,.283,.253,.138,.093,.076,.093,t%20<10?0xff3f18:0x532916)
+      for(const s of [-1,1]){
+        draw.box(base,s*.36,.15,0,.089,.222,.746,0x393e31)
+        draw.details.box(base,s*.36,.265,-.21,.114,.032,.091,0xaba58a)
+        const color=s<0?0xd0311c:0x334955
+        draw.rod(base,s*.235,.27,.12,s*.38,.326,.27,.033,color)
+        draw.rod(base,s*.38,.326,.27,s*.48,.29,.15,.033,color)
+        draw.rod(base,s*.48,.29,.15,s*.468,.225,-.12,.033,color)
+      }
+      draw.box(base,-.025,.261,0,.538,.13,.61,soot)
+      draw.details.box(base,-.025,.328,0,.477,.018,.55,0x41494b)
+      draw.details.box(base,-.025,.348,-.16,.428,.03,.164,sole)
+      // Seven-segment display in the same depth-tested batch as the LED.
+      // A roof, a foot or a weapon can occlude the digits.
+      const digits=bomb.armed?String(bomb.seconds).padStart(2,'0'):'--'
+      const color=bomb.armed&&bomb.seconds<=10?0xff654b:0x9cff99
+      for(let j=0;j<2;j++){
+        const bits=digits[j]==='-'?64:[63,6,91,79,102,109,125,7,127,111][+digits[j]]
+        const x=-.09+j*.13
+        for(const [bit,dx,dz] of [[1,0,-1],[2,1,-.5],[4,1,.5],[8,0,1],[16,-1,.5],[32,-1,-.5],[64,0,0]]){
+          if(bits&bit)draw.details.fire(base,x+dx*.039,.37,-.16+dz*.058,dx?.023:.079,.012,dx?.056:.021,color)
+        }
+      }
+      for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+        draw.details.box(base,-.025+(i-1)*.134,.35,j*.096,.104,.028,.068,i===2&&j===2?0xe18c31:0xe1d7b7)
+      draw.details.box(base,.369,.315,-.068,.15,.065,.18,sole)
+      draw.details.fire(base,.369,.36,-.068,.1,.049,.119,bomb.pulse?0xff3a13:bomb.armed?0x721609:0xffae26)
     }
     draw.finish()
   }
-  return {update,dispose:draw.dispose}
+  return {update,isolate:draw.isolate,dispose:draw.dispose}
 }

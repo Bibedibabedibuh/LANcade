@@ -5,6 +5,8 @@ import {finishGround} from './ground-detail.js'
 // frustum compensates for tilt, so sight rays and the free cursor stay 1:1.
 import {sites,paintSite,buildSite} from './sites.js'
 import {company} from './operators.js'
+import {propFinish,paintSteel,canvasCloth,rug} from './prop-finish.js'
+import {detailAtlas} from './prop-atlas.js'
 import * as T from './three.module.min.js'
 import {tiles,props,tau} from './field.js'
 
@@ -118,9 +120,6 @@ export function spatialScene(m){
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
   scene.add(sun,sun.target,new T.HemisphereLight(theme?.sky??(office?0xb6cbf4:0xd9e4ff),theme?.base??(office?0x49405b:0xecad81),office?1.53:industrial?1.89:1.76))
   const materials=new Map(),geometries=new Set(),textures=new Set(),batches=new Map()
-  // A small cutaway in foreground geometry keeps the local operator in
-  // sight. Camera rotation and projection never depend on map position.
-  const focus=new T.Vector4()
   const water=m.name==='Mercato'||m.name==='Lost Temple',flow={value:0}
   function floorShader(shader){
     // Tangent-space normal and finish in one sample. Keep Three's shared
@@ -143,20 +142,6 @@ export function spatialScene(m){
       normal=normalize(tbn*mapN);
     `)
   }
-  function cutaway(shader){
-    shader.uniforms.actorFocus={value:focus}
-    shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',
-      'worldPoint=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>')
-    shader.fragmentShader='varying vec3 worldPoint; uniform vec4 actorFocus;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',[
-      '#include <clipping_planes_fragment>',
-      'vec2 offset=worldPoint.xz-actorFocus.xy;',
-      'if(actorFocus.w>0. && offset.y>.3 && worldPoint.y>.65){',
-      '  offset.y-=(worldPoint.y-1.05)*actorFocus.z;',
-      '  float edge=smoothstep(.57,.84,length(offset));',
-      '  if(edge<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))) discard;',
-      '}'
-    ].join('\n'))
-  }
   function material(id){
     if(materials.has(id))return materials.get(id)
     const cfg={vertexColors:true}
@@ -174,6 +159,12 @@ export function spatialScene(m){
         }
       }
       cfg.map=texture(c);cfg.normalMap=normal(c)
+    }else if(id===detail){
+      const c=atlas.bake()
+      cfg.map=texture(c);cfg.normalMap=normal(c,.0035)
+    }else if(id>=paintSteel){
+      const c=propFinish(id)
+      cfg.map=texture(c);cfg.normalMap=normal(c,.003)
     }else if(id>=16){
       cfg.map=texture(crop(props,id-16));cfg.alphaTest=.38;cfg.side=T.DoubleSide
     }else if(id===-2)Object.assign(cfg,floor(m,office,lighting))
@@ -189,23 +180,26 @@ export function spatialScene(m){
       cfg.map=texture(c);textures.add(cfg.map)
       Object.assign(cfg,{transparent:true,depthWrite:false,blending:id===-5?T.AdditiveBlending:T.NormalBlending})
     }
-    const gloss=id===4||id===5||id===6||id===14||id===-2&&industrial
+    const gloss=id===4||id===5||id===6||id===14||id===paintSteel||id===-2&&industrial
     const mat=id===-3||id<=-5?new T.MeshBasicMaterial(cfg):new T.MeshPhongMaterial({...cfg,specular:gloss?0x282e31:0x0d0b09,shininess:gloss?26:9})
     if(id===-2){
       mat.specular.setHex(0x536477);mat.shininess=32
       mat.onBeforeCompile=floorShader
-    }else if(id>-5)mat.onBeforeCompile=cutaway
+    }
     materials.set(id,mat);return mat
   }
   // Batch static details per surface. Each door leaf and breakable object
   // has its own transform and can change without rebuilding the scene.
   const cube=new T.BoxGeometry(),rimmed=new T.BoxGeometry(1,1,1,1,2,1)
   const round=new T.CylinderGeometry(.5,.5,1,12),sheet=new T.PlaneGeometry()
-  const tileRoof=32
+  const tileRoof=32,detail=36,atlas=detailAtlas()
   const col=new T.Color(),q=new T.Quaternion(),mat=new T.Matrix4(),v=new T.Vector3()
   function part(geo,x,y,z,w,d,h,color,id=-1,rot=0){
+    // Named finishes are packed together for the static scenery pass.
+    const tile=typeof id==='string'?atlas.slot(id):null
+    if(tile)id=detail
     // One extra ring (eight triangles) on solid props. Preserve footprint and height.
-    const bevel=geo===cube&&id>=-1&&id<16&&w>.48&&d>.48&&h>.14?Math.min(.066,h*.22,w*.055,d*.055):0
+    const bevel=geo===cube&&(tile||id>=-1&&id<16)&&w>.48&&d>.48&&h>.14?Math.min(.066,h*.22,w*.055,d*.055):0
     if(bevel)geo=rimmed
     if(!batches.has(id))batches.set(id,{pos:[],norm:[],uv:[],rgb:[],idx:[]})
     const dst=batches.get(id),base=dst.pos.length/3,att=geo.attributes
@@ -222,9 +216,12 @@ export function spatialScene(m){
       dst.pos.push(v.x,v.y,v.z)
       v.fromBufferAttribute(att.normal,i)
       const tiled=id>=0&&id<16||id===tileRoof
-      const su=tiled?(Math.abs(v.x)>.6?d:w)/3:1
-      const sv=tiled?(Math.abs(v.y)>.6?d:h)/3:1
-      dst.uv.push(att.uv.getX(i)*su,(shoulder?1-bevel/h:att.uv.getY(i))*sv)
+      const tank=geo===round&&id===paintSteel&&h>3&&Math.abs(v.y)<.5
+      const su=tank?Math.max(1,Math.round(Math.PI*w/2)):tiled?(Math.abs(v.x)>.6?d:w)/3:1
+      const sv=tank?h/2:tiled?(Math.abs(v.y)>.6?d:h)/3:1
+      const u=att.uv.getX(i)*su,vv=(shoulder?1-bevel/h:att.uv.getY(i))*sv
+      if(tile)dst.uv.push(tile.u+u*tile.span,tile.v+vv*tile.span)
+      else dst.uv.push(u,vv)
       if(cap&&v.y===0){v.y=1.6;v.normalize()}
       if(shoulder){v.y=.36;v.normalize()}
       v.applyQuaternion(q)
@@ -249,9 +246,9 @@ export function spatialScene(m){
     batches.clear()
   }
   const box=(...args)=>part(cube,...args),cyl=(...args)=>part(round,...args)
-  function line(x,y,z,X,Y,Z,r,color){
+  function line(x,y,z,X,Y,Z,r,color,id=-1){
     const dir=new T.Vector3(X-x,Z-z,Y-y),h=dir.length()
-    part(round,(x+X)/2,(y+Y)/2,(z+Z-h)/2,r,r,h,color,-1,new T.Quaternion().setFromUnitVectors(up,dir.normalize()))
+    part(round,(x+X)/2,(y+Y)/2,(z+Z-h)/2,r,r,h,color,id,new T.Quaternion().setFromUnitVectors(up,dir.normalize()))
   }
   const flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2)
   function decal(x,y,z,w,d,id,color=0xffffff){
@@ -274,7 +271,7 @@ export function spatialScene(m){
     }else{
       decal(x,y,z+.71,1.15,1.15,18)
       decal(x+.04,y-.03,z+.89,.79,.79,18,0xedffad)
-      if(!office)for(let i=0;i<6;i++)cyl(x+.28*Math.sin(i),y+.24*Math.cos(i),z+.9,.12,.12,.13,0xe83259)
+      if(!office)for(let i=0;i<6;i++)cyl(x+.28*Math.sin(i),y+.24*Math.cos(i),z+.9,.17,.17,.075,i%2?0xec3651:0xfe9274,'bloom',i)
     }
   }
   function stucco(x,y,w,d,i){
@@ -309,16 +306,19 @@ export function spatialScene(m){
       box(u,front,h-2,.94,.13,1.38,0x332220)
       box(u,front+.06,h-2.14,1.23,.29,.15,stone,0)
       for(const s of [-1,1]){
-        box(u+s*.66,front+.1,h-2,.4,.15,1.41,teal)
-        for(let l=0;l<7;l++)box(u+s*.66,front+.185,h-1.91+l*.18,.36,.04,.063,0x265865)
+        box(u+s*.66,front+.1,h-2,.4,.15,1.41,0x418294,'shutter')
+        for(const z of [h-1.83,h-.79])box(u+s*.66,front+.19,z,.37,.034,.058,teal)
       }
       box(u,front+.09,h-2,.07,.07,1.35,0xa57751)
     }
     if(w>2.9){
       if(i%3===1){
         for(let l=0;l<6;l++){
-          box(x-1.25+.5*l,front+.23,h-.53,.505,.72,.08,l%2?0xa03424:0xffe6bf)
-          box(x-1.25+.5*l,front+.57,h-.74,.5,.058,.24,l%2?0x91241a:0xebcea1)
+          const u=x-1.25+.5*l
+          box(u,front+.23,h-.53,.5,.72,.08,l%2?0xc04432:0xfff7dc,canvasCloth,
+            new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),.24))
+          box(u,front+.58,h-.78,.5,.058,.24,l%2?0xb23527:0xf9dfb9,canvasCloth)
+          box(u,front+.58,h-.78,.5,.068,.025,0xe7be82)
         }
       }
       box(x-.42,y,h+.1,1.54,1.15,.42,0xc1ac96)
@@ -337,17 +337,16 @@ export function spatialScene(m){
       plant(x+w/2-.43,front-.46,h+.1,i%3===0)
       if(i%2===0){
         const u=x-w/2+.92
-        box(u,front-.34,h+.35,1.32,1,.05,0x9e3022)
-        box(u,front+.16,h-1.26,1.32,.08,1.66,0x9e3022)
-        for(const s of [-.57,-.39,.39,.57])box(u+s,front+.21,h-1.22,.058,.02,1.6,0xffcb65)
-        for(let l=0;l<4;l++)box(u,front+.21,h-1.15+l*.37,.53,.03,.13,0x393e51)
+        box(u,front-.34,h+.4,1.32,1,.05,0xffffff,rug)
+        box(u,front+.16,h-1.26,1.32,.08,1.68,0xffeacb,rug)
+        for(let j=0;j<14;j++)box(u-.61+j*.094,front+.17,h-1.35,.037,.036,.105,0xe5c68e)
       }
     }
   }
   function chair(x,y,z,s){
     cyl(x,y,z,.23,.23,.44,steel)
-    box(x,y,z+.44,.75,.66,.14,black)
-    box(x,y+.28*s,z+.56,.74,.15,.7,0x18202d)
+    box(x,y,z+.44,.75,.66,.14,0x405875,'hide')
+    box(x,y+.28*s,z+.56,.74,.15,.7,0x33465a,'weave')
     box(x,y+.28*s,z+1.24,.71,.18,.05,steel)
     for(const k of [-1,1])box(x+k*.35,y,z+.67,.06,.5,.07,steel)
   }
@@ -361,16 +360,14 @@ export function spatialScene(m){
       const u=x+s*w*.223
       box(u,y-.19,.96,.16,.17,.22,black)
       box(u,y-.2,1.13,.77,.09,.48,black)
-      box(u,y-.14,1.19,.67,.02,.35,meeting?0x365782:0x79ceff,-3)
-      box(u,y+.19,.96,.67,.19,.04,steel)
+      box(u,y-.14,1.19,.67,.02,.35,meeting?0x97afff:0xffffff,'screen')
+      box(u,y+.19,.96,.67,.24,.041,0xe5eef7,'keys')
       cyl(u+.48,y+.19,.96,.13,.13,.21,0xf1eddd)
       cyl(u+.48,y+.19,1.17,.094,.094,.006,0x4e2414)
-      // Keys, display reflections and a desk phone.
-      for(let j=0;j<3;j++)box(u,y+.13+j*.055,1,.62,.021,.009,black)
-      box(u-.18,y-.126,1.41,.21,.01,.024,0xc0e4f2,-3)
+      box(u+.31,y-.125,1.161,.031,.01,.014,0x98ffe8,-3)
+      box(u-.45,y+.19,.966,.113,.18,.067,0xc6cddd)
       if(top>1.3){
-        box(u-.55,y-.33,.966,.31,.44,.03,0xfff5e1,-1,.18)
-        for(let j=0;j<4;j++)box(u-.55,y-.42+j*.052,1,.21,.016,.005,0x74828a,-1,.18)
+        box(u-.56,y-.33,.966,.38,.48,.03,0xffffff,'invoice',.18)
       }
     }
     if(meeting){
@@ -379,9 +376,9 @@ export function spatialScene(m){
     }
   }
   function vehicle(x,y,w,d){
-    box(x,y,.1,w,d,.94,0x283349)
-    box(x,y,1.04,w-.14,d*.73,.54,0x45566c)
-    box(x,y+.25,1.58,w-.29,d*.52,.14,0x243147)
+    box(x,y,.1,w,d,.94,0x40516a,paintSteel)
+    box(x,y,1.04,w-.14,d*.73,.54,0x45566c,'sheet')
+    box(x,y+.25,1.58,w-.29,d*.52,.14,0x425570,paintSteel)
     for(const s of [-1,1]){
       box(x+s*w*.415,y,1.04,.11,d*.57,.39,0x0e1520)
       box(x+s*w*.32,y+d/2,.67,.41,.07,.19,0xffbe66,-3)
@@ -389,6 +386,8 @@ export function spatialScene(m){
     }
     box(x,y+d/2,.32,w+.04,.14,.26,steel)
     box(x,y+d*.31,1.57,w*.81,d*.11,.035,0x7493a4)
+    box(x,y-d*.31,1.585,w*.79,d*.095,.027,0x41586e,'sheet')
+    for(const s of [-1,1])box(x+s*w*.2,y+d*.325,1.611,w*.28,.032,.02,black,-1,.12)
     for(const s of [-1,1]){
       box(x+s*w*.46,y+d*.19,1.09,.24,.31,.17,black)
       box(x+s*w*.318,y-d/2,.68,w*.18,.06,.24,0xc8311d)
@@ -445,7 +444,7 @@ export function spatialScene(m){
   }
   if(theme)buildSite(m,{box,cyl,line,decal,vehicle,plant,light,tileRoof,hoop})
   else buildPrototypes()
-  buildLandmarks(m,{box,cyl,decal,plant})
+  buildLandmarks(m,{box,cyl,decal,plant,hoop})
   function buildPrototypes(){
     m.beams.slice(0,m.wallCount).forEach(([x,y,w,d],i)=>office?partition(x,y,w,d,i):stucco(x,y,w,d,i))
     for(const s of [-1,1]){
@@ -468,7 +467,7 @@ export function spatialScene(m){
         light(x*a,y*b,0xffa351)
       }
       for(const [x,y] of [[11,10],[12,18],[34,11],[37,17],[43,10],[47,17],[31,8],[21,13]]){
-        for(let i=0;i<6;i++)box(x*a+Math.sin(i*42)*1.5,y*b+Math.cos(i*31.7)*1.46,.012,.27,.39,.008,0xecebef,-1,i)
+        for(let i=0;i<6;i++)box(x*a+Math.sin(i*42)*1.5,y*b+Math.cos(i*31.7)*1.46,.012,.27,.39,.008,0xecebef,'invoice',i)
       }
       for(const [x,y] of [[11.5,9.5],[11.5,18.5],[35.5,10.5],[35.5,17.5],[41.5,10.5],[41.5,17.5]])plant(x*a,y*b,2.3)
       for(const y of [11.7,16.3])for(let i=0;i<4;i++){
@@ -558,18 +557,18 @@ export function spatialScene(m){
     }else if(glass){
       box(0,0,0,.98,.18,2.18,0x93d4ea,-4)
       for(const s of [-1,1]){
-        box(s*.46,0,0,.07,.29,2.3,black)
+        box(s*.46,0,0,.07,.31,2.3,black)
         box(0,0,1.08+s*1.07,1,.29,.12,black)
         box(s*.13,.11,1.03,.05,.024,.98,0xeafeff,-3,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-.55))
       }
     }else if(office){
-      box(0,0,0,.94,.92,1.24,steel)
+      box(0,0,0,.94,.92,1.24,0x758594,paintSteel)
       for(let j=0;j<3;j++){
         box(0,.47,.05+j*.4,.84,.05,.36,0x8894a0)
         box(0,.51,.28+j*.4,.24,.05,.055,black)
       }
       // Keep the cabinet top in perspective rather than a second front face.
-      box(0,0,1.24,.98,.955,.048,0x87919b)
+      box(0,0,1.24,.98,.955,.048,0xabb7bf,paintSteel)
       if(i%3===0){
         box(-.12,0,1.294,.46,.61,.082,0xc79750,-1,-.22)
         box(-.07,0,1.38,.38,.54,.009,0xf4f3ea,-1,.11)
@@ -583,18 +582,25 @@ export function spatialScene(m){
       box(0,0,0,.98,.98,1.1,0x617680,5)
       for(const s of [-1,1]){
         box(0,0,.53+s*.48,1,1,.096,0x273440)
-        box(s*.32,0,0,.063,1,1.12,0xe6a43b)
+        box(s*.32,0,0,.063,1.024,1.176,0xe6a43b)
       }
       decal(0,0,1.13,.97,.97,i%2?21:23)
-      for(const s of [-1,1])box(s*.32,0,1.14,.062,1,.036,0xe0a44e)
       box(0,.499,.67,.39,.018,.235,0xe8e5ce)
     }else if(i%5===0){
-      cyl(0,0,0,.9,.9,1.31,0xb35e35)
-      for(const z of [.06,.44,.89,1.28])cyl(0,0,z,.94,.94,.063,steel)
-      cyl(0,0,1.345,.83,.83,.038,0x87432d)
-      cyl(.22,-.13,1.38,.143,.143,.045,steel)
-      cyl(.22,-.13,1.425,.09,.09,.008,black)
-      cyl(0,0,.61,.909,.909,.14,0xeac88b)
+      cyl(0,0,0,.9,.9,1.31,0xda6238,paintSteel)
+      for(const z of [.06,.44,.89,1.28]){
+        cyl(0,0,z,.94,.94,.063,0x525a60,paintSteel)
+        cyl(0,0,z+.061,.927,.927,.014,0x998775)
+      }
+      cyl(0,0,1.356,.83,.83,.025,0xc55833,paintSteel)
+      hoop(0,0,1.385,.73,0x602915)
+      for(const [x,y,d] of [[.22,-.13,.14],[-.21,.14,.09]]){
+        cyl(x,y,1.38,d,d,.045,0xbaa17f)
+        cyl(x,y,1.425,d*.66,d*.66,.008,black)
+      }
+      box(-.06,-.07,1.387,.24,.14,.006,0xdac6a0,-1,-.28)
+      box(-.06,-.07,1.394,.17,.052,.006,0x49332b,-1,-.28)
+      cyl(0,0,.61,.909,.909,.14,0xffdb94,paintSteel)
     }else{
       const h=i%4===0?1.84:1.13
       box(0,0,0,.97,.95,h,oak,13)
@@ -602,18 +608,17 @@ export function spatialScene(m){
       box(0,0,h,.96,.096,.045,0xe9bf91,-1,.73)
       for(const side of [-1,1]){
         box(0,side*.44,h,.99,.094,.055,0xe9bf91)
-        box(.33*side,0,h+.057,.053,.99,.024,black)
+        // Continuous straps clear both rails. Keep the upper rail below
+        // the bevel so it never competes with the textured lid for depth.
+        box(.33*side,0,0,.053,1.024,h+.081,black)
+        box(0,0,side<0?.085:h-.155,1,1,.085,0xe7b684)
         box(.425*side,.49,h*.51,.081,.051,h*.93,0xe9bf91)
       }
       box(.092,.18,h+.054,.24,.21,.01,0xefe1c0,-1,.17)
       box(.092,.18,h+.065,.17,.061,.01,black,-1,.17)
-      for(const s of [-1,1]){
-        box(s*.33,0,0,.05,1,h+.035,black)
-        box(0,0,h/2+s*(h/2-.085),1,1,.085,0xe7b684)
-      }
     }
     const z=m.name==='Sandstorm'&&x>41*a&&x<49*a&&y>3.2*b&&y<9.2*b?.64:0
-    if(!glass)box(.023,.023,-.008,1.02,1.02,.025,0x322c2b)
+    if(!glass&&(office||theme?.metal&&i%3!==0||i%5!==0))box(.023,.023,-.008,1.02,1.02,.025,0x322c2b)
     return group(x,y,z)
   })
   const doors=m.doors.map(([x,y,w])=>[-1,1].map(s=>{
@@ -692,15 +697,24 @@ export function spatialScene(m){
     if(p.x>41*a&&p.x<44*a&&Math.abs(p.y-9.6*b)<.82)return .64*(.5-(p.y-9.6*b)/1.64)
     return 0
   }
-  let lost=false
+  let lost=false,behind=false
   surface.addEventListener('webglcontextlost',()=>{lost=true})
   function paint(ctx,me,w,opened,broken,shot,people,t,drops,grenades,bomb,tilt=.411,stains=null,airborne){
     if(lost||gl.isContextLost())return false
     const width=Math.min(1920,ctx.canvas.width)
-    rigs.update({x:me.x-w/2,y:me.y-w/4,w,h:w/2},people,t,1,elevation,drops,grenades,bomb,tilt,airborne)
+    const slope=Math.tan(tilt)
+    let near=false
+    behind=!!me.alive&&tilt>.01&&m.beams.some(([x,y,width,depth],i)=>{
+      const gap=y-depth/2-me.y,side=Math.abs(me.x-x)-width/2
+      if(i>=m.wallCount||gap<0||side>1.3)return false
+      const height=m.name==='Sandstorm'?(depth>2&&width>1.5?3.84+i%3*.38:2.09):office?2.4:3.4
+      if(gap<height*slope+.4)near=true
+      return side<.22&&gap<(height-1)*slope
+    })
+    const local=near&&people.find(p=>p.id===me.id&&p.deadAt==null&&!p.civilian&&!p.infected)
+    rigs.update({x:me.x-w/2,y:me.y-w/4,w,h:w/2},people,t,1,elevation,drops,grenades,bomb,tilt,airborne,local)
     {
       if(surface.width!==width)renderer.setSize(width,width/2,false)
-      focus.set(me.x,me.y,Math.tan(tilt),me.alive&&tilt>.01?1:0)
       camera.left=-w/2;camera.right=w/2;camera.top=w/4*Math.cos(tilt);camera.bottom=-camera.top
       camera.position.set(me.x,75,me.y+75*Math.tan(tilt));camera.lookAt(me.x,0,me.y)
       camera.updateProjectionMatrix()
@@ -729,6 +743,23 @@ export function spatialScene(m){
       renderer.autoClear=true
     }
     ctx.drawImage(surface,me.x-w/2,me.y-w/4,w,w/2)
+    if(local){
+      // Repaint just the subject over the intact facade. Visible fragments
+      // match the first pass, occluded fragments contribute exactly 30%.
+      const px=width/w,r=Math.min(Math.ceil(px*2.7),Math.floor(width/4))
+      const left=width/2-r,top=Math.floor(surface.height/2)-r
+      rigs.isolate()
+      renderer.setScissor(left,surface.height-top-2*r,2*r,2*r)
+      renderer.setScissorTest(true)
+      renderer.autoClear=false
+      renderer.clearDepth()
+      renderer.render(cast,camera)
+      renderer.autoClear=true
+      renderer.setScissorTest(false)
+      ctx.save();ctx.globalAlpha*=.3
+      ctx.drawImage(surface,left,top,2*r,2*r,me.x-r/px,me.y+(top-surface.height/2)/px,2*r/px,2*r/px)
+      ctx.restore()
+    }
     return true
   }
   function dispose(){
@@ -736,5 +767,5 @@ export function spatialScene(m){
     for(const a of [geometries,materials,textures])for(const entry of a.values())entry.dispose()
     sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss()
   }
-  return {paint,info,dispose}
+  return {paint,info,dispose,get behind(){return behind}}
 }

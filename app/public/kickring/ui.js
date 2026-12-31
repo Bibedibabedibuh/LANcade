@@ -283,6 +283,7 @@ function receive(s){
     values:[t.goals,t.saves,t.pts],detail:t.goals+' Tore · '+t.hits+' Checks · '+t.saves+' Rettungen'
   })).sort((a,b)=>a.rank-b.rank)
   podium.present({rows,report:s.report,host,session:party.session,send,canAdvance:me>=0,
+    summary:rows.length===2?()=>({info:rows.map(t=>t.pts).join(' – ')+' Punkte'}):null,
     columns:['Tore','Rettungen','Punkte'],again:host&&(()=>send({type:'start'})),back:host&&(()=>send({type:'lobby'})),
     stats:box=>box.append(roundStats(rows))})
  }else if(!podium.root.hidden)podium.stop()

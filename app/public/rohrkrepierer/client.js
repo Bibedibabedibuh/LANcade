@@ -1,6 +1,6 @@
 import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {maps,levels,colors,ranked,charge,clamp,steer,weapons,available,inventory,tiers,rarity,W,surface,teleportLanding,
-  remoteShot,BOUNCE,STRIKE,SHEEP,BANANA,TELEPORT,RELOAD,HZ,TEAMS,LIVES,ROULETTE,modes,chargePreview,CHARGE_TICKS} from './rules.js'
+  remoteShot,BOUNCE,STRIKE,SHEEP,BANANA,TELEPORT,HZ,TEAMS,LIVES,ROULETTE,modes,chargePreview,CHARGE_TICKS} from './rules.js'
 import {feedback,rivalry} from './feedback.js'
 import {painter,hazards,muzzleStatus,muzzleLayout} from './paint.js'
 import {camera} from './camera.js'
@@ -55,14 +55,14 @@ $('keys').onclick=$('bind').onclick=()=>{$('prefs').close();party.openKeys()}
 $('help').onclick=$('read').onclick=()=>{
   display('lastLifeHelp',tr('In Last Tank Standing bekommst du beim Start ins letzte Leben einen Teleport zurück, falls du keinen mehr hast. Wähle ihn in der Reserve und suche mit dem Fadenkreuz einen freien Platz.',
     'In Last Tank Standing, you get a teleport when you respawn on your last life if you have none left. Select it in your reserve and aim the crosshair at a clear landing spot.'))
-  display('gunHelp',tr('↻ zeigt die Stärke für einen kurzen Wiederholungsschuss. … bedeutet, dass die Bestätigung noch aussteht. Ein heller Rahmen um die Restzeit sagt dir, dass du zu früh gedrückt hast. Drücke bei null erneut. Beim Blocken siehst nur du die abgefangene Schadensmenge. Der Schütze sieht ein Schildsymbol.',
-    '↻ marks the power of a repeat shot. … means confirmation is pending. A bright outline around the timer means you pressed too early. Press again at zero. Only you see how much damage you blocked. The shooter sees a shield icon.'))
+  display('gunHelp',tr('↻ zeigt die Stärke für einen kurzen Wiederholungsschuss. … bedeutet, dass die Bestätigung noch aussteht. Beim Blocken siehst nur du die abgefangene Schadensmenge. Der Schütze sieht ein Schildsymbol.',
+    '↻ marks the power of a repeat shot. … means confirmation is pending. Only you see how much damage you blocked. The shooter sees a shield icon.'))
   display('comparisonHelp',tr('Der Schussvergleich zeigt zehn Sekunden lang Winkel und Stärke der letzten Salve und wie weit deine Einstellung davon abweicht. Die Kerbe markiert den Abschussort. Bei Streumunition zählt die Hauptladung oder der mittlere Einschlag von links nach rechts.',
     'Shot comparison shows the last salvo’s angle and power and your changes for ten seconds. The notch marks your firing position. For split shots, the cross marks the main charge or the middle impact from left to right.'))
   display('lossHelp',tr('Die helle Kontur zeigt, welcher Panzer HP verloren hat. Nach einem K.o. siehst du die letzten HP-Verluste. Bei einem Sturz zählt der letzte gegnerische Treffer oder Bodenbruch innerhalb von vier Sekunden. Ohne Panzersprüche steht der Rückblick nur in der Statistik.',
     'A bright outline marks a tank that lost HP. After a KO you see the final HP losses. Falls are credited to the last opponent who hit you or broke the ground within four seconds. With tank chatter off, the recap is only shown in your stats.'))
   const key=k=>party.keys.label('rohrkrepierer',k)
-  display('controls',key('left')+' und '+key('right')+' fahren. Mit Maus oder '+key('aimL')+' und '+key('aimR')+' zielen. '+key('fire')+' hält die Ladung bis zum Loslassen. Kurz drücken wiederholt die Stärke. '+key('more')+' und '+key('less')+' für Feinkorrekturen. '+key('shield')+' aktiviert den Schild. '+key('prev')+' und '+key('next')+' wechseln die Waffe. '+key('w4')+' wechselt zwischen den Superwaffen. Das Mausrad zoomt. '+key('tanks')+' zeigt alle Panzer, ein zweiter Druck kehrt zurück. '+key('fit')+' zeigt die ganze Karte, '+key('home')+' stellt die automatische Kamera wieder her.')
+  display('controls',key('left')+' und '+key('right')+' fahren. Mit Maus oder '+key('aimL')+' und '+key('aimR')+' zielen. '+key('fire')+' hält die Ladung bis zum Loslassen. Kurz drücken wiederholt die Stärke. '+key('more')+' und '+key('less')+' für Feinkorrekturen. '+key('shield')+' aktiviert den Schild. '+key('prev')+' und '+key('next')+' wechseln die Waffe. '+key('w4')+' wechselt zwischen den Superwaffen. Das Mausrad zoomt. '+key('tanks')+' zeigt alle Panzer, ein zweiter Druck kehrt zurück. '+key('fit')+tr(' wechselt zwischen ganzer Karte, allen aktiven Panzern und Normalansicht. ',' cycles through the full map, all active tanks and normal view. ')+key('home')+' stellt die automatische Kamera wieder her.')
   $('guide').showModal()
 }
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,sound.unlock)
@@ -158,7 +158,6 @@ function report(){
     summary:teams?leaders=>({label:'Sieg',name:[...new Set(leaders.map(p=>'Team '+(p.team+1)))].join(' & '),info:leaders.map(p=>p.name).join(' · ')}):undefined,
     description:'3 Punkte je Abschuss, 1 je Vorlage, −1 je Selbstunfall.'+(rows.some(p=>p.bonus)?' Je Kopfgeld kommen 2 Punkte dazu.':'')+' Titel sind punktfrei.',
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby'}):()=>party.back(),
-    backLabel:host?'Besatzung':'Zur Lobby',
     stats:box=>{
       const ko=state.personal?.lastKO
       if(ko){
@@ -234,13 +233,11 @@ function receive(next){
     if(!holding&&(me.seq>=seq||pendingFire&&me.seq>=pendingFire.seq)&&!adjust&&!held('more')&&!held('less'))power=me.power
     if(me.dead){pressed.clear();holding=false;armed=null;pendingFire=null}
     if(!targeting()){targetX=null;confirming=false}
-    if(me.dead||me.lock<=next.tick)deniedUntil=0
     if(pendingFire&&(me.seq>=pendingFire.seq||next.tick-pendingFire.tick>30))pendingFire=null
   }
   if(!changed&&old.tick<0&&next.tick>=0)sound.cue('go')
   const seconds=Math.ceil((next.end-next.tick)/HZ)
   if(!changed&&seconds>0&&seconds<=10&&seconds!==Math.ceil((old.end-old.tick)/HZ))sound.chime([seconds<=3?1047:740])
-  if(!changed&&old.players[me.slot]?.lock>old.tick&&me.lock<=state.tick)sound.cue('ready')
   const inbound=state.packs.find(a=>a.contested&&a.air)
   $('incoming').hidden=!inbound
   const wanted=next.players[next.wanted]
@@ -299,7 +296,7 @@ function receive(next){
 }
 
 const pressed=new Map()
-let pad=new Set(),angle=52,power=68,weapon=0,holding=false,pressedAt=0,pressSeq=0,adjust=false,armed,pendingFire,deniedUntil=0
+let pad=new Set(),angle=52,power=68,weapon=0,holding=false,pressedAt=0,pressSeq=0,adjust=false,armed,pendingFire
 let targetX=null,confirming=false,facing=1
 function targeting(){
   if(weapon!==TELEPORT||watch||state?.phase!=='running'||state.last||state.sudden)return false
@@ -337,8 +334,14 @@ function transmit(action,shot){
     targetX:action==='teleport'?targetX:undefined})
   adjust=false;lastSent=performance.now()
 }
+function fire(action,shotPower){
+  transmit(action)
+  pendingFire={seq,tick:state.tick,power:shotPower}
+  // A second press can reach the server before we see the updated inventory.
+  if(weapon>=4&&weapon!==state.roulette&&inventory(own()).filter(w=>w===weapon).length===1)selectWeapon(state.roulette??0)
+}
 function reset(notify=true){
-  pressed.clear();pad.clear();holding=false;armed=null;deniedUntil=0
+  pressed.clear();pad.clear();holding=false;armed=null
   confirming=false;targetX=null
   if(!notify)pendingFire=null
   if(notify)transmit('cancel')
@@ -364,17 +367,9 @@ function action(k,down){
   }
   if(k==='fire'){
     if(down){
-      if(state.tick<0||holding||armed)return
+      if(state.tick<own().lock||holding||armed||confirming)return
       armed=targeting()?null:remoteShot(state,own())?.id
       pressedAt=performance.now()
-      // Allow a remote tap while reloading, but never start a second charge.
-      if(state.tick<own().lock){
-        // Start the 160 ms outline on the first rendered frame. A slow
-        // frame must not swallow the whole signal. Ready cancels it.
-        if(!armed)deniedUntil=-1
-        return
-      }
-      if(pendingFire&&own().seq<pendingFire.seq&&state.tick-pendingFire.tick<=30)return
       if(targeting()){confirming=true;return}
       holding=true
       pressSeq=seq+1
@@ -384,8 +379,7 @@ function action(k,down){
     if(confirming){
       confirming=false
       if(targeting()&&state.tick>=own().lock&&teleportLanding(state,own(),targetX)){
-        transmit('teleport')
-        pendingFire={seq,tick:state.tick,power}
+        fire('teleport',power)
       }
       return
     }
@@ -398,8 +392,7 @@ function action(k,down){
     if(holding){
       holding=false
       const {since}=previewCharge(performance.now())
-      transmit('up')
-      pendingFire={seq,tick:state.tick,power:charge({since,power},state.tick)}
+      fire('up',charge({since,power},state.tick))
     }
     return
   }
@@ -487,7 +480,7 @@ field.onwheel=e=>{
 }
 for(const [i,svg] of icons.entries()){
   const b=element('button','')
-  b.innerHTML=svg+'<small></small><span class="cool" hidden></span>'
+  b.innerHTML=svg+'<small></small>'
   b.title=weapons[i].name;b.setAttribute('aria-label',b.title)
   b.onclick=()=>action('w'+i,true)
   $('arsenal').append(b)
@@ -549,7 +542,7 @@ function reserveBar(p){
   const selected=buttons.find(b=>b.classList.contains('restored'))??buttons.find(b=>Number(b.dataset.id)===p.weapon)
   if(selected)bar.scrollLeft=selected.offsetLeft-(bar.clientWidth-selected.offsetWidth)/2
 }
-function hud(p,t,pow,standings,remaining,cooldown){
+function hud(p,t,pow,standings){
   const sec=Math.max(0,Math.ceil((state.end-Math.max(t,0))/60))
   const final=sec<=30
   $('play').classList.toggle('final',final)
@@ -589,24 +582,18 @@ function hud(p,t,pow,standings,remaining,cooldown){
   $('needle').style.transform='rotate('+(-p.angle)+'deg)'
   meter('pressure',pow);display('power',p.hint==='…'?'…':(p.hint?'↻ ':'')+pow+' %')
   reserveBar(p)
-  $('reload').hidden=!remaining
-  $('reload').classList.toggle('denied',!!p.denied)
-  meter('reload',100*(1-remaining/RELOAD))
   for(const [i,b] of [...$('arsenal').children].entries()){
     b.hidden=state.sudden?i!==0:state.roulette!=null&&i>0&&i!==4
     const w=i===4?(state.roulette==null&&p.weapon>=4?p.weapon:p.special):i===0?state.roulette??0:i
     if((i===4||i===0)&&b.dataset.weapon!==String(w)){
       b.dataset.weapon=String(w)
-      if(i===0)b.innerHTML=(icons[w]??'<svg viewBox="0 0 60 46">'+specials[w]+'</svg>')+'<small></small><span class="cool" hidden></span>'
+      if(i===0)b.innerHTML=(icons[w]??'<svg viewBox="0 0 60 46">'+specials[w]+'</svg>')+'<small></small>'
       else b.querySelector('svg').innerHTML=specials[w]??specials.null
       b.disabled=w==null
       b.title=w==null?'Fallschirmpaket einsammeln':weapons[w].name+(i===4?' · Superwaffe wechseln':'')
       b.setAttribute('aria-label',b.title)
     }
     b.classList.toggle('chosen',p.weapon===w)
-    const cool=b.lastElementChild
-    cool.hidden=!remaining||p.weapon!==w
-    if(!cool.hidden)cool.textContent=cooldown
     b.querySelector('small').textContent=i+1
   }
   const shieldTime=Math.ceil((p.shieldReady-Math.max(0,t))/HZ)
@@ -680,9 +667,7 @@ function draw(now){
     if(src===focus()&&!watch&&!state.last){
       p.dir=dir();p.weapon=weapon;p.power=power;p.since=null
       if(holding)Object.assign(p,previewCharge(now))
-      else if(pendingFire){p.power=pendingFire.power;p.hint='…'}
-      if(deniedUntil===-1)deniedUntil=now+160
-      if(state.tick<p.lock&&now<deniedUntil)p.denied=(deniedUntil-now)/160
+      else if(pendingFire)p.power=pendingFire.power
       if(state.tick<0)p.angle=angle
       else p.angle+=clamp(angle-p.angle,-2.5*steps,2.5*steps)
     }
@@ -701,20 +686,17 @@ function draw(now){
   showTarget(aim)
   const scope=$('scope'),pow=Math.round(charge(p,t))
   display('last',shotLine(comparison,p,pow,!!scope.offsetWidth))
-  // Both readouts follow the server tick that unlocks the fire button.
-  const remaining=Math.max(0,p.lock-Math.max(0,state.tick))
-  const cooldown=remaining?(Math.ceil(remaining*10/HZ)/10).toFixed(1).replace('.',','):''
   const v=cam.view,zoom=scope.offsetWidth>0
   const view=zoom?{x:v.x+clamp(p.x-v.x-190,0,v.w-380),y:v.y+clamp(p.y-v.y-103,0,v.h-152),w:380,h:152}:v
   const canvas=zoom?scope:field
-  const layout=aim&&!remaining?null:muzzleLayout(canvas,view,p,g.L,pow,cooldown)
+  const layout=aim?null:muzzleLayout(canvas,view,p,g.L,pow)
   art(g,p,t,{...prefs,watch,targeting:aim,ownSlot:own()?.slot,readout:layout?.bounds},alerts,comparison,v)
   if(zoom){
     const k=field.width/v.w,x=view.x-v.x,y=view.y-v.y
     scope.getContext('2d').drawImage(field,x*k,y*k,380*k,152*k,0,0,800,320)
   }
-  muzzleStatus(canvas,layout,p.denied,prefs.reduced)
-  hud(p,t,pow,standings,remaining,cooldown)
+  muzzleStatus(canvas,layout)
+  hud(p,t,pow,standings)
   if(t>0)sound.play(state.settings.map,state.end-t<=30*HZ)
 }
 function connect(){

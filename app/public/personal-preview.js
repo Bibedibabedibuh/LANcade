@@ -19,21 +19,17 @@ export function sight(c,p,gap=4,color){
   c.restore()
 }
 export function tileDetail(c,p,x,y,s,id){
-  if(!p.block&&!p.symbols)return
+  if(!p.symbols)return
   c.save()
   c.translate(x,y)
-  if(p.block===1){
-    c.strokeStyle='#c7fcff';c.lineWidth=s*.055;c.strokeRect(s*.1,s*.1,s*.8,s*.8)
-  }else if(p.block===2){
-    c.fillStyle='#06132a44'
-    for(let i=0;i<4;i++)for(let j=i%2;j<4;j+=2)c.fillRect(i*s/4,j*s/4,s/4,s/4)
+  if(p.blockStyle&&id<=11){
+    c.translate(s*.45,s*.45)
+    s*=.55
   }
-  if(p.symbols){
-    c.font='900 '+s*.58+'px sans-serif';c.textAlign='center';c.textBaseline='middle'
-    c.lineWidth=s*.12;c.strokeStyle='#070e21';c.fillStyle='#fff'
-    const glyph=['●','▲','■','✚','◆','✖','★','♥','⬟','⬣','║','◎'][id%12]
-    c.strokeText(glyph,s/2,s*.54);c.fillText(glyph,s/2,s*.54)
-  }
+  c.font='900 '+s*.58+'px sans-serif';c.textAlign='center';c.textBaseline='middle'
+  c.lineWidth=s*.12;c.strokeStyle='#070e21';c.fillStyle='#fff'
+  const glyph=['●','▲','■','✚','◆','✖','★','♥','⬟','⬣','║','◎'][id%12]
+  c.strokeText(glyph,s/2,s*.54);c.fillText(glyph,s/2,s*.54)
   c.restore()
 }
 export function personalPreview(id,p,node,local,party){

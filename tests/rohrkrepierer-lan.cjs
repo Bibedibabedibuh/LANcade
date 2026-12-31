@@ -150,6 +150,10 @@ async function run(){
     c.send({...m,seq:2,action:'up'})
   }
   await until(()=>all.every(c=>c.latest.players.every(p=>p.shots===1)))
+  const repeat={type:'input',dir:0,round:1,angle:52,weapon:0,power:12,tick:h.latest.tick}
+  h.send({...repeat,seq:3,action:'down'})
+  h.send({...repeat,seq:4,action:'up'})
+  await until(()=>all.every(c=>c.latest.players.find(p=>p.id===h.welcome.id).shots===2))
   await until(()=>h.latest.tick>245)
   assert.ok(h.rev>0)
   phase='reconnect'
@@ -172,7 +176,7 @@ async function run(){
   await until(()=>all.every(c=>c.latest.events.some(e=>e.type==='warp'&&e.i===p.slot&&e.x===targetX)))
   assert.ok(all.every(c=>c.latest.players[p.slot].special!==TELEPORT))
   assert.deepEqual(errors,[])
-  console.log('OK · 12 unabhängige WebSockets, 12 Schüsse, Wiedereinstieg, identisches Gelände und Teleportziel',h.rev)
+  console.log('OK · 12 unabhängige WebSockets, Sofortschuss, Wiedereinstieg, identisches Gelände und Teleportziel',h.rev)
 }
 run().then(()=>report(true)).catch(e=>{report(false);console.error(e);process.exitCode=1}).finally(()=>{
   for(const ws of sockets)ws.terminate()

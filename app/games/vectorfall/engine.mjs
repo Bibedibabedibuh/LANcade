@@ -1,4 +1,5 @@
 import {FORK_MERGE,updateFork,IMPACT_LOSS,sideGate,courseTime,flight,lanes,snap,padAt,BLOCK,course,travel,move,step,height,crossed,fall,lateral,action,pilot,costs,mix,clamp} from '../../public/vectorfall/rules.js'
+import {recordContact} from '../../public/vectorfall/contact.js'
 import {honors} from '../../presentation.mjs'
 
 export function match(users,r,seed){
@@ -26,6 +27,7 @@ function attack(g,p){
   if(!powers(g)||p.energy<costs[a]||g.duel&&(a===0||a>2))return
   if(a===0){
     if(p.shield)return
+    if(p.scar)p.repairAt=g.t
     p.shield=1
   }else if(a===1){
     if(p.scan>g.t)return
@@ -53,7 +55,7 @@ function attack(g,p){
         const gate=road.gates.find(h=>h.tick===courseTime(probe,t))
         if(t===at-30)move(probe,cmd,road.n,t)
         const x=probe.x,y=height(probe)
-        step(probe,t,road.n,flight(probe,t,g.r).v)
+        step(probe,t,road.n,flight(probe,t,g.r).v,road)
         if(gate&&crossed(gate,probe,x,y).collision)return
       }
       if(Math.abs(probe.x-q.to)<.68)return
@@ -100,7 +102,7 @@ function bot(g,p,next){
   const a=action(next.k)
   const target=p.miss&&next.closed.length?next.closed[0]:p.line??next.pick
   if(p.x===p.to&&p.x!==target)command(g,p,target>p.x?'right':'left')
-  if(gap===18&&!p.miss&&(a==='J'||(next.upperCell&&p.line===next.pick&&powers(g)&&p.bot>0)))command(g,p,'jump')
+  if(gap===(fall(next.k)?25:18)&&!p.miss&&(a==='J'||(next.highCell&&p.line===next.pick&&powers(g)&&p.bot>0)))command(g,p,'jump')
   if(gap===14&&!p.miss&&a==='C')command(g,p,'down')
 }
 function damage(g,p,k,when,reason,hazard){
@@ -123,6 +125,8 @@ function cross(g,p,h,x0,y0){
       const dy=height(p)-y0
       reason=p.low?'release':dy>0?'late':dy<0?'early':'height'
     }
+    const protectedHit=g.t-1+h.phase<g.r.protect*60||g.t<p.immune
+    const shield=p.shield
     damage(g,p,h.k,g.t-1+h.phase,reason,h.hazard)
     if(fall(h.k)){
       if(!alive(p))p.pitEnd=h.end
@@ -130,6 +134,7 @@ function cross(g,p,h,x0,y0){
     }
     // A gate collision is distinct from a remote attack. Keep the actual
     // gate id even after the pilot's private course clock changes.
+    recordContact(p,h,x,y,g.t,g.track(h.i??Math.floor(h.tick/BLOCK)).sector,!!(shield&&!p.shield),protectedHit)
     p.brokenGate=h.tick
     const contact=h.closed.find(lane=>Math.abs(lane-x)<.68)
     const side=Math.sign((contact??x)-x)||Math.sign(p.to-x)||((h.j+p.slot)%2?1:-1)
@@ -146,10 +151,13 @@ function cross(g,p,h,x0,y0){
     action(h.k)==='J'?y-1.13:1
   if(edge<.12){p.streak=0;p.dirty=true;return}
   p.clean++;p.streak++;p.lastSafe=g.t;p.recovery={tick:g.t,x,y,low:p.low}
-  if(edge<.38){p.near++;p.nearAt=g.t;if(powers(g))gain(p,2)}
+  if(edge<.38){
+    p.near++;p.nearAt=g.t
+    if(!fall(h.k))recordContact(p,h,x,y,g.t,g.track(h.i??Math.floor(h.tick/BLOCK)).sector,false,false,true)
+    if(powers(g))gain(p,2)
+  }
   if(powers(g)&&Math.abs(x-h.pick)<.43){
-    if(!h.upperCell||y<1)gain(p,h.cell)
-    else if(p.air&&!p.low&&y>=1.94)gain(p,h.upperCell)
+    if(!h.highCell||p.air&&!p.low&&y>=1.94)gain(p,h.cell)
   }
 }
 // Compare at the same race tick as the live standings. Count ties equally
@@ -169,6 +177,8 @@ export function tick(g){
   }
   let forkChanges
   for(const p of g.players)if(alive(p)){
+    if(p.contact&&t-p.contact.at>54)delete p.contact
+    if(p.scar&&p.repairAt>=p.scar.at&&t-p.repairAt>24){delete p.scar;delete p.repairAt}
     const {time,v,d}=flight(p,t,g.r),i=Math.floor(time/BLOCK),b=g.track(i),local=time-b.base
     if(b.fork){
       if(g.players.length>1&&(local===0||local===FORK_MERGE)){
@@ -182,7 +192,7 @@ export function tick(g){
     const next=sideGate(b.gates.find(h=>h.tick>=time),p.branch||p.choice)
     if(p.bot!=null)bot(g,p,next)
     const x0=p.x,y0=height(p)
-    step(p,t,b.n,v)
+    step(p,t,b.n,v,b)
     if(!local)p.dirty=false
     const prev=courseTime(p,t-1)-b.base
     if(prev<680&&local>=680&&!p.dirty){p.perfect++;if(powers(g))gain(p,5)}
@@ -206,7 +216,10 @@ export function tick(g){
       }else if(Math.abs(x-p.x)>=.68)resolveAttack(g,p,'dodged')
       else{
         resolveAttack(g,p,t<p.immune?'protected':'hit')
+        const shield=p.shield,protectedHit=t<p.immune||t<g.r.protect*60
         damage(g,p,4,t,'drone')
+        recordContact(p,{k:4,hazard:'drone',tick:t,v,closed:[x],i,j:0},p.x,height(p),t,b.sector,
+          !!(shield&&!p.shield),protectedHit)
       }
     }
   }

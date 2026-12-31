@@ -82,7 +82,7 @@ async function run(){
   assert(state.players[0].speed>=25)
   console.log('Solo',renderer, state.players[0].speed,'km/h')
   await f.locator('#retire').click()
-  await f.locator('#skipReport').click()
+  // A solo retirement goes straight to the final result without a scored bonus phase.
   await f.locator('#reportBack').waitFor()
   assert.equal(state.phase,'finished')
   assert.equal(state.players[0].dnf,true)

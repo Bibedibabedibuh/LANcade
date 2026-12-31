@@ -35,9 +35,11 @@ export function receivers(strips){
 // One uniform update for the followed pilot. Neither ghost count nor the
 // number of obstacles changes the number of draws, samplers or passes.
 export function groundShadows(material){
+  const ion=new T.Vector4()
   const fork=new T.Vector4(),contact=new T.Vector4(),shape=new T.Vector4(),glint=new T.Color()
   const tints=[0x6797ae,0xda7435,0x8977cc,0x7d9abb].map(c=>new T.Color(c).multiplyScalar(.23))
   material.onBeforeCompile=shader=>{
+    shader.uniforms.vfIon={value:ion}
     shader.uniforms.vfFork={value:fork}
     shader.uniforms.vfContact={value:contact}
     shader.uniforms.vfShape={value:shape}
@@ -66,7 +68,7 @@ export function groundShadows(material){
         vColor.rgb+=hue*vfFork.z*reach*lane;
         if(offset*vfFork.x>1.)vColor.rgb+=hue*vfFork.w*(.5+.5*cos(vfFloor.y*.26-vfFork.w*4.));
       }`)
-    shader.fragmentShader=varyings+'uniform vec4 vfContact; uniform vec4 vfShape; uniform vec3 vfGlint;\n'+
+    shader.fragmentShader=varyings+'uniform vec4 vfIon; uniform vec4 vfContact; uniform vec4 vfShape; uniform vec3 vfGlint;\n'+
       shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         if (roadCoord.w > 0.0) {
@@ -123,6 +125,18 @@ export function groundShadows(material){
             occlusion += contactShade * (1.0-occlusion);
           }
           diffuseColor.rgb *= 1.0 - vec3(1.0,0.98,0.89)*occlusion;
+          // Clip the magnetic footprint to real deck fragments, including
+          // when just one end of the ellipse has crossed the landing lip.
+          if(vfIon.w>0. && abs(p.x)<5.5 && abs(p.y)<6.5){
+            float r=length(p*vec2(1.,.79));
+            float ring=abs(r-vfIon.x);
+            float footprint=1.-smoothstep(.62,1.24,r/(1.36+vfContact.z));
+            diffuseColor.rgb*=1.-vfIon.z*footprint;
+            float line=1.-smoothstep(.035,.145,ring);
+            float aura=1.-smoothstep(.035,.64,ring);
+            diffuseColor.rgb+=vec3(.29,.91,1.)*vfIon.y*(line+.24*aura)
+              +vec3(.036,.37,.59)*vfIon.w*footprint*(1.-vfIon.z);
+          }
           if(vfContact.w>.05 && p.y<-.9 && p.y> -5.8 && abs(p.x)<2.5){
             float boost=max(0.,vfShape.w),brake=max(0.,-vfShape.w);
             vec3 tint=mix(vec3(1.,.136,.012),vec3(.018,1.,.4),boost);
@@ -133,7 +147,9 @@ export function groundShadows(material){
           }
         }`)
   }
-  return (pos,d,lift,turn,crash,compact,tunnel,sector=0,drive=0,route=0,wave=0,gain=0,light=0)=>{
+  return (pos,d,lift,turn,crash,compact,tunnel,sector=0,drive=0,route=0,wave=0,gain=0,light=0,fx)=>{
+    if(fx)ion.set(fx.radius,fx.pulse,.56*fx.shadow,.49*fx.pulse+.16*fx.pre+.018*fx.shadow)
+    else ion.set(0,0,0,0)
     fork.set(route,wave,gain,light)
     glint.copy(tints[tunnel?3:sector])
     const h=clamp((lift-.46)/3.4,0,1)

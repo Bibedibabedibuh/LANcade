@@ -10,6 +10,7 @@ import {fieldReady} from './field.js'
 import {operation,cone,reach,viewWidth,spatialMap,shotPattern,equipment,blastRadius} from './operations.js'
 import {solids,nearbySolids,trace,clamp,throwTarget} from './rules.js'
 import {colors} from './modes.js'
+import {prepareSmoke,smoke} from './smoke.js'
 
 function mapFor(mode,index,n){return {...operation(mode,index,n),rescue:mode===4}}
 export function tacticalPreview(canvas,mode,index,n){
@@ -21,6 +22,20 @@ export function tacticalPreview(canvas,mode,index,n){
   for(const [x,i] of [[3,+!m.rescue],[m.W-3,+m.rescue]])dot(c,x,m.H/2,1.3,colors[i],'white')
 }
 const panel='#111510d9',gold='#ffce72'
+function bombPanel(c,bomb){
+  c.save();c.translate(bomb.x,bomb.y);c.rotate(-.18)
+  box(c,-.54,-.36,1.08,.76,'#171917')
+  for(let i=-1;i<=1;i++)box(c,-.51,i*.23-.102,1.02,.213,'#bc9357')
+  for(const x of [-.41,.32])box(c,x,-.36,.09,.72,'#393c30')
+  box(c,-.29,-.31,.53,.62,'#272e33')
+  for(let j=0;j<3;j++)for(let i=0;i<3;i++)box(c,i*.134-.21,j*.096-.04,.104,.07,i+j===4?gold:'#d9cda6')
+  dot(c,.37,-.068,.073,bomb.armed?'#dd3621':gold)
+  box(c,-.23,-.226,.415,.143,'#081918')
+  const {seconds}=bomb
+  label(c,bomb.armed?String(seconds).padStart(2,'0'):'--',-.025,-.155,.145,bomb.armed&&seconds<=10?'#ff785a':'#a3ff9c')
+  if(bomb.pulse)glow(c,.37,-.068,.38,'#ff401dcd')
+  c.restore()
+}
 function weather(c,map,t,viewX,viewW){
   const rain=map.name==='Lost Temple',snow=map.name==='Headquarters'
   if(!rain&&!snow)return
@@ -70,6 +85,8 @@ export function tacticalRenderer(canvas){
       release()
       m=mapFor(s.mode,s.arena,s.players.length)
       loadScene(m);stamp='';last=0;resize()
+      if(globalThis.requestIdleCallback)requestIdleCallback(prepareSmoke,{timeout:1500})
+      else prepareSmoke()
     }
     if(s.round!==current?.round||s.seed!==current?.seed){decals=[];blood.reset();beep=0;opened=m.doors.map((_,i)=>s.open>>i&1);current=null}
     if(stamp!==[s.open,s.broken].join()){
@@ -81,7 +98,7 @@ export function tacticalRenderer(canvas){
     const player=s.players.find(p=>p.id===id),before=prev?.players.find(p=>p.id===id)
     if(player?.alive&&before?.alive){
       if(prefs.missionHelp&&player.interruption&&player.interruption.t!==before.interruption?.t)sound('interrupted',0,prefs)
-      if(s.stage==='buy'&&player.cash<before.cash)sound(player.kit&&!before.kit?'equip':'confirm',0,prefs)
+      if(player.cash<before.cash&&s.round===prev.round)sound(player.kit&&!before.kit?'equip':'confirm',0,prefs)
       if(s.stage==='live'&&prev.stage==='live'){
         if(player.weapon!==before.weapon)sound(player.weapon===20?'knife':'swap',0,prefs)
         if(player.zoom&&!before.zoom)sound('zoom',0,prefs)
@@ -137,7 +154,9 @@ export function tacticalRenderer(canvas){
     }
     const shot=s.events.find(e=>e.type==='shot'&&e.k!==20&&t-e.t<4)
     const stains=blood.active(prefs.gore)?ctx=>blood.draw(ctx,t,prefs.gore,x,y,w,w/2,{players:actors,broken:s.broken},blocks):null
-    const spatial=scenery?.paint(c,me,w,opened,s.broken,shot,people.concat(deaths.list),t,s.drops,s.grenades,s.planted||s.loose,prefs.tilt??.411,stains,blood.airborne)
+    const bomb=(s.planted||s.loose)&&{...(s.planted||s.loose),armed:!!s.planted,
+      seconds:Math.max(0,Math.ceil((s.until-t)/60)),pulse:!!s.planted&&t%(s.until-t<600?12:30)<7}
+    const spatial=scenery?.paint(c,me,w,opened,s.broken,shot,people.concat(deaths.list),t,s.drops,s.grenades,bomb,prefs.tilt??.411,stains,blood.airborne)
     canvas.dataset.actors=spatial?'3d':'2d'
     if(!spatial){
       canvas.dataset.renderer='2d'
@@ -146,6 +165,7 @@ export function tacticalRenderer(canvas){
       m.doors.forEach(([u,v,a],i)=>gate(c,u,v,a,opened[i]))
     }
     if(!spatial)stains?.(c)
+    if(bomb&&!spatial)bombPanel(c,bomb)
     for(const e of decals){
       if(e.end)dot(c,e.end.x,e.end.y,.055,'#140c05bb')
       const age=t-e.t
@@ -175,7 +195,7 @@ export function tacticalRenderer(canvas){
         dot(c,q.x,q.y,.13,gold,'#1c130a')
       }else sector(c,blocks,me,aim.angle,aim.spread,Math.min(aim.range,reach(me),Math.max(3.2,length)),z)
     }
-    for(const g of s.grenades)if(blastRadius[g.k])sector(c,blocks,g,0,Math.PI,blastRadius[g.k],z,true)
+    for(const g of s.grenades)if(blastRadius[g.k])sector(c,blocks,g,0,Math.PI,blastRadius[g.k],z,true,g.k)
     if(!spatial)for(const g of s.grenades)dot(c,g.x,g.y,.16,'#28291e',gold)
     if(!spatial)for(const q of s.drops){c.save();c.translate(q.x,q.y);weapon(c,q.gun.k);c.restore()}
     for(const q of s.civilians){
@@ -190,9 +210,12 @@ export function tacticalRenderer(canvas){
       const mine=p.id===me.id
       if(mine||p.team===me.team){
         if(spatial){
+          c.save()
+          if(mine&&scenery.behind)c.globalAlpha*=.3
           c.beginPath();c.arc(p.x,p.y,.675,p.a+.32,p.a+tau-.32)
           c.lineWidth=Math.max(.098,4/z);c.strokeStyle='#04121bd6';c.stroke()
           c.strokeStyle=mine?'#ffffffde':colors[p.role];c.lineWidth=Math.max(.054,2/z);c.stroke()
+          c.restore()
         }else dot(c,p.x,p.y,.62,null,mine?'white':colors[p.role],.052)
       }
       if(!spatial)soldier(c,p,t)
@@ -211,13 +234,6 @@ export function tacticalRenderer(canvas){
       box(c,q.x-q.half,q.y-8/z,q.half*2,16/z,'#0c111bef')
       label(c,q.name,q.x,q.y,12/z,colors[q.role])
     }
-    const bomb=s.planted||s.loose
-    if(bomb&&spatial)glow(c,bomb.x+.24,bomb.y, t%20<10?.56:.19,'#ff401d86')
-    if(bomb&&!spatial){
-      glow(c,bomb.x,bomb.y,1.5,'#ff421caa')
-      box(c,bomb.x-.3,bomb.y-.23,.6,.46,'#121518')
-      dot(c,bomb.x,bomb.y,.105,t%20<10?'#ff3311':'#fff')
-    }
     for(const e of s.events){
       const age=t-e.t
       if(e.type==='shot'&&e.k!==20&&age<9){
@@ -225,11 +241,10 @@ export function tacticalRenderer(canvas){
         tracerLine(c,e,e.end,age,z,offset,!!pellets.length)
         for(const tip of pellets)tracerLine(c,e,tip,age,z,offset,true)
       }
-      if(e.type==='burst'&&blastRadius[e.k])sector(c,blocks,e,0,Math.PI,blastRadius[e.k],z,true)
+      if(e.type==='burst'&&e.k!==9&&blastRadius[e.k])sector(c,blocks,e,0,Math.PI,blastRadius[e.k],z,true,e.k)
       if(e.type==='burst')glow(c,e.x,e.y,age*.26,'#ffb83dca')
     }
-    for(const q of s.zones){
-      // The visible cloud and fire cannot extend beyond the preview contour.
+    for(const q of s.zones)if(q.k===21){
       c.save();c.beginPath()
       for(let j=0;j<64;j++){
         const a=tau*j/64,u=Math.cos(a),v=Math.sin(a)
@@ -239,17 +254,17 @@ export function tacticalRenderer(canvas){
       c.closePath();c.clip()
       for(let i=0;i<24;i++){
         const a=i*2.4+t*.007
-        glow(c,q.x+Math.cos(a)*i*.1,q.y+Math.sin(a)*i*.1,1.6,q.k===9?'#9ca8a9ff':'#ff611acc')
+        glow(c,q.x+Math.cos(a)*i*.1,q.y+Math.sin(a)*i*.1,1.6,'#ff611acc')
       }
       c.restore()
-      if(q.k===21){
-        sector(c,blocks,q,0,Math.PI,q.radius,z,true)
-        box(c,q.x-19/z,q.y-10/z,38/z,20/z,panel)
-        label(c,Math.max(0,(q.until-t)/60).toFixed(1)+' s',q.x,q.y,12/z,gold)
-      }
+      sector(c,blocks,q,0,Math.PI,q.radius,z,true)
+      box(c,q.x-19/z,q.y-10/z,38/z,20/z,panel)
+      label(c,Math.max(0,(q.until-t)/60).toFixed(1)+' s',q.x,q.y,12/z,gold)
     }
-    c.setTransform(canvas.width/960,0,0,canvas.width/960,0,0)
     const reduced=globalThis.LANcadeMotion?.matches
+    // Cover the complete world, including tracers, team rings and fire.
+    for(const q of s.zones)if(q.k===9)smoke(c,q,t,reduced)
+    c.setTransform(canvas.width/960,0,0,canvas.width/960,0,0)
     if(!reduced)weather(c,m,t,x,w)
     if(me.flash>t){
       const veil=reduced?'rgba(40,48,66,':'rgba(255,255,255,'

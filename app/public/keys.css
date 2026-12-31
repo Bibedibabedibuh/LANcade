@@ -5,6 +5,7 @@
 #keySettings>*{flex-shrink:0}
 #keyOwner{margin:6px 0 16px;font-size:15px}
 #keyGames{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#0d1122;gap:4px;padding:4px;border-radius:12px}
+.single-game #keyGames{grid-template-columns:1fr}
 @media(min-width:541px){#keyGames [data-bind=lobby]{grid-column:1/-1}}
 #keyGames button{height:38px;border-radius:9px;color:#c5cbe6;font-size:15px}
 #keyGames button:hover{background:#242d4b}
@@ -97,5 +98,9 @@
   #keySettings #keyRows{grid-area:4/2;min-height:0}
   #keyNote{grid-area:5/2;min-height:0;font-size:13px;line-height:1.2}
   #keyFooter{grid-area:6/2}
+  #keySettings.single-game[open]{grid-template-columns:auto minmax(0,1fr);width:min(650px,96vw)}
+  .single-game #keyTitle{grid-column:1}
+  .single-game #keyGames{grid-area:1/2;margin-right:128px;padding:0;align-self:center}
+  #keySettings.single-game :is(#keyDevice,#keyPadPhase,#keyRows,#keyNote,#keyFooter){grid-column:1/-1}
 }
 

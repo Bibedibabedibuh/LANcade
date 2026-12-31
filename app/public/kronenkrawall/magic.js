@@ -1,3 +1,4 @@
+import {profile} from './champions.js'
 import {curves,gear,levels} from './magic-data.js'
 import {heroLevel,power,unlocked} from './rules.js'
 
@@ -6,25 +7,28 @@ export const equipment=['Wutphiole|Rage vial','Ewiger Foliant|Eternal tome']
 export const gearFiles=['rage-vial','eternal-tome']
 export const forge=p=>p.base.some(b=>b.k===12&&power(b))
 export const canEquip=p=>p.hero>=0&&p.age>=3&&forge(p)
-const heroes=['archerQueen','grandWarden','grandWarden','royalChampion','barbarianKing','royalChampion','barbarianKing','minionPrince']
 export function ability(p){
  const level=heroLevel(p),i=level-1
- const [damage,speed,duration,shield]=gear[i]
- return {level,heal:Math.round(curves[heroes[p.hero]][i]/4),duration:12+2*level,cooldown:46-level,
-  damage:(damage-1)/5,haste:(speed-1)/10,vial:duration,tome:Math.round(shield*4)/4}
+ const skin=profile(p).skin,kit=gear[i],secondary=kit[skin]
+ const primary=['king','warden'][p.gear]??skin
+ const active=kit[primary],base=curves[skin][i]
+ const heal=base+active.heal+(secondary.puppet?.heal??secondary.gem??0)
+ return {level,skin,primary,base,heal,active,puppet:secondary.puppet,life:secondary.life,
+  duration:active.duration,cooldown:46-level,vial:kit.king,tome:kit.warden}
 }
 const names=['Lightning','Healing','Freeze','Earthquake','Rage','Ice Block']
 export const spellColors=['#ff8434','#75f69d','#63dfff','#fbbb54','#fa83ff','#75aaff']
 export function spellStats(k,level=1){
  const r=levels[names[k]][level-1]
- const radius=Math.round(r.radius*10)/10
+ const common={radius:r.radius,delay:r.delay,interval:r.interval,pulses:r.pulses,duration:(r.pulses-1)*r.interval}
  switch(k){
-  case 0:return {radius,hit:r.damage,duration:.5}
-  case 1:return {radius,heal:r.heal/2,interval:r.interval,pulses:Math.ceil(r.pulses/2),duration:6.25}
-  case 2:return {radius,duration:r.freeze}
-  case 3:return {radius,damage:r.buildingDamage,wall:r.preferredDamage,pulses:r.pulses,interval:r.interval,duration:r.interval*r.pulses}
-  case 4:return {radius,damage:r.damageBoost/200,haste:r.speedBoost/100,duration:r.pulses*r.interval/2,linger:r.boost}
-  case 5:return {radius,armor:.65+(level-1)*.15,duration:r.freeze}
+  case 0:return {...common,hit:r.damage,duration:r.stun}
+  case 1:return {...common,heal:r.heal,heroScale:r.heroScale}
+  case 2:return {...common,duration:r.freeze}
+  case 3:return {...common,damage:r.buildingDamage,wall:r.preferredDamage}
+  case 4:return {...common,damage:r.damageBoost/100,speed:r.speedBoost/8,preferred:r.speedBoost2/8,
+   heroScale:r.heroScale,heroSpeed:r.heroSpeed,linger:r.boost,duration:r.pulses*r.interval}
+  case 5:return {...common,protection:r.protection,duration:r.freeze}
  }
 }
 export function upgrade(p,k){

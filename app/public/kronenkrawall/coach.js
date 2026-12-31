@@ -35,20 +35,20 @@ export const tips={
   'Erreichen gegnerische Gebäude besonders schnell.|Reach enemy buildings quickly.',
   'Suchen Rohstoffe, verursachen dort doppelten Schaden und erbeuten mehr Gold.|Seek resources, deal double damage to them and loot more gold.',
   'Sprengen sich an Hindernissen auf dem Anmarschweg. Schicke sie vor der Miliz los.|Sacrifice themselves to blast barriers on the approach. Send them ahead of militia.',
-  'Langsam, aber besonders stark gegen Gebäude.|Slow but especially strong against buildings.',
-  'Trifft aus großer Entfernung auch benachbarte Gebäude. Schütze es mit Wachen.|Hits clusters of buildings from long range. Protect it with guards.',
+  'Zehnfacher Schaden gegen Mauern und Tore. Heiler können ihn nicht reparieren.|Deals tenfold damage to walls and gates. Healers cannot repair it.',
+  'Drei Brandgeschosse pro Salve. Verliert im Kampf jede Sekunde 17 HP und kann nicht geheilt werden.|Fires three incendiary shots per volley. Loses 17 HP per second in battle and cannot be healed.',
   'Treffen aus der Distanz auch Ziele neben dem Einschlag. Schicke Wachen mit.|Splash nearby targets from a distance. Send guards alongside.',
   'Fliegen mit deinen Bodentruppen und heilen Gruppen. Ohne Bodentruppen kehren sie um.|Fly with your ground troops and heal groups. Return when no ground troops remain.',
   'Überfliegen Mauern. Meide gegnerische Flak.|Fly over walls. Avoid flak.',
-  'Überfliegen Mauern und treffen mit ihrem Feuer mehrere Gebäude.|Fly over walls and scorch multiple buildings.'
+  'Überfliegen Mauern. Ihr Feuer trifft eng beieinander stehende Ziele.|Fly over walls. Their fire hits closely packed targets.'
  ],
  spell:[
-  'Trifft feindliche Truppen sofort. Ziele auf dichte Gruppen.|Hits enemy troops instantly. Aim at tight clusters.',
-  'Heilt Verbündete in Wellen und repariert daheim beschädigte Gebäude.|Heals allies in pulses and repairs damaged buildings at home.',
+  'Blitz trifft Truppen und Gebäude nach 0,9 s. Ziele neben die Burg und Rohstofflager.|Lightning hits troops and buildings after 0.9 s. Avoid the keep and resource stores.',
+  'Heilt Truppen in 41 Wellen. Helden erhalten 55 %, Belagerungsmaschinen und Gebäude nichts.|Heals troops in 41 pulses. Heroes receive 55%, siege machines and buildings receive none.',
   'Stoppt gegnerische Truppen und Türme. Wirke kurz vor dem Durchbruch.|Stops enemy troops and towers. Cast just before breaching.',
-  'Schwächt Gebäude in fünf Wellen, besonders Mauern. Spart Lagerhäuser aus und lässt mindestens 1 HP übrig.|Five pulses weaken buildings, especially walls. Spares storehouses and leaves at least 1 HP.',
-  'Verstärkt Angriffe und beschleunigt Truppen im Kreis. Daheim profitieren auch Geschütze.|Boosts attacks and troop speed in the circle. Also boosts home defences.',
-  'Verringert Schaden an Verbündeten im Kreis, daheim auch an Gebäuden.|Reduces damage to allies in the circle, including buildings at home.'
+  'Fünf Wellen treffen Gebäude. Weitere Beben schwächen besonders Mauern. Rohstofflager bleiben verschont.|Five pulses damage buildings. Repeated quakes hit walls harder. Resource stores are safe.',
+  'Beschleunigt Truppen und verstärkt Treffer. Helden erhalten den halben Bonus. Die Wirkung hält eine Sekunde nach.|Boosts movement and damage. Heroes get half the bonus. The effect lingers for one second.',
+  'Friert beide Seiten ein. Eigene Truppen im Eis nehmen weniger Schaden. Ziele vor die Angreifer.|Freezes both sides. Your frozen troops take less damage. Aim ahead of attackers.'
  ],
  research:[
   'Erhöht den Schaden deiner Truppen und Türme.|Increase troop and tower damage.',
@@ -56,14 +56,14 @@ export const tips={
   'Steigert die laufende Produktion um 18 % pro Stufe.|Increase regular production by 18% per level.'
  ],
  hero:[
-  'Verstärkt den Angriff deiner Truppen im Kampf.|Boost troop damage during combat.',
-  'Schützt deine Truppen vor Schaden.|Protect troops from damage.',
-  'Füllt sofort Mana auf und beendet die Zauberpause.|Refill mana and reset the spell cooldown.',
-  'Beschleunigt deine Truppen im gegnerischen Reich.|Speed up troops inside enemy kingdoms.',
-  'Verdoppelt den Schaden gegen Gebäude.|Double damage against buildings.',
-  'Verdoppelt vorübergehend die Produktion.|Temporarily double resource production.',
-  'Verdoppelt die Feuerkraft deiner Verteidigung.|Double defensive firepower.',
-  'Heilt deine ausgesandten Truppen jede Sekunde.|Heal deployed troops every second.'
+  'Tarnt die Königin, verstärkt ihre Treffer und ruft Bogenschützen.|Cloak the queen, empower her hits and summon archers.',
+  'Ruft Barbaren und erhöht eigenen Schaden und Lauftempo.|Summon barbarians and boost personal damage and speed.',
+  'Schützt nahe Verbündete vor Schaden. Bleibe bei deinen Truppen.|Shield nearby allies from damage. Stay with your troops.',
+  'Wirft einen Schild auf bis zu vier Ziele. Türme haben Vorrang.|Throw a shield at up to four targets, prioritising defences.',
+  'Ruft Barbaren und erhöht eigenen Schaden und Lauftempo.|Summon barbarians and boost personal damage and speed.',
+  'Wirft einen Schild auf bis zu vier Ziele. Türme haben Vorrang.|Throw a shield at up to four targets, prioritising defences.',
+  'Schützt nahe Verbündete vor Schaden. Bleibe bei deinen Truppen.|Shield nearby allies from damage. Stay with your troops.',
+  'Ruft zwei Helfer und verlangsamt Ziele in einer Linie.|Summon two helpers and slow targets in a line.'
  ]
 }
 export const objectives={
@@ -74,6 +74,7 @@ export const objectives={
  last:'Schütze deine Burg mit Türmen und Reserven. Überlebe alle Rivalen.|Guard your keep with towers and reserves. Outlast every rival.',
  horde:'Halte Truppen daheim und sichere die Burg gegen elf Wellen.|Keep troops at home and defend against eleven waves.',
  wonder:'Erreiche das Imperium. Baue und verteidige das Wunder für möglichst lange Zeit.|Reach Empire. Build and defend the wonder for as long as possible.',
+ duel:'Zerstöre die Burg vor Ablauf der Zeit. Schwäche zuerst die Türme und greife dann mit Sturm die Burg an.|Destroy the keep before time runs out. Weaken the towers first, then use Assault to target the keep.',
  siege:'Schicke deine Truppen gemeinsam mit den anderen Angreifern gegen die erste Burg.|Join the other attackers and strike the first keep together.',
  defend:'Halte deine verstärkte Burg bis zum Ende. Baue Türme und behalte Reserven.|Hold your fortified keep until time runs out. Build towers and keep reserves.'
 }
@@ -87,7 +88,7 @@ export function entries(stage,p,r){
    list.push({kind,k,name,tip:tips[kind][k]})
   }
  }
- if(row.age===2&&milestones[stage-1].age===1&&p.hero>=0&&(p.hero!==2||r.magic))
+ if(row.age===2&&milestones[stage-1].age===1&&p.hero>=0)
   list.push({kind:'hero',k:p.hero,name:heroes[p.hero],tip:tips.hero[p.hero]})
  return list
 }

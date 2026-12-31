@@ -113,6 +113,7 @@ async function test(){
     assert.ok(await gap.evaluate(el=>el.scrollWidth<=el.clientWidth),width+'px sprint distance clipped')
   }
   await checkPhoto(game)
+  await checkMarkerPace(game,base)
   await compareRoad(game)
   assert.deepEqual(errors,[])
   console.log('PASS jump zones, simultaneous parry and counter on both sides, touch, cooldown, map position, sprint, photo, 6 layouts and 8 tracks')
@@ -246,6 +247,50 @@ async function checkFenceDuel(game,socket,base,startAt,side,width){
   post()
   await game.locator('#impact:visible').waitFor()
   assert.equal(await guard.isVisible(),false)
+}
+
+// Put a synthetic beat at a fence and compare the drawn stripe centre
+// with the foot of the rail, including the first frames after contact.
+async function checkMarkerPace(game,state){
+  const result=await game.evaluate(async state=>{
+    const {Track}=await import('./track.js')
+    const {courses}=await import('./courses.js')
+    const canvas=document.createElement('canvas')
+    canvas.style.cssText='position:fixed;visibility:hidden;width:1280px;height:720px'
+    document.body.append(canvas)
+    const track=new Track(canvas),ctx=track.c
+    const rect=ctx.fillRect.bind(ctx),image=ctx.drawImage.bind(ctx)
+    let line,rail,maxError=0,samples=0
+    ctx.fillRect=(x,y,w,h)=>{
+      if(ctx.fillStyle==='#082c55')line=y+h/2
+      rect(x,y,w,h)
+    }
+    ctx.drawImage=(tile,...args)=>{
+      if(tile.width===174&&tile.height===56)rail=args[1]+args[3]
+      image(tile,...args)
+    }
+    const rider=state.players[0]
+    for(const {id,interval} of courses){
+      // Start after the gate even at 150 BPM with 1250 ms of run-up.
+      const at=interval*4
+      Object.assign(state,{phase:'race',course:id,interval,startAt:10000,hurdles:[100],beats:[at],players:[rider]})
+      for(const speed of [17,24,30]){
+        for(const ms of [1250,740,380,95,16,0,-32,-64]){
+          Object.assign(rider,{distance:100-speed*ms/1000,speed,cruise:speed})
+          line=rail=NaN
+          track.draw(state,rider,state.startAt+at-ms,0,ms<=0)
+          const error=Math.abs(line-rail)
+          if(!(error<=.5))throw Error(id+' '+speed+' m/s, '+ms+' ms: stripe '+line+', rail '+rail)
+          maxError=Math.max(maxError,error)
+          samples++
+        }
+      }
+    }
+    canvas.remove()
+    return {maxError,samples}
+  },state)
+  assert.equal(result.samples,192)
+  console.log('PASS stripe and fence alignment',result)
 }
 
 // Compare final pixels with the direct scanline path, including outer lanes

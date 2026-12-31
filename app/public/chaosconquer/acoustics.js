@@ -1,6 +1,15 @@
 import {clamp,neutral,targetPoint} from './rules.js'
 import {randomStream} from './districts.js'
 
+// Ground coordinates projected onto the tilted camera's screen axes.
+export function spatialLevel(cam,p){
+ const {x,y,width,height,cs,sn}=cam
+ const dx=p.x-x,dy=p.y-y
+ const u=(dx*cs+dy*sn)/(.54*width+6),v=(dy*cs-dx*sn)/(.54*height+6)
+ const zoom=1/Math.sqrt(1+(width/61)**3)
+ return {level:zoom*Math.max(0,1-u*u-v*v)**2,pan:clamp(u*1.24,-.93,.93)}
+}
+
 // cam.width and height are the visible ground dimensions, including tilt.
 // Integrate water coverage and its stereo centre across the same rotated
 // rectangle that drives picking. A wide overview must not sum every factory.

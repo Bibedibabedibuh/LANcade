@@ -1,4 +1,4 @@
-import {available,equipment,rifle,utilities} from './operations.js'
+import {available,equipment,rifle,utilities,shopOpen} from './operations.js'
 
 // Before the match only the starting side is known. The live role can change.
 export function assignment(s,p,key){
@@ -24,7 +24,7 @@ export function repeatOrder(s,p){
   return basket(s,p,p.rebuy??[])
 }
 export function starterOffers(s,p){
-  if(!p?.alive||s.stage!=='buy'||s.t>=s.until||p.starter)return []
+  if(!shopOpen(s,p)||p.starter)return []
   const kit=s.mode===3&&!p.role&&!p.kit
   const plans=[]
   if(!p.guns[1]){
@@ -40,7 +40,7 @@ export function starterOffers(s,p){
   for(const [name,...plan] of plans){
     const order=basket(s,p,plan)
     if(!order||offers.some(v=>v.items.join()===order.items.join()))continue
-    const action='starter:'+s.round+':'+p.cash+':'+order.items.join(',')
+    const action='starter:'+(s.stage==='live'?'live:':'')+s.round+':'+p.cash+':'+order.items.join(',')
     offers.push({name,action,...order})
     if(offers.length===3)break
   }

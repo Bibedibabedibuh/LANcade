@@ -8,7 +8,7 @@ import {createGamepad} from './gamepad.js'
 import {Practice,canPractice} from './practice.js'
 import {SwapFeedback,rescueAtClock,popSounds} from './feedback.js'
 import {drawFlights,rivalryNews} from './rivalry.js'
-import {MAX_START,riseMs,difficulties,cursorStep,FAST_FORWARD,STEP,FINAL_RAMP_MS,handicaps} from './rules.js'
+import {MAX_START,riseMs,difficulties,cursorStep,CURSOR_DELAY,CURSOR_REPEAT,FAST_FORWARD,STEP,FINAL_RAMP_MS,handicaps,GRACE} from './rules.js'
 
 const $=id=>document.getElementById(id)
 const party=parent.PARTY
@@ -272,7 +272,7 @@ function menu(){
   $('gameLevel').value=state.gameLevel
   const d=difficulties[state.gameLevel]
   const english=document.documentElement.lang==='en'
-  const grace=((battle?d.battle:d.solo)/1000).toLocaleString(english?'en':'de-DE')
+  const grace=GRACE/1000
   $('levelInfo').textContent=d.colors+(english?' colors':' Farben')+(mode==='training'?'':' · '+grace+(english?' s to recover':' s Rettung'))
   $('speed').value=state.startLevel
   const pace=(riseMs(state.startLevel,mode)/1000).toFixed(2)
@@ -421,7 +421,7 @@ function setup(subject=you){
   $('reset').textContent=state.mode==='training'?'Zurück':'Abbruch'
   $('rule').textContent=main.id!==you?'Du schaust zu.':
     state.mode==='training'?'Kein Zeitdruck. „Tipp“ markiert einen Tausch. Mit „Anheben“ holst du neue Steine.':
-    state.mode==='royale'?'Drei Blitze schicken Metall. Löse Störblöcke mit Treffern daneben Schicht für Schicht auf. Vierer und Ketten stoppen den Anstieg.':
+    state.mode==='royale'?'Blitze zählen zur Kombo und schicken ab drei zusätzlich Metall. Ein Treffer daneben öffnet bei allen verbundenen Blöcken desselben Materials die unterste Schicht.':
     state.mode==='time'?'Sammle in zwei Minuten möglichst viele Punkte. Vierer und Ketten stoppen den Anstieg. Die Uhr läuft weiter.':
     'Vierer und Ketten stoppen den Anstieg. Am oberen Rand bleiben dir '+(main.grace/1000).toLocaleString('de-DE')+' s für die Rettung.'
 }
@@ -555,7 +555,7 @@ function drawPractice(now,playing){
   const {board}=practice
   if(playing&&!$('preview').open&&!$('cancel').open){
     practice.advance(Math.max(0,now-practiceAt))
-    popSounds(played,board.motions,practice.carry,note)
+    popSounds(played,board.motions,practice.carry,note,board.impact)
   }
   practiceAt=now
   const success=practice.done&&practice.solved
@@ -607,7 +607,7 @@ function move(delay){
   const action=[...held.values()].at(-1)
   if(!action)return
   input(action)
-  repeat=setTimeout(()=>move(45),delay)
+  repeat=setTimeout(()=>move(CURSOR_REPEAT),delay)
 }
 window.addEventListener('blur',releaseControls)
 document.addEventListener('visibilitychange',()=>{
@@ -616,7 +616,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('keyup',e=>{
   endRaise(e.code)
   const current=[...held.keys()].at(-1)
-  if(held.delete(e.code)&&current===e.code)move(45)
+  if(held.delete(e.code)&&current===e.code)move(CURSOR_REPEAT)
 })
 window.addEventListener('keydown',e=>{
   if(padActive){padActive=false;keys()}
@@ -631,7 +631,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat||state.paused||state.elapsed<0||watching()&&!practice)return
   if(action==='raise'&&!practice)beginRaise(e.code)
   else if(directions.includes(action)){
-    held.set(e.code,action);move(120)
+    held.set(e.code,action);move(CURSOR_DELAY)
   }else input(action)
 })
 field.onpointerdown=e=>{
@@ -749,7 +749,7 @@ function frame(now){
   if(state?.phase==='running'||showResultsAt){
     const age=state.paused?0:Math.min(state.fast?STEP:80,Math.max(0,now-received))*(state.fast?FAST_FORWARD:1)
     const clock=state.elapsed+age
-    if(playing&&!showResultsAt&&!practice&&!main.out)popSounds(played,main.motions,age,note)
+    if(playing&&!showResultsAt&&!practice&&!main.out)popSounds(played,main.motions,age,note,main.impact)
     const loss=p=>losses.has(p.id)?Math.max(0,now-losses.get(p.id)):null
     const local=predicted()
     const rescue=practice||showResultsAt||watching()?'':rescueAtClock(local,age)

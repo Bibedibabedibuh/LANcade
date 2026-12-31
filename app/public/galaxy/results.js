@@ -39,7 +39,7 @@ export const achievements=[
   {id:'unlucky',name:'Pechvogel',goal:'Meiste frühe Treffer nach dem Wiedereinstieg'}
 ]
 
-export {showDuration,showStep} from '../reveal.js'
+export {showStep} from '../reveal.js'
 export function scoreAt(rows,mode,awards,paid){
   const bonuses=new Map()
   for(const {slot,points} of awards.slice(0,paid))bonuses.set(slot,(bonuses.get(slot)||0)+points)

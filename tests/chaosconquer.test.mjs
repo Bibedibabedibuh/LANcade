@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {match,tick,order,result,spawn} from '../app/games/chaosconquer/world.mjs'
 import {production,animateFactory} from '../app/public/chaosconquer/production.js'
 import {workMix,workSamples} from '../app/public/chaosconquer/workshop.js'
+import {motionSource,movementSamples,movementMix} from '../app/public/chaosconquer/movement.js'
 import {tileWindow} from '../app/public/chaosconquer/ground-tiles.js'
 import {startingOrder,neutral,fieldFor,dist,types,isClear,targetPoint} from '../app/public/chaosconquer/rules.js'
 import {battle} from '../app/public/chaosconquer/battle.js'
@@ -423,6 +424,50 @@ test('Stahlhafen · ground tiles cover rotated, tilted views with a fixed nine-s
    }
   }
  }
+})
+
+test('Stahlhafen · moving units sound the same to owners and observers without revealing orders',()=>{
+ const g=match(duel),u=g.units[0],read=seat=>view(g,seat).units.find(v=>v.id===u.id)
+ const old=read(-1)
+ order(g,g.players[0],{action:'move',ids:[u.id],x:6,y:-86})
+ step(g,2)
+ const observer=read(-1),owner=read(0)
+ assert.equal(observer.orders,undefined)
+ const moving=motionSource(observer,old,observer,2)
+ assert.ok(moving?.speed>0)
+ assert.deepEqual(motionSource(owner,old,owner,2),moving)
+ for(const before of [owner,null,{...old,lift:20},{...old,k:0},{...old,x:old.x+20}]){
+  assert.equal(motionSource(owner,before,owner,2),undefined)
+ }
+ for(const now of [{...owner,lift:20},{...owner,hp:0}])assert.equal(motionSource(now,old,now,2),undefined)
+ for(const ticks of [0,8])assert.equal(motionSource(owner,old,owner,ticks),undefined)
+})
+
+test('Stahlhafen · five movement loops, road speed, camera axes and crowd limits',()=>{
+ const sounds=new Set()
+ const cam={x:0,y:0,width:45,height:30,cs:1,sn:0}
+ for(const {k,speed} of types){
+  const data=movementSamples(k,rate)
+  assert.equal(data.length,4*rate)
+  const rms=Math.sqrt(data.reduce((s,n)=>s+n*n,0)/data.length)
+  assert.ok(rms>.03&&rms<.15)
+  assert.ok(data.every(v=>Number.isFinite(v)&&Math.abs(v)<1))
+  sounds.add(rms)
+  const source={id:101,k,x:10,y:0,speed}
+  const [a]=movementMix(cam,[source])
+  assert.ok(a.pan>0)
+  assert.ok(movementMix({...cam,x:20},[source])[0].pan<0)
+  assert.equal(movementMix({...cam,cs:0,sn:1},[source])[0].pan,0)
+  assert.ok(movementMix({...cam,width:230},[source])[0].gain<a.gain)
+  assert.equal(movementMix({...cam,x:100},[source]).length,0)
+  assert.ok(movementMix(cam,[{...source,speed:speed*1.22}])[0].pitch>a.pitch)
+ }
+ assert.equal(sounds.size,5)
+ const army=Array.from({length:144},(_,id)=>({id,k:id%5,x:0,y:0,speed:5}))
+ const voices=movementMix(cam,army)
+ assert.equal(voices.length,8)
+ assert.ok(Math.hypot(...voices.map(a=>a.gain))<=.891)
+ assert.deepEqual(movementMix(cam,army.reverse()),voices)
 })
 
 test('Stahlhafen · production stages sound distinct and follow camera, progress and availability',()=>{

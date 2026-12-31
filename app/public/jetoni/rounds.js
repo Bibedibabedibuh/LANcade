@@ -43,7 +43,8 @@ async function result(){
     summary:()=>draw?{label:'Alle pleite',name:'Unentschieden',info:'Alle Jetonis sind weg.'}:null,
     again:!S.watch&&(()=>!host()?request('ready'):S.training?request('demo'):request('lobby',{minutes:S.minutes,startCash:S.startCash})),
     back:()=>S.watch?party.back():request('quit'),backLabel:'Verlassen',
-    note:()=>party.session||S.watch?'':host()?'Neue Runde öffnet die Lobby.':'Melde dich für die nächste Runde bereit.',
+    againToLobby:host()&&!S.training,
+    note:()=>party.session||S.watch||host()?'':'Melde dich für die nächste Runde bereit.',
     onCue:({done})=>{if(done&&!draw)celebrateVictory()}
   })
   refreshResult()

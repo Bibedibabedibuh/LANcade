@@ -83,8 +83,9 @@ body:not(.lc-pre) .room-player-keys,
 body:not(.lc-pre) .room-preview>:not(.arena,#field){display:none!important}
 .room-preview{display:contents}
 .room-lobby :is(.line,.row,.person,.player,.slot,.who){min-width:0;max-width:100%;overflow-wrap:anywhere}
-.room-lobby [data-room-ready=ready]{--room-vote-color:#70ec9c}
-.room-lobby [data-room-ready=pending]{--room-vote-color:#ffcf61}
+body.lc-ui{--room-ready:#70ec9c;--room-pending:#ffcf61}
+.room-lobby [data-room-ready=ready]{--room-vote-color:var(--room-ready)}
+.room-lobby [data-room-ready=pending]{--room-vote-color:var(--room-pending)}
 .room-lobby{container:roomLineup / inline-size;--seat-height:41px}
 .room-lobby #room-page-2{--level-width:clamp(78px,40cqi,120px)}
 .room-lobby #waiting>span{display:flex;align-items:center;text-align:left}
@@ -308,8 +309,27 @@ body.lc-ui #readyStrip :is(#readyToggle,#readyAll){
   background:#24314c;color:#f5f8ff;font:700 14px/1.15 var(--lc-body);
   white-space:nowrap;letter-spacing:normal;text-transform:none;cursor:pointer
 }
-body.lc-ui #readyStrip button#readyToggle{min-width:88px;background:var(--lc-mint);color:#082636;border-color:var(--lc-mint)}
-body.lc-ui #readyStrip button#readyToggle[aria-pressed=true]{background:#153e41;color:var(--lc-mint)}
+/* The personal vote is independent of the room total and the start gate. */
+body.lc-ui #readyStrip button#readyToggle{
+  min-width:8.75em;gap:7px;background:var(--room-pending);color:#1b2942;
+  border-color:var(--room-pending);text-shadow:none;transition-property:filter
+}
+body.lc-ui #readyStrip #readyToggle::before{
+  content:"";flex:none;box-sizing:border-box;width:1em;height:1em;
+  border:2px solid currentColor;border-radius:3px
+}
+body.lc-ui #readyStrip button#readyToggle[aria-pressed=true]{
+  background:var(--room-ready);border-color:var(--room-ready);color:#092a22
+}
+body.lc-ui #readyStrip #readyToggle[aria-pressed=true]::before{
+  border:0;border-radius:0;background:currentColor;
+  clip-path:polygon(0 53%,14% 39%,39% 64%,86% 12%,100% 25%,40% 91%)
+}
+@media (forced-colors:active){
+  body.lc-ui #readyStrip #readyToggle[aria-pressed=true]::before{
+    forced-color-adjust:none;background:ButtonText
+  }
+}
 body.lc-ui #readyStrip button#readyAll:disabled{opacity:.55;cursor:default}
 body.lc-ui #readyStrip button:enabled:hover{filter:brightness(1.13)}
 body.lc-ui #readyStrip[hidden],body.lc-ui #readyStrip #readyAll[hidden]{display:none}
@@ -327,7 +347,7 @@ body.lc-ui.lc-pre .room-dock :is(#readyStatus,#readyHint){white-space:normal}
   .room-dock #readyStrip:has(#readyAll:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .room-dock #readyStrip:has(#readyAll:not([hidden])) #readyCount{grid-column:1/-1}
   .room-dock #readyStrip:has(#readyAll:not([hidden])) #readyStatus{grid-row:2;grid-column:1/-1}
-  body.lc-ui #readyStrip :is(#readyToggle,#readyAll){white-space:normal;min-width:0}
+  body.lc-ui #readyStrip button:is(#readyToggle,#readyAll){white-space:normal;min-width:0}
 }
 body.lc-pre[data-ui=castle] #setup #hall .room-choice #roster{
   width:min(100%,42vh);max-width:100%;margin-inline:auto

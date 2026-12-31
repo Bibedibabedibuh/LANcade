@@ -1,5 +1,5 @@
 import {pairAvailable} from './board.js'
-import {popAt} from './rules.js'
+import {popAt,revealAt,LAND_MS} from './rules.js'
 
 // A simultaneous clear and a later cascade are independent signals. A
 // four-panel landing on link three therefore earns both "4" and "×3".
@@ -12,7 +12,14 @@ export function matchBadges(m){
 
 // One onset per group and one short pitch sweep per disappearing panel.
 // Snapshots can repeat or skip a frame. Never replay a backlog on reconnect.
-export function popSounds(played,motions,age,note){
+export function popSounds(played,motions,age,note,impact){
+  if(impact&&played.get('land')!==impact.id){
+    if(LAND_MS-impact.left+age<80){
+      if(impact.heavy)note(155,0,.13,.09,54)
+      else note(255,0,.055,.035,158)
+    }
+    played.set('land',impact.id)
+  }
   for(const m of motions){
     if(m.kind!=='pop')continue
     const elapsed=m.duration-m.left+age
@@ -38,9 +45,20 @@ export function popSounds(played,motions,age,note){
       }
       n++
     }
+    // The sweep includes intact upper layers. Its final click is scheduled
+    // before the snapshot in which the pop disappears.
+    while(n>=m.count&&n<m.indices?.length){
+      const delay=revealAt(m,n-m.count)-elapsed
+      if(delay>50)break
+      if(delay>=-45){
+        const pitch=310+((n-m.count)%6)*48
+        note(pitch,Math.max(0,delay)/1000,.085,.065,n===m.indices.length-1?920:165)
+      }
+      n++
+    }
     played.set(m.serial,n)
   }
-  for(const id of played.keys())if(!motions.some(m=>m.serial===id))played.delete(id)
+  for(const id of played.keys())if(id==='land'?!impact:!motions.some(m=>m.serial===id))played.delete(id)
 }
 
 // Only the local player has pending requests. Never infer a successful

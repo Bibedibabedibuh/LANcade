@@ -639,6 +639,8 @@ function openRoom(game,owner=null,leader=boss){
       const awaitingResult=()=>current()&&series===owner&&owner.phase==='result';
       const afterReport=()=>{
         if(!awaitingResult())return;
+        owner.resultVisible=true;
+        refresh();
         resultTimer=setTimeout(()=>{if(awaitingResult())settleRound()},4500).unref();
       };
       const presentation=room.presentationDone??result.presentationDone;

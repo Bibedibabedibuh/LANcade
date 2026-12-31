@@ -52,7 +52,7 @@ function scenario(){
 }
 
 // Ordered by rules.js. Values are from the supplied combat and heroes tables,
-// independent of the runtime's generated data and LAN-specific HP scaling.
+// independent of the runtime's generated data.
 const troopRates=[
  [2.2,.4,1,1],[1.5,1,2,1.5],[3,3.5,1,1],[3,.6,1,1],[4,.4,1,1],[3,.5,1,1],
  [1.5,1.5,1.3,.75],[.8,10.05,5.312,4.48],[2,3,1.5,1.5],[2,4.5,.7,.2],[4,2.25,1,1],[2,2.5,1.25,1.25]
@@ -237,16 +237,17 @@ test('Healing prioritizes wounded ground groups, never heals flyers or attacks b
 test('Windup, cooldown, resource bonus and splash distinguish ranged groups and raiders',()=>{
  const {add,group,step}=scenario()
  const mine=add(1,6,13),farm=add(3,6,16)
+ mine.l=2;mine.hp=health(1,2)
  const mage=group(8,1,{order:1})
  step(2.5)
- assert.equal(mine.hp,240)
+ assert.equal(mine.hp,150)
  step(.25)
- assert.equal(mine.hp,184)
- assert.ok(farm.hp<210)
+ assert.equal(mine.hp,75)
+ assert.equal(farm.hp,75) // Outside the 0.3-tile impact radius.
  mage.n=0
  group(4,1,{x:4,y:13,order:4})
  step(1.25)
- assert.equal(mine.hp,162)
+ assert.equal(mine.hp,53)
 })
 test('Island fighters must close the distance and complete a windup before scoring damage',()=>{
  const {g,group,step}=scenario()

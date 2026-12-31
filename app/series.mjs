@@ -96,6 +96,7 @@ export class PartySeries {
       }
     }
     this.history.push({awards,skipped:false,results:[...results.values()]});
+    this.resultVisible=false;
     this.resultAt=performance.now();
     this.phase='result';
     return true;
@@ -117,6 +118,7 @@ export class PartySeries {
     const players=[...this.players.values()].map(p=>({...p,points:p.points-(hidden.get(p.id)||0)}))
     return {key:this.key,phase:this.phase,list:this.list,limit:this.limit,round:this.round,
       free:this.free,reportFull:this.reportFull,canSettle:this.canSettle,
+      roundResult:pending&&this.resultVisible?this.history.at(-1).results:undefined,
       players:players.sort((a,b)=>b.points-a.points),
       history:pending?this.history.slice(0,-1):this.history};
   }

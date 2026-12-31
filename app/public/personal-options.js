@@ -24,7 +24,8 @@ const racingCards={
 }
 export const personalOptions={
  aimgott:aim,triggerfriends:aim,
- brickstorm:[select('block','Blockdesign|Block style',['Classic','Neon','Pixel']),grid,flag('ghost','Schattenstein|Ghost piece'),select('next','Nächste Steine|Next pieces',['5','3','1']),symbols],
+ // A fresh key prevents old Neon/Pixel indices from selecting a different design.
+ brickstorm:[select('blockStyle','Blockdesign|Block style',['Classic','Prisma|Prism','Patchwork','Kobolde|Goblins','Fruchtgummi|Gummies','Pop-Art|Pop Art']),grid,flag('ghost','Schattenstein|Ghost piece'),select('next','Nächste Steine|Next pieces',['5','3','1']),symbols],
  bugbusters:[select('finish','Chipmuster|Chip pattern',['Original','Streifen|Stripes','Punkte|Dots']),flag('symbols','Symbole hervorheben|Emphasise symbols',false),grid],
  cableclash:[select('pattern','Zusatzmuster am eigenen Kabel|My cable pattern',['Ohne|None','Ringe|Rings','Punkte|Dots']),select('plug','Steckermarkierung|Connector marking',['Standard|Default','Stern|Star','Blitz|Bolt'])],
  castle:[flag('mark','Eigenen Helden markieren|Mark my hero'),select('bars','Lebensbalken|Health bars',['Standard|Default','Kontrastreich|High contrast','Kompakt|Compact']),scroll],
@@ -44,7 +45,7 @@ export const personalOptions={
    flag('cascades','Schattenkaskaden|Cascaded shadows'),flag('objectBlur','Objektbewegungsunschärfe|Per-object motion blur')],
  motocross:[camera,opacity,mark,names,flag('crashTips','Tipps nach Stürzen|Crash tips')],
  rtminigolf:[select('ball','Balldesign|Ball finish',['Classic','Matt|Matte','Neon']),select('pattern','Ballmuster|Ball pattern',['Ohne|None','Ring','Stern|Star']),flag('mark','Eigenen Ball markieren|Mark my ball'),flag('power','Schlagstärke in Prozent|Power percentage'),select('line','Ziellinie|Aiming line',['Standard|Default','Kontrastreich|High contrast','Gestrichelt|Dashed'])],
- panic:[select('block','Steindesign|Tile style',['Classic','Keen 4 · Stofffreunde|Keen 4 · Patches','Game Boy · Module|Game Boy · Cartridges','Zelda · Schätze|Zelda · Treasures','Pokémon Puzzle League','Super Mario World']),symbols,select('cursor','Cursor|Cursor',['Classic','Mint','Gold']),grid,flag('chains','Kettenanzeige|Chain feedback')],
+ panic:[select('block','Steindesign|Tile style',['Classic','Keen 4 · Stofffreunde|Keen 4 · Patches','Game Boy · Module|Game Boy · Cartridges','Zelda · Schätze|Zelda · Treasures','Pokémon Puzzle League','Super Mario World']),select('cursor','Cursor|Cursor',['Classic','Mint','Gold']),grid,flag('chains','Kettenanzeige|Chain feedback')],
  kart95:[select('view','Kameraperspektive|Camera view',['Standard|Default','Weit|Wide','Nah|Close']),map,select('speed','Geschwindigkeit|Speed display',['km/h','mph'])],
  rohrkrepierer:[select('tank','Panzermodell|Tank model',['Classic','Bastion','Scout']),select('paint','Lackierung|Paintwork',['Standard|Default','Streifen|Stripes','Tarnung|Camo']),select('sight','Fadenkreuz|Crosshair',['Kreuz|Cross','Kreis|Ring','Punkt|Dot']),camera,flag('mark','Eigenen Panzer markieren|Mark my tank'),flag('compare','Schussvergleich|Shot comparison'),flag('say','Panzersprüche|Tank chatter')],
  toyboxtnt:[

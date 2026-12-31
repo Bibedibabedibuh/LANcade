@@ -27,9 +27,9 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   if(g){
    if(g.done)state.history=g.history
    const {t,speed,sites,news,event,wave,fx}=g
-   const pack=u=>[u.id,u.i,u.to,u.k,u.n,+u.x.toFixed(2),+u.y.toFixed(2),u.start,u.eta,+!!u.back,u.ice,u.edge,u.winding?u.pose:null,u.tome>t?1:u.vial>t?2:0,
-    ...(u.stats?[u.hero,Math.ceil(u.hp),u.stats.max,+!!u.assist,u.stats.level]:[])]
-   Object.assign(state,{t,speed,sites,raids:raidSnapshots(g),fields:g.fields.map(({stats,count,...f})=>f),news,event,wave,fx,shells:g.shells,countdown:Math.max(0,Math.ceil((epoch-clock())/1000)),
+   const pack=u=>[u.id,u.i,u.to,u.k,u.n,+u.x.toFixed(2),+u.y.toFixed(2),u.start,u.eta,+!!u.back,u.ice,u.edge,u.winding?u.pose:null,u.hidden>t?3:u.tome>t?1:u.vial>t||u.fury>t?2:0,
+    ...(u.stats?[u.hero,Math.ceil(u.hp),u.stats.max,+!!u.assist,u.stats.level]:u.summon?[null,null,null,+!!u.assist,null,1]:[])]
+   Object.assign(state,{t,speed,sites,raids:raidSnapshots(g),fires:g.fires.map(({to,x,y})=>({to,x,y})),fields:g.fields.map(({stats,count,next,depths,...f})=>f),news,event,wave,fx,shells:g.shells,countdown:Math.max(0,Math.ceil((epoch-clock())/1000)),
     groups:g.groups.map(pack),guards:g.champions.filter(u=>u?.n&&u.i===u.to).map(pack)})
    state.players=g.players.map(p=>({...p,base:p.base.map(b=>[b.k,b.x,b.y,b.l,Math.ceil(b.hp),b.until,+!!b.repair,b.batch,b.job,b.ice])}))
   }

@@ -34,13 +34,13 @@ export function cameraRig(){
   const eye=new T.Vector3(),aim=new T.Vector3(),other=new T.Vector3()
   const origin=new T.Vector2(),oldEye=new T.Vector3(),oldRot=new T.Quaternion()
   let previous,post,station,trip,position,lens,ceiling,checked=-Infinity,sign,priorMode
-  return function shoot(cam,shot,me,rival,d,t,v,path,sector,cameraX,dt,cut,motion,tilt,plunge){
+  return function shoot(cam,shot,me,rival,d,t,v,path,sector,cameraX,dt,cut,motion,tilt,plunge,hit){
     const fresh=previous!==shot||cut
     const [fov,shoulder,altitude,hand,stand]=style[sector]
     const age=Math.max(0,t-shot.start),hero=shot.kind==='hero'
     const branch=me.branch||0,gap=path.gap(d)*branch
     const lift=height(me),level=1+lift-.48*(me.low?1:0)
-    const x=gap+me.x*4,range=path.width(d,branch)-.55
+    const x=gap+me.x*4+(hit?.drift||0),range=path.width(d,branch)-.55
     const jump=shot.kind==='jump'
     let mode=shot.mode
     // A reduced-motion broadcast keeps the horizon fixed and avoids fly-bys.
@@ -127,6 +127,7 @@ export function cameraRig(){
       return
     }
     if(mode===0){look=plunge?0:1;back=plunge?7:10+Math.max(0,-rival.ahead);angle=91;y=3.6}
+    if(hit?.speed&&shot.kind==='crash')back+=hit.back
     const laneMid=branch*path.gap(d-back)
     if(mode!==4&&mode!==6)side+=laneMid-gap
     const edge=path.width(d-back,branch)-.46

@@ -1,4 +1,5 @@
 import {shapes,FLOOR} from './pieces.js'
+import {styledTile} from './block-styles.js'
 
 export const palette=['','16c5ff','ffb51f','b873ff','396fff','ff6d24','37de91','ff4366','f68cdb','20edd4','ff7c68','b4dc3e','a16556','7685ac','c83f25']
 function shade(id,k){
@@ -15,12 +16,29 @@ export function tile(g,id,x,y,s){
   r(4,8,5,1,'#00003c36');r(8,6,1,2,'#00003c36')
   if(id>=12){r(4,4,4,4,'#19132b');r(5,5,3,2,'#ffffff62')}
 }
-// Use the original 36 px game tiles as the source for smaller boards.
+// Cache the original Classic tiles and the downsampled artwork for each board size.
 const sets=new Map()
-export function spritesFor(size){
-  const n=size<=14?12:size<=26?24:36
-  if(!sets.has(n))sets.set(n,palette.map((color,id)=>id?makeTile(id,n):null))
-  return sets.get(n)
+export function spritesFor(size,style=0){
+  const n=size<=14?12:size<=26?24:style&&size>36?56:36
+  const key=style*100+n
+  if(!sets.has(key)){
+    const classic=style&&spritesFor(n)
+    sets.set(key,palette.map((color,id)=>{
+      if(!id)return null
+      if(!style)return makeTile(id,n)
+      if(id>=12)return classic[id]
+      const source=document.createElement('canvas')
+      source.width=source.height=144
+      styledTile(source.getContext('2d'),style,id,'#'+color)
+      const tile=document.createElement('canvas')
+      tile.width=tile.height=n
+      const g=tile.getContext('2d')
+      g.imageSmoothingQuality='high'
+      g.drawImage(source,0,0,n,n)
+      return tile
+    }))
+  }
+  return sets.get(key)
 }
 function makeTile(id,n){
   const c=document.createElement('canvas')
@@ -114,11 +132,16 @@ export function magicCore(g,x,y,s){
   }
   g.restore()
 }
-export function piece(g,type,x,y,s,angle=0,core=-1){
+export function piece(g,type,x,y,s,angle=0,core=-1,style=0){
   if(!type)return
   const {w,h,cells}=shapes[type][0]
   g.save();g.translate(x,y);g.rotate(angle)
-  for(const [i,j] of cells)tile(g,type,(i-w/2)*s,(j-h/2)*s,s)
+  const sprite=style&&spritesFor(s,style)[type]
+  for(const [i,j] of cells){
+    const left=(i-w/2)*s,top=(j-h/2)*s
+    if(sprite)g.drawImage(sprite,left,top,s,s)
+    else tile(g,type,left,top,s)
+  }
   if(core>=0){
     const [i,j]=cells[core]
     magicCore(g,(i-w/2)*s,(j-h/2)*s,s)

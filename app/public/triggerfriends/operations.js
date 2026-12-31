@@ -59,8 +59,19 @@ export function shotPattern(p,w){
 export function rangeMultiplier(k,d){
   return k===2?1-Math.max(0,Math.min(4,d-6))*.15:1
 }
+function shopDeadline(s,p){
+  if(!p?.alive)return 0
+  if(s.stage==='buy')return s.until
+  if(s.stage!=='live')return 0
+  // Clients receive only their own eligibility. The server recomputes
+  // distance from the centre of both spawn rows for every order.
+  if(!s.map)return p.buyUntil||0
+  const left=p.role===Number(s.mode===3)
+  return s.t<s.buyUntil&&Math.hypot(p.x-(left?3:s.map.W-3),p.y-s.map.H/2)<=2.5?s.buyUntil:0
+}
+export const shopOpen=(s,p)=>s.t<shopDeadline(s,p)
 export function available(s,p,k,replace=false){
-  if(!p.alive||s.stage!=='buy'||s.t>=s.until||!catalogue(s.mode,p.role).includes(k)||p.cash<equipment[k].price)return false
+  if(!shopOpen(s,p)||!catalogue(s.mode,p.role).includes(k)||p.cash<equipment[k].price)return false
   if(k===6)return p.armor<100
   if(k===7)return !p.kit
   if(utilities.includes(k))return !p.utility.length||replace&&!p.utility.includes(k)

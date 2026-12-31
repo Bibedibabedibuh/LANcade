@@ -154,20 +154,27 @@ export function showSpeed(events,slot){
   node.hidden=false
   return true
 }
+const powerHints=english?{
+  safe:'Blocks crashes',firewall:'Blocks 1 crash',magnet:'Pulls in segments',ghost:'Pass through other cables',
+  lag:'You move 30% slower',clock:'You move 25% faster',boostOthersUntil:'Others move 25% faster'
+}:{
+  safe:'Schützt vor Crashs',firewall:'Fängt 1 Crash ab',magnet:'Zieht nahe Glieder an',ghost:'Fahre durch fremde Kabel',
+  lag:'Du fährst 30\u00a0% langsamer',clock:'Du fährst 25\u00a0% schneller',boostOthersUntil:'Andere fahren 25\u00a0% schneller'
+}
+const powerKeys=Object.keys(powerHints)
 function updatePowers(p,time){
   const root=$('effects')
-  const active=p?.body.length?['safe','firewall','magnet','ghost','lag','clock'].filter(k=>k==='firewall'?p.firewall:p[k]>time):[]
+  const active=p?.body.length?powerKeys.filter(k=>k==='firewall'?p.firewall:p[k]>time):[]
   const keys=active.join()
   if(root.dataset.keys!==keys){
     root.dataset.keys=keys
     root.replaceChildren(...active.map(key=>{
-      const [name,color]=powers[key]??['Schutz','#62ffda']
+      const kind=key==='boostOthersUntil'?'clock':key
+      const [name,color]=powers[kind]??[english?'Shield':'Schutz','#62ffda']
       const row=element('span')
       row.style.color=color
-      row.title=name
-      const label=key==='clock'?'+25 %':key==='lag'?'−30 %':name
-      if(label!==name)row.className='speed'
-      row.append(icon(key==='safe'?'firewall':key),element('em',label),element('b'))
+      const label=english&&kind==='lag'?'Network lag':name
+      row.append(icon(kind==='safe'?'firewall':kind),element('em',label),element('small',powerHints[key]),element('b'))
       return row
     }))
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from '../app/public/triggerfriends/three.module.min.js'
 import {breakaway} from '../app/public/vectorfall/impact.js'
 import {match,tick} from '../app/games/vectorfall/engine.mjs'
-import {course,flight,travel,fallProgress,indicatedSpeed,fall,lateral,PAD,FALL_TICKS} from '../app/public/vectorfall/rules.js'
+import {move,step,height,jumpPitch,pilot,course,flight,travel,fallProgress,indicatedSpeed,fall,lateral,PAD,FALL_TICKS} from '../app/public/vectorfall/rules.js'
 
 const rules={tempo:100,sector:0,mode:'solo',protect:0,events:true}
 function start(r=rules){
@@ -80,10 +80,10 @@ test('Gap failure freezes real metres before the dive, without a solid impact',(
   assert.equal(indicatedSpeed(p,g.t+FALL_TICKS,360),0)
 })
 
-test('Ground and upper cells are exclusive. Only a clear jump earns the upper reward',()=>{
-  for(const [air,low,n] of [[0,false,2],[4,false,0],[18,true,0],[18,false,10]]){
+test('An elevated pickup has no lower reward. Only a clear jump earns it',()=>{
+  for(const [air,low,n] of [[0,false,0],[4,false,0],[18,true,0],[18,false,10]]){
     const {p,g,h}=start()
-    Object.assign(h,{upperCell:10,cell:2})
+    Object.assign(h,{highCell:true,cell:10})
     p.x=p.to=h.pick;p.air=air;p.low=low
     tick(g)
     assert.equal(p.near,1)
@@ -93,21 +93,77 @@ test('Ground and upper cells are exclusive. Only a clear jump earns the upper re
   }
 })
 
-test('Occasional double pickups always use the same free line and tier on both roads',()=>{
+test('Each location has one deterministic cell at a single height, including both forks',()=>{
   let count=0,single=0
   for(let seed=0;seed<12;seed++){
     const a=course(seed,rules),b=course(seed,rules)
     for(let i=0;i<34;i++)for(const g of a(i).gates){
-      assert.equal(g.upperCell,b(i).gates[g.j].upperCell)
-      if(!g.upperCell){single++;continue}
+      assert.equal(g.highCell,b(i).gates[g.j].highCell)
+      assert.ok(!('upperCell' in g))
+      if(!g.highCell){single++;continue}
       count++
-      assert.ok(lateral(g.k)&&!g.hazard&&g.cell<g.upperCell)
+      assert.ok(lateral(g.k)&&!g.hazard&&g.cell===(g.right?5:10))
       assert.ok(!g.closed.includes(g.pick))
       if(g.right){
-        assert.equal(g.upperCell,g.right.upperCell)
+        assert.ok(!('upperCell' in g.right))
+        assert.equal(g.highCell,g.right.highCell)
+        assert.equal(g.right.cell,10)
         assert.ok(!g.right.closed.includes(g.right.pick))
       }
     }
   }
   assert.ok(count>0&&count<single)
+})
+test('Lift clears the whole gap at all tempos, settles smoothly and leaves time for an immediate second gate',()=>{
+  let shortest=Infinity,longest=0,count=0
+  for(const tempo of [85,100,115])for(const mode of ['standard','hard']){
+    const r={...rules,mode,tempo}
+    for(let seed=0;seed<8;seed++){
+      const track=course(seed,r)
+      for(let i=0;i<35;i++){
+        const block=track(i)
+        for(const h of block.gates){
+          if(!fall(h.k))continue
+          count++
+          for(const advance of [18,25,36]){
+            const p=pilot({},0,r)
+            p.shift=seed-4
+            const first=h.tick-p.shift-advance
+            move(p,'jump',h.n,first)
+            let t=first,previous
+            do{
+              previous={...p}
+              step(p,t,h.n,h.v,block)
+              const {d}=flight(p,t,r)
+              if(t===first){
+                shortest=Math.min(shortest,p.jumpTicks)
+                longest=Math.max(longest,p.jumpTicks)
+              }
+              if(d>=h.start&&d<h.end)assert.ok(p.air,'landing inside gap')
+              if(t===h.tick-p.shift)assert.ok(height(p)>1.13)
+              assert.ok(height(p)>=0&&height(p)<=2.801)
+              t++
+            }while(p.air&&t-first<60)
+            assert.equal(p.air,0)
+            assert.ok(height(previous)<.06&&Math.abs(jumpPitch(previous))<.003)
+            assert.ok(flight(p,t-1,r).d>=h.end)
+            const next=block.gates[h.j+1]
+            if(next)assert.ok(t-1+p.shift<=next.tick-23)
+          }
+        }
+      }
+    }
+  }
+  assert.ok(count>500)
+  assert.ok(shortest>39&&longest===57)
+})
+test('Normal jumps keep their duration and pitch settles before touchdown',()=>{
+  const p=pilot({},0,rules),block=course(0,rules)(0)
+  move(p,'jump',3,10)
+  for(let t=10;t<=46;t++)step(p,t,3,180,block)
+  assert.equal(p.air,38)
+  assert.ok(height(p)<.06&&Math.abs(jumpPitch(p))<.005)
+  step(p,47,3,180,block)
+  assert.equal(height(p),0)
+  assert.equal(jumpPitch(p),0)
 })

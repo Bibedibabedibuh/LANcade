@@ -60,6 +60,8 @@ async function run(){
   assert.equal(await host.frameLocator('#game iframe').locator('#readyNames').textContent(),'Lena')
   for(const [width,height] of [[320,640],[640,320]]){
     await mobile.setViewportSize({width,height})
+    // Narrow layouts stack the player panel below the settings.
+    await mobile.frameLocator('#game iframe').locator('.room-lobby').scrollIntoViewIfNeeded()
     assert.ok(await mobile.frameLocator('#game iframe').locator('#readyToggle').evaluate(button=>{
       const box=button.getBoundingClientRect()
       return box.left>=0&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1&&

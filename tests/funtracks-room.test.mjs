@@ -194,6 +194,29 @@ for(const mixed of [true,false])test('Six automated seats finish with a shared c
   }
 })
 
+// The twelfth saved input used to overwrite the track lookup on ARM64.
+// Cape Thor with obstacles triggers an early recovery that reads it back.
+test('One host and eleven bots complete Cape Thor with recovery and Expanded NOS',{
+  skip:process.env.LC_FT_FULL_GRID!=='1',timeout:90000
+},async t=>{
+  const {promise,resolve,reject}=Promise.withResolvers()
+  let ticks=0,recovery=false
+  const stop=launch({models:[0],total:12,track:5,obstacles:true,boostMode:'expanded'},s=>{
+    recovery ||= s.cars.some((_,i)=>s.poses[i*160+28]&(128|32))
+    if(s.cars.every(c=>c.place>0)||++ticks>=16000){
+      stop()
+      resolve(s.cars)
+      return
+    }
+    return ()=>Buffer.alloc(12,32)
+  },reject,0)
+  t.after(stop)
+  const cars=await promise
+  assert.ok(recovery,'at least one vehicle must use the recovery path')
+  assert.deepEqual(cars.map(c=>c.place).sort((a,b)=>a-b),Array.from({length:12},(_,i)=>i+1))
+  assert.ok(cars.every(c=>c.laps===3&&c.ms>0))
+})
+
 for(let track=0;track<8;track++)test('Twelve drivers complete track '+(track+1),{
   skip:process.env.LC_FT_FULL_GRID!=='1',timeout:90000
 },async t=>{
@@ -363,8 +386,8 @@ test('Rematch keeps host settings, requires a new ready check and rejects old ro
   for(const s of [h,g])s.command('retire',{round:1})
   frame({start:-1,cars:[{},{}],elapsed:500})
   assert.deepEqual(room.status().playerIds,['a','b'])
-  h.command('rematch',{round:1})
-  h.command('skipReport',{round:1})
+  // With every driver retired there is no bonus reveal to skip.
+  assert.equal(h.state.report.awards.length,0)
   g.command('rematch',{round:1})
   h.command('rematch',{round:0})
   assert.equal(checks,1)
@@ -426,13 +449,13 @@ for(const [mixed,track,late] of [[true,0,2],[true,2,2],[false,0,0]])test('Twelve
     seats[drivers.findIndex(p=>p.id===id)].command('nextAward',{round:1,step:0})
     assert.equal(h.state.report.step,0)
   }
-  const guestSeat=seats[guestIndex]
-  guestSeat.command('nextAward',{round:1,step:0})
-  guestSeat.command('nextAward',{round:1,step:0})
-  assert.equal(h.state.report.step,1)
+  // The shared ceremony reveals all bonuses in one synchronized step.
+  h.command('skipReport',{round:1,step:0})
+  seats[guestIndex].command('nextAward',{round:1,step:0})
+  assert.equal(h.state.report.step,report.awards.length)
   const reconnect=client(room,drivers[guestIndex])
-  assert.equal(reconnect.state.report.step,1)
-  h.command('finishReport',{round:1,step:1})
+  assert.equal(reconnect.state.report.step,report.awards.length)
+  h.command('finishReport',{round:1,step:report.awards.length})
   assert.equal(reconnect.state.report.step,report.awards.length+1)
   assert.deepEqual(reconnect.state.boards,boards)
   assert.equal(calls,1)

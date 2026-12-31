@@ -191,8 +191,8 @@ function report(received){
     description:'Das ganze Siegerteam teilt sich Platz eins. Der Ehrentitel gibt keine Punkte.',
     summary:()=>({name:state.winner?teamName(state.winner):'Unentschieden',label:state.forfeit?'Aufgabe':'Endstand',
       info:state.totals.left+' – '+state.totals.right}),
-    again:host()?()=>send({type:'lobby',round:state.round}):null,againLabel:'Neue Teams',
-    back:()=>party.back(),backLabel:'Zur Lobby'})
+    again:host()?()=>send({type:'lobby',round:state.round}):null,againToLobby:true,
+    back:()=>party.back()})
 }
 const pullInfo=document.createElement('small')
 $('personal').append(pullInfo)

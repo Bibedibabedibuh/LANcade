@@ -240,6 +240,8 @@ Der lokale Bericht unter `out/funtracks/Turbo-Rally.html` zeigt alle acht Streck
 
 Der Browsertest mit sechs oder zwölf getrennten Profilen prüft die Kameras, Eingaben, Auflösung und gemeinsame Siegerehrung nach Aufgabe. Mit `LC_FT_GL=1` prüft der letzte Fahrer WebGL 2. Die Tests mit `LC_FT_FULL_GRID=1` fahren zusätzlich mit sechs automatisierten Fahrern im Spielraum und mit zwölf in der Simulation auf allen acht Strecken bis ins Ziel.
 
+Der Test auf Cape Thor 16-Bit mit einem Host und elf Bots prüft in Expanded auch das Wiedereinsetzen eines Fahrzeugs. Diesen Fall nach Änderungen an der Simulation auf Android ARM64 wiederholen. Die gespeicherten Steuerbefehle brauchen einen Eintrag je Startplatz, also zwölf Einträge bei elf Fahrzeugmodellen. Ein Überlauf an Platz zwölf beschädigte auf ARM64 die Streckendaten und brach das Rennen beim nächsten Wiedereinsetzen ab.
+
 ## Reguläre Windows- und Android-Builds
 
 Beide Builds prüfen `resources/turbo-rally/sha256.json` und verwenden ausschließlich das gemeinsame Laufzeitpaket in diesem Verzeichnis. Es enthält 261 Spieldateien, das Datenmanifest, 29 Vorschauen und sechs Ogg-Dateien. Windows bettet die x64-Simulation in die EXE ein. Android packt die ARM64-Simulation als `lib/arm64-v8a/libturborally.so` in die APK. CD-Abbild, Quellarchive, Spielstände, HD-Paket und Entwicklungswerkzeuge bleiben außerhalb der Runtime.

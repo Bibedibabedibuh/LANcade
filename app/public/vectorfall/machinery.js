@@ -1,4 +1,5 @@
 import * as T from '../triggerfriends/three.module.min.js'
+import {debrisOffset} from './inertia.js'
 import {inventory} from './inventory.js'
 import {fitting} from './hardware.js'
 
@@ -59,6 +60,7 @@ export function machinery(kit,world){
   kit.geometry.plate.setAttribute('joint',joint)
   const stock=new Map(),batches=new Set(),lookup=new WeakMap()
   const transform=new T.Matrix4(),local=new T.Matrix4(),result=new T.Matrix4(),color=new T.Color()
+  const debrisPose=new T.Object3D()
   const shift=new T.Matrix4()
   let reach=0,distance=0
   function template(id){
@@ -111,14 +113,38 @@ export function machinery(kit,world){
     for(const o of parts)push(batch(o),result.multiplyMatrices(transform,o.matrixWorld),o.userData.tint,o.material)
     return id!=='Railcar'
   }
-  function ship(model){
+  const localThrow=new T.Vector3()
+  function ship(model,loss,lite){
     if(!model.visible)return
     model.updateMatrixWorld(true)
     for(const set of model.userData.fittings){
+      if(set.userData.fracture&&(!model.userData.cracked||loss))continue
       const mesh=batch(set)
       for(let i=0;i<set.count;i++){
         set.getMatrixAt(i,local)
-        if(i<set.userData.loose&&model.userData.damage?.fitting(local,i))continue
+        if(loss){
+          const a=loss.age
+          if(a>=2.4){
+            // Reuse plates, braces and vents from the actual pilot's assembly.
+            if(!set.userData.loose||set.material===kit.parts.glow||i>=(lite?1:4))continue
+            const u=Math.min(1,(a-2.4)/36),s=i%2?1:-1
+            const transform=debrisPose
+            local.decompose(transform.position,transform.quaternion,transform.scale)
+            if(loss.fatal&&loss.travel){
+              const off=debrisOffset(localThrow,loss,s*(3.3+i*.93),1.2+i*.71,.061+i*.029,.11)
+              transform.position.add(off)
+              transform.scale.multiplyScalar(Math.min(1,(59-a)/12))
+            }else{
+              transform.position.x+=s*u*(2.2+i*.55+set.count*.1)
+              transform.position.y+=u*(3.7+i*.89-9*u)
+              transform.position.z+=u*(1.9+i*.42)
+            }
+            transform.rotation.set(u*(3+i),s*7*u,-s*6*u)
+            transform.updateMatrix()
+            local.copy(transform.matrix)
+          }else if(set.material===kit.parts.glow&&loss.u>(set===model.userData.shoes ? .69 : set.userData.loose ? .4 : .79))continue
+        }
+        if(!loss&&!set.userData.fracture&&i<set.userData.loose&&model.userData.damage?.fitting(local,i))continue
         set.getColorAt(i,color)
         push(mesh,result.multiplyMatrices(set.matrixWorld,local),color,set.material)
       }

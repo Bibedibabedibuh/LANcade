@@ -31,10 +31,10 @@ const frameProbe=()=>{
   }
   requestAnimationFrame(frame)
 }
-async function page(url,name){
+async function page(url,name,odin=mode==='handheld'){
   const handheld={viewport:{width:960,height:540},deviceScaleFactor:2,isMobile:true,hasTouch:true,
     userAgent:'Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36 LANcadeHandheld/1'}
-  const p=await browser.newPage(mode==='handheld'?handheld:name?{viewport:{width:844,height:390},isMobile:true,hasTouch:true}:{viewport:{width:1600,height:960}})
+  const p=await browser.newPage(odin?handheld:name?{viewport:{width:844,height:390},isMobile:true,hasTouch:true}:{viewport:{width:1600,height:960}})
   if(name&&mode==='mixed')await p.emulateMedia({reducedMotion:'reduce'})
   p.setDefaultTimeout(11000)
   if(mode==='motion'&&process.env.CABLECLASH_TRACE)await p.addInitScript(frameProbe)
@@ -398,8 +398,15 @@ async function checkFeedback(url,h){
   await host.click(card)
   await h.locator('#maps input[value=classic]').check()
   const clients=[host]
-  for(let i=1;i<8;i++)clients.push(await page(url+'?spiel=cableclash','Test'+i))
+  for(let i=1;i<8;i++)clients.push(await page(url+'?spiel=cableclash','Test'+i,i===7))
   await h.locator('#players .line').nth(7).waitFor({state:'attached'})
+  await clients[1].frameLocator('iframe').locator('.room-player-keys').click()
+  await clients[1].click('#keyGamepad')
+  assert.ok(await clients[1].locator('#keySettings').evaluate(d=>
+    d.scrollWidth<=d.clientWidth+1&&d.scrollHeight<=d.clientHeight+1&&d.querySelector('#keyRows').clientHeight>=55&&
+    d.querySelector('#keyGames').getBoundingClientRect().right<=d.querySelector('#mouseOptions').getBoundingClientRect().left))
+  await shot(clients[1],'keys-mobile')
+  await clients[1].click('#keyDone')
   await readyAll(browser)
   await h.locator('#start').click()
   await h.locator('#countdown').waitFor()
@@ -432,7 +439,11 @@ async function checkFeedback(url,h){
   snapshot.time=snapshot.end-4000
   snapshot.tick+=1000
   snapshot.events=[{kind:'power',power:'clock',slot:mine.slot,cell:10}]
-  for(const p of snapshot.players)if(p.slot!==mine.slot)p.clock=snapshot.time+5000
+  for(const [i,p] of snapshot.players.entries()){
+    p[p.slot===mine.slot?'boostOthersUntil':'clock']=snapshot.time+5000
+    p[['magnet','ghost','lag','safe','firewall'][i%5]]=snapshot.time+4000
+    if(p.id===clients[7].uid)Object.assign(p,{magnet:snapshot.time+5000,firewall:true,ghost:snapshot.time+4000})
+  }
   const results=await Promise.all(clients.map(c=>c.frameLocator('iframe').locator('#game').evaluate(async(el,s)=>{
     const deliver=testGameSocket.onmessage.bind(testGameSocket)
     testGameSocket.onmessage=null
@@ -441,12 +452,22 @@ async function checkFeedback(url,h){
     showTurns([{dir:3,confirmed:true},{dir:2,confirmed:false}],{dir:1})
     await new Promise(requestAnimationFrame)
     const [event,turns,time,dial,grid,effects]=['eventBox','turns','time','finalDial','grid','effects'].map(id=>el.querySelector('#'+id).getBoundingClientRect())
-    return {role:el.querySelector('#speedNote b')?.textContent,
+    const hints=[...el.querySelectorAll('#effects small')]
+    return {role:el.querySelector('#speedNote b')?.textContent,hints:hints.map(n=>n.textContent.replaceAll('\u00a0',' ')),
+      clear:effects.left>=0&&effects.top>=0&&effects.right<grid.left&&hints.every(n=>n.offsetHeight&&n.scrollWidth<=n.clientWidth+1),
       dial:dial.width>0&&dial.left>=0&&dial.right<=grid.left&&dial.bottom<=innerHeight&&effects.bottom<=dial.top,
       fits:event.width>0&&turns.width>0&&event.right<=turns.left&&turns.right<=time.left}
   },snapshot)))
   assert.equal(results.filter(r=>r.role==='Andere +25 %').length,1)
   assert.equal(results.filter(r=>r.role==='Du +25 %').length,7)
+  assert.ok(results.every(r=>r.clear&&r.hints.length>=2))
+  assert.ok(results[7].hints.length>=4)
+  assert.ok(results[0].hints.includes('Andere fahren 25 % schneller'))
+  assert.ok(results.slice(1).every(r=>r.hints.includes('Du fährst 25 % schneller')))
+  assert.equal(new Set(results.flatMap(r=>r.hints)).size,7)
+  await shot(host,'powers-host')
+  await shot(clients[2],'powers-mobile')
+  await shot(clients[7],'powers-odin')
   assert.ok(results.every(r=>r.fits))
   assert.ok(results.every(r=>r.dial),'final countdown clear of cables and effects')
   const visible=await h.locator('#grid').evaluate(async(_,s)=>{
@@ -693,6 +714,7 @@ async function run(){
   await shot(host,'menu-'+mode)
   await host.keyboard.press('F2')
   await host.waitForSelector('#keySettings[open] [data-bind=cableclash][aria-pressed=true]')
+  assert.equal(await host.locator('#keyGames button:visible').count(),1)
   assert.equal(await host.locator('#keySettings [data-bind=cableclash]').textContent(),'Cable Clash')
   await host.click('#keyRows [data-action=up] [data-slot="0"]')
   await host.keyboard.press('i')
@@ -808,6 +830,7 @@ async function run(){
     await host.waitForTimeout(520)
   }
   await shot(host,'ergebnis-'+mode)
+  if(!session)assert.equal(await h.locator('#reportBack').textContent(),'Zur Spiellobby')
   if(session){
     await host.waitForSelector('#seriesStart')
     await host.locator('.roundDetails summary').click()

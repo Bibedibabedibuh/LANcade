@@ -187,8 +187,9 @@ test('100 rematches with two wins, last-tick Fever/Goldrausch and the exact 5% p
       assert.deepEqual([p.wins,p.total,p.totalBonus],[round,total,total-10880*round])
       a.command('input',{...drop,seq:++seq})
       advance(OUTRO_MS)
-      a.command('skipReport',{round:report.round})
-      for(let j=0;j<2;j++)a.command('finishReport',{round:report.round,step:0})
+      a.command('skipReport',{round:report.round,step:report.step})
+      const step=a.read().report.step
+      for(let j=0;j<2;j++)a.command('finishReport',{round:report.round,step})
       assert.equal(a.raw,b.raw)
       assert.deepEqual(a.read().players[0],p)
       if(round===1)advance(5000)
@@ -232,8 +233,8 @@ test('100 last chances to counter before impact and the first bonus step above 5
     assert.equal(b.raw,a.raw)
     const {round}=a.read().report
     advance(OUTRO_MS)
-    a.command('skipReport',{round})
-    a.command('finishReport',{round,step:0})
+    a.command('skipReport',{round,step:a.read().report.step})
+    a.command('finishReport',{round,step:a.read().report.step})
     a.command('reset')
     assert.equal(a.read().phase,'waiting')
   }

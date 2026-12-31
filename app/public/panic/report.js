@@ -57,10 +57,12 @@ export function createReport({host,send,icons,titles,note}){
     const {awards}=report
     const battle=mode==='royale',solo=players.length===1
     const unit=achievementPoints(elapsed/1000)
-    view.update({host:host(),session,send,awards,count:players.length,
+    const displayed=battle?awards.map(a=>a.points&&players.some(p=>p.id===a.id&&p.eliminated!=null)?
+      {...a,displayBonus:timeBonus(SURVIVAL_BONUS)}:a):awards
+    view.update({host:host(),session,send,awards:displayed,count:players.length,
       timing:{...report,elapsed:report.elapsed+performance.now()-received},
       meta:shortFinale(state)||titles[mode]+' · '+Math.floor(Math.max(0,elapsed)/60000)+':'+String(Math.floor(Math.max(0,elapsed)/1000)%60).padStart(2,'0'),
-      canAdvance:players.some(p=>p.id===you&&!p.quit),again:host()&&(()=>send('reset')),
+      canAdvance:players.some(p=>p.id===you&&!p.quit),again:host()&&(()=>send('reset')),againToLobby:true,
       columns:battle?['Aus nach','Bonus','Wertung']:['Basis','Bonus','Gesamt'],
       description:solo?'Solo-Runde · Persönliche Statistik':
         'Nur eindeutige Bestwerte zählen. Ein Titel bringt '+number(unit)+' Punkte. Pro vollem Titelwert unter dem Median der Basispunkte zählt ein weiterer Titel, bis zu drei insgesamt.'+

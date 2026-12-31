@@ -1,3 +1,4 @@
+import {paintSteel} from './prop-finish.js'
 // Environment layers share the authoritative rectangles. All coordinates here
 // are ground coordinates, except the painted floor layout in 56 x 28 design units.
 export const sites={
@@ -173,7 +174,8 @@ export function buildSite(m,kit){
   }
   function grille(x,y,z,w,d){
     box(x,y,z,w,d,.38,steel,4)
-    for(let j=0;j<10;j++)box(x,y+d*(j-4.5)/11,z+.39,w*.84,d/19,.045,coal)
+    box(x,y,z+.386,w*.88,d*.89,.043,0x829198,'shutter')
+    for(const s of sides)box(x+s*w*.46,y,z+.388,.038,d*.94,.061,coal)
   }
   function cottage(x,y,w,d,i){
     const h=2.1+(i%3)*.51,Y=y+d/2,shutter=blues[i%4]
@@ -183,7 +185,7 @@ export function buildSite(m,kit){
     for(let j=.98;j<w-.47;j+=2.34){
       const X=x-w/2+j
       box(X,Y,h-1.85,.89,.08,1.32,coal)
-      for(const s of sides)box(X+s*.58,Y+.045,h-1.86,.31,.14,1.37,shutter)
+      for(const s of sides)box(X+s*.58,Y+.045,h-1.86,.31,.14,1.37,shutter,'shutter')
       box(X,Y+.09,h-1.91,1.51,.23,.11,cream)
       if(j<2&&w>2)plant(X,Y+.14,h-1.86)
     }
@@ -204,7 +206,7 @@ export function buildSite(m,kit){
       }
       const stack=x+w*.28
       box(stack,y,h,.57,.53,ridge-h+.78,cream,15)
-      box(stack,y,ridge+.78,.73,.68,.13,rust)
+      box(stack,y,ridge+.78,.73,.68,.13,rust,'sheet')
       for(const s of sides){
         cyl(stack+s*.16,y,ridge+.91,.26,.26,.21,0xbb6a43)
         cyl(stack+s*.16,y,ridge+1.12,.17,.17,.012,coal)
@@ -217,23 +219,25 @@ export function buildSite(m,kit){
     for(const s of sides)for(const t of sides)box(x+s*(w/2-.08),y+t*(d/2-.08),0,.13,.13,h,coal)
     for(let j=0;j<bands;j++){
       const X=x-w/2+w*(j+.5)/bands,color=j%2?cream:[0xec4223,0x299e76,0xe6af37][i%3]
-      box(X,y-.23,h,w/bands+.01,d-.4,.13,color)
-      box(X,y+d/2-.47,h-.19,w/bands+.01,.09,.26,color)
-      for(let t=0;t<3;t++)cyl(X+t*.1-.1,y+d/2-.18,.85,.18,.18,.17,[0xff531e,0x8fbd33,amber][j%3])
+      box(X,y-.23,h,w/bands,d-.4,.13,color,'weave')
+      box(X,y+d/2-.47,h-.19,w/bands,.09,.26,color,'weave')
+      box(X,y+d/2-.47,h-.21,w/bands,.098,.034,0xe6c095)
+      for(let t=0;t<2;t++)cyl(X+t*.21-.1,y+d/2-.18,.85,.2,.2,.16,[0xff531e,0x8fbd33,amber][j%3],'citrus')
     }
   }
   function container(x,y,w,d,i){
     const h=1.75+(i%3)*.37,color=blues[i%4]
     box(x,y,0,w,d,h,color,4)
     for(let j=.11;j<w;j+=.31){
-      box(x-w/2+j,y,.12,.064,d+.044,h-.15,color)
-      box(x-w/2+j,y,h,.07,d-.13,.041,color)
+      box(x-w/2+j,y,.12,.064,d+.044,h-.15,color,'sheet')
+      box(x-w/2+j,y,h,.07,d-.13,.041,color,'sheet')
     }
     for(const s of sides){
       box(x+s*(w/2-.08),y,0,.15,d+.09,h+.08,coal)
       for(const t of sides)box(x+s*w/2,y+t*d*.26,.15,.07,.07,h-.23,steel)
     }
-    box(x+w*.28,y+d/2+.03,h*.5,.62,.03,.35,cream)
+    box(x+w*.28,y+d/2+.03,h*.5,.62,.03,.35,cream,'freight')
+    box(x,y,h+.046,Math.min(1.46,w*.7),.76,.024,cream,'freight')
     box(x,y,.03,w+.08,d+.08,.13,coal)
   }
   function train(x,y,w,d,i){
@@ -250,12 +254,19 @@ export function buildSite(m,kit){
     }
     if(tank){
       const r=Math.min(d*.45,1.28),z=.64+r
-      line(x-w*.47,y,z,x+w*.47,y,z,2*r,0xcac8ae)
-      for(const f of [-.38,-.22,.22,.38])line(x+w*f,y,z,x+w*f+.12,y,z,2*r+.1,coal)
-      cyl(x,y,z+r,.79,.79,.18,rust)
+      line(x-w*.47,y,z,x+w*.47,y,z,2*r,0xdedbc8,paintSteel)
+      for(const f of [-.38,-.22,.22,.38])line(x+w*f,y,z,x+w*f+.12,y,z,2*r+.1,coal,'sheet')
+      box(x,y,z+r-.07,1.55,1.42,.155,steel,5)
+      cyl(x,y,z+r+.09,.88,.88,.18,rust,'sheet')
+      hoop(x,y,z+r+.28,.72,cream)
+      box(x,y,z+r+.29,.45,.095,.075,coal)
+      for(const s of sides){
+        line(x-.75,y+s*.68,z+r+.32,x+.75,y+s*.68,z+r+.32,.049,amber)
+        for(const t of sides)cyl(x+t*.71,y+s*.68,z+r+.09,.056,.056,.23,amber)
+      }
       for(let j=0;j<6;j++)box(x,y+d/2,.67+j*.25,.57,.19,.056,amber)
     }else{
-      box(x,y,.65,w-.44,d-.11,1.63,i%2?0xb65338:0x578297)
+      box(x,y,.65,w-.44,d-.11,1.63,i%2?0xb65338:0x578297,'sheet')
       for(let j=.29;j<w-.1;j+=.63)box(x-w/2+j,y,.66,.085,d,1.7,coal)
       box(x,y,2.31,w-.29,d,.12,0xb6b9b8,4)
       for(const s of sides)grille(x+s*w*.24,y,2.44,1,.73)
@@ -270,19 +281,19 @@ export function buildSite(m,kit){
       for(const z of [.53,h-.16,h+.31])cyl(x,y,z,size+.1,size+.1,.125,coal)
       cyl(x,y,h+.45,size*.94,size*.94,.14,0x445462,5)
       cyl(x,y,h+.59,size*.84,size*.84,.034,0x68def8,-3)
-      cyl(x,y,h+.624,size*.79,size*.79,.078,0x142232)
+      cyl(x,y,h+.624,size*.79,size*.79,.078,0x78838a,'fan')
       for(let j=0;j<12;j++){
         const angle=(j+.5)*Math.PI/6
         const u=x+Math.cos(angle)*size*.443,v=y+Math.sin(angle)*size*.443
-        box(u,v,h+.594,size*.035,size*.146,.065,j%3?steel:amber,-1,-angle)
+        box(u,v,h+.594,size*.035,size*.146,.065,j%3?steel:amber,'sheet',-angle)
       }
       for(let j=0;j<9;j++){
         const t=j*Math.PI*2/9
         const u=x+Math.cos(t)*size*.23,v=y+Math.sin(t)*size*.23
-        box(u,v,h+.71,size*.32,size*.089,.05,steel,-1,-t+.38)
-        box(u,v,h+.76,size*.31,size*.027,.02,0xc0d8dd,-1,-t+.46)
+        box(u,v,h+.71,size*.32,size*.089,.05,0xb0bec3,'sheet',-t+.38)
+        box(u,v,h+.763,size*.31,size*.018,.015,0xc0d8dd,-1,-t+.46)
       }
-      cyl(x,y,h+.75,size*.24,size*.24,.08,amber)
+      cyl(x,y,h+.784,size*.24,size*.24,.046,amber,'sheet')
       cyl(x,y,h+.83,size*.173,size*.173,.06,coal)
       cyl(x,y,h+.89,size*.12,size*.12,.07,0x8eabb7,4)
       // Thin guard hoops above the impeller, sharing the metal batch.
@@ -314,8 +325,10 @@ export function buildSite(m,kit){
     }
     if(i%3===0)plant(x,y,1.91,true)
     else{
-      cyl(x,y,1.91,.73,.73,.47,0x803b1b)
-      cyl(x,y,2.4,.51,.51,.15,0xff9634,-3)
+      cyl(x,y,1.91,.73,.73,.47,0xb26133,'carving')
+      cyl(x,y,2.39,.84,.84,.085,0xbc8a44,'sheet')
+      cyl(x,y,2.48,.61,.61,.04,0xff8529,-3)
+      for(let j=0;j<3;j++)cyl(x+.13*Math.cos(j*2.51),y+.13*Math.sin(j*2.51),2.52,.17,.17,.073+j*.066,0xffcf5a,-3)
       decal(x,y,2.67,2.3,2.3,-5,0xff9023)
     }
     for(let j=0;j<w;j+=.73)decal(x-w/2+j,y+d/2-.14,.54,.88,.92,18)
@@ -331,7 +344,7 @@ export function buildSite(m,kit){
     }else if(i<=10){
       box(x,y,0,w,d,1.64,0xe3eef6,14)
       box(x,y,.48,w+.03,d+.03,.27,0x245880)
-      box(x,y,1.64,w+.06,d+.05,.13,0xeff4f4)
+      box(x,y,1.64,w+.06,d+.05,.13,0xeff4f4,'sheet')
       for(let j=.46;j<w;j+=.86){
         box(x-w/2+j,y+d/2,.85,.39,.07,.63,0x2d4566)
         box(x-w/2+j,y+d/2+.039,1.31,.31,.05,.14,0x86bfdd)
@@ -340,12 +353,12 @@ export function buildSite(m,kit){
       const n=Math.max(2,Math.round(d/.94))
       for(let j=0;j<n;j++){
         const Y=y-d/2+d*(j+.5)/n
-        box(x+w*.09,Y,.52,w*.52,d/n-.16,.083,0x47638c)
+        box(x+w*.09,Y,.52,w*.52,d/n-.16,.083,0x658ac1,'hide')
         box(x+w*.03,Y,.61,.056,d/n-.19,.032,coal)
         box(x+w*.03,Y,.65,.14,.12,.026,steel)
         box(x,Y,.05,w,d/n-.075,.47,0x1e3657)
-        box(x-w*.37,Y,.49,w*.22,d/n-.06,1.09,0x3c638b)
-        box(x-w*.37,Y,1.54,w*.24,d/n-.23,.095,cream)
+        box(x-w*.37,Y,.49,w*.22,d/n-.06,1.09,0x507baa,'weave')
+        box(x-w*.37,Y,1.59,w*.24,d/n-.23,.095,cream,'weave')
         for(const s of sides){
           box(x-w*.33,Y+s*d/n*.35,1.19,w*.27,.137,.37,0x29466a)
           box(x+w*.2,Y+s*d/n*.29,.59,w*.35,.063,.065,0x355173)
@@ -355,7 +368,7 @@ export function buildSite(m,kit){
     }else{
       const R=d*.43
       box(x,y,0,w,d,.53,steel)
-      line(x-w*.45,y,R+.41,x+w*.45,y,R+.41,R*2,0xe1e9ea)
+      line(x-w*.45,y,R+.41,x+w*.45,y,R+.41,R*2,0xe1e9ea,'sheet')
       line(x-w*.51,y,R+.41,x-w*.45,y,R+.41,R*1.73,coal)
       line(x+w*.43,y,R+.41,x+w*.47,y,R+.41,R*2+.03,0x3b72a4)
     }
@@ -366,11 +379,24 @@ export function buildSite(m,kit){
     if(i===3||i===4||i===11||i===12){
       const levels=3
       for(let j=0;j<levels;j++){
-        box(x,y,j*.72,w,d,.13,0xc96b26)
-        for(let l=.38;l<w-.25;l+=.74)box(x-w/2+l,y,j*.72+.14,.7,d-.24,.53,l%2>1?0xc99756:0x957a56)
+        box(x,y,j*.72,w,d,.13,0xf08532,'sheet')
+        const cols=Math.max(1,Math.round(w/.94))
+        for(let col=0;col<cols;col++){
+          const count=j===2?Math.max(1,Math.round(d/(col%3===0?1.64:1.19))):1
+          for(let k=0;k<count;k++){
+            const batch=(col*5+k*3+i)%7
+            const u=x+w*((col+.5)/cols-.5),v=y+d*((k+.5)/count-.5)
+            const tall=j===2&&batch%3===0
+            box(u,v,j*.72+.14,w/cols-.047,d/count-.071,tall?.61:.51,
+              [0xfff7df,0xe3ccbe,0xbfa990,0xe5e7cc][batch%4],batch===2?'slats':'carton',batch%2?Math.PI:0)
+          }
+        }
+      }
+      for(const edge of sides){
+        box(x+edge*(w/2-.07),y,2.18,.106,d,.087,steel,'sheet')
+        box(x,y+edge*(d/2-.06),2.18,w-.23,.108,.087,amber,'sheet')
       }
       for(const s of sides)for(const t of sides)box(x+s*(w/2-.05),y+t*(d/2-.06),0,.12,.13,2.24,0x355675)
-      for(let l=.73;l<w;l+=1.49)decal(x-w/2+l,y,2.15,1.34,d-.19,20)
     }else{
       box(x,y,0,w,d,2.37,0xe9b495,15)
       box(x,y,.08,w+.07,d+.07,.45,steel,4)
@@ -397,7 +423,9 @@ export function buildSite(m,kit){
         box(x,y+s*(d/2-.06),1.94,w,.09,.09,0x4e2d22)
       }
       if(w>2.3&&d>2.2){
-        decal(x,y,2.04,Math.min(w,d)*.91,Math.min(w,d)*.91,27)
+        box(x,y,1.94,Math.min(w,d)*.75,Math.min(w,d)*.75,.026,0xf1dfbc,'slats')
+        box(x,y,1.98,.7,.88,.09,0xffffff,'binding',-.31)
+        box(x+.47,y-.21,1.976,.44,.65,.02,cream,'invoice',.15)
         plant(x-w*.33,y,2.04)
       }
       for(const s of sides)box(x+s*(w/2-.08),y,.08,.19,d+.06,1.85,0xb7874c,13)
@@ -440,7 +468,11 @@ export function buildSite(m,kit){
           box(x,y,0,w,d,.62,cream,10)
           decal(x,y,.65,w,d,19)
           cyl(x,y,.66,.54,.54,1.2,cream,10)
-          cyl(x,y,1.87,1.36,1.36,.2,0x65b3b0)
+          cyl(x,y,1.87,1.42,1.42,.19,cream,10)
+          cyl(x,y,2.065,1.19,1.19,.02,0xffffff,'basin')
+          hoop(x,y,2.09,1.31,0xc59a64)
+          cyl(x,y,2.09,.29,.29,.16,0x927c52,'sheet')
+          cyl(x,y,2.25,.148,.148,.09,0xc4f3fa)
         }else if([2,4,10,14,16].includes(i)){
           box(x,y,0,w,d,.86,0xdcc1a3,10)
           for(const s of sides)tree(x+w*.25*s,y+d*.22*s,.85,true)

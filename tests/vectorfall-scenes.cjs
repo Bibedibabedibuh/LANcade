@@ -75,9 +75,9 @@ async function run(){
         shot('blast.png',180,{me:{...me,exit:171,flash:191,impact:0,cause:0,brokenGate:171}})
         const hit={...me,crash:{at:171,side:-1},brokenGate:171,shift:-7,flash:191,impact:0,immune:246,hits:1,shield:0}
         for(const age of [8,17,39])shot('panel-'+age+'.png',171+age,{me:hit})
-        const stacked=Array.from({length:12},(_,i)=>track(i)).flatMap(b=>b.gates).find(g=>g.upperCell&&!track(g.i).fork)
-        if(!stacked)throw Error('Missing stacked pickups')
-        shot('stack.png',stacked.tick-17,{me:{...me,x:stacked.pick,to:stacked.pick}})
+        const airborne=Array.from({length:12},(_,i)=>track(i)).flatMap(b=>b.gates).find(g=>g.highCell&&!track(g.i).fork)
+        if(!airborne)throw Error('Missing airborne pickup')
+        shot('air-cell.png',airborne.tick-17,{me:{...me,x:airborne.pick,to:airborne.pick}})
         shot('impact.png',176,{me:{...me,flash:191,impact:0,immune:246,hits:1,shield:0}})
         shot('jump.png',400,{me:{...me,air:7}})
         for(let t=632;t<641;t++)s.render({r,track,t,me:{...me,low:t>=635}})

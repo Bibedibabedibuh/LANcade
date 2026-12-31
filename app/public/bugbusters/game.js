@@ -206,7 +206,7 @@ function result(){
  podium.present({host,rows,session:state.session,report:state.report,send,canAdvance:!!self()&&!self().quit,
   columns:extra?.columns??[unit,'Zielzeit','Überläufe'],unit:extra?.unit??unit,summary:extra?.summary,meta:extra?.meta||newModes[state.options.mode]||'',
   description:extra?extra.description:focus?t('Es zählen Zielzeit, verbleibende Infektionsherde und danach Überläufe.','Ranked by finish time, remaining hotspots, then overloads.'):'Zuerst zählt die Zielzeit, bei offenen Feldern zählen Restviren und Überläufe.',
-  again:host&&start,againLabel:'Revanche',back:host&&(()=>send({type:'lobby'})),backLabel:'Aufstellung',
+  again:host&&start,againLabel:'Revanche',back:host&&(()=>send({type:'lobby'})),
   stats:box=>{
    box.append(statistics(['Platz','Name',...(extra?.columns??[unit,'Zielzeit','Überläufe']),'Chips',...(extra?[]:['Kette']),'Abwehr',t('Gesendet','Sent')],
     rows.map((r,i)=>{

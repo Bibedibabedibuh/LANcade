@@ -36,10 +36,19 @@ export function cameraWheel(camera,event,height){
   if(event.shiftKey){
     const steps=event.deltaY||event.deltaX
     camera.targetPitch=cameraPitch(camera.targetPitch-Math.sign(steps)*clamp(Math.round(Math.abs(steps)/40),1,5))
-  }else{
+  }else if(event.ctrlKey){
     const delta=event.deltaY*(event.deltaMode===1?32:event.deltaMode===2?height:1)
     camera.scale=cameraScale(camera.scale*Math.exp(-delta*.0011))
   }
+}
+export function wheelSlot(p,delta){
+  const slots=p?.guns??p?.bag,current=p?.slot??p?.index
+  if(!slots||!delta||!Number.isInteger(current))return ''
+  for(let i=1;i<slots.length;i++){
+    const next=(current+i*Math.sign(delta)+slots.length)%slots.length
+    if(slots[next])return 'slot'+next
+  }
+  return ''
 }
 export function cameraStep(camera,now,reduced){
   const dt=clamp(now-(camera.last??now),0,100)

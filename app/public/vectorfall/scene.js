@@ -1,4 +1,10 @@
 import * as T from '../triggerfriends/three.module.min.js'
+import {response} from './contact.js'
+import {collisionFX} from './collision.js'
+import {descent} from './descent.js'
+import {dropCamera,wreckEffects} from './wreck.js'
+import {suspension,ionWake} from './magnetic.js'
+import {shaftLights} from './shaft.js'
 import {cameraRig} from './camera.js'
 import {portals,branchEffects} from './branches.js'
 import {districtMotion} from './activity.js'
@@ -25,7 +31,7 @@ import {craft,exhaustMap} from './craft.js'
 import {section,route,boxes,boxMaterial,palettes,cx,cy,bank,yaw,pitch,inside} from './route.js'
 import {condition,incidents} from './conditions.js'
 import {airUnit,movingGate,laneWarning,actionLights,scanner} from './hazards.js'
-import {FORK_LOCK,routeSide,fallProgress,FALL_TICKS,impactLoad,sideGate,BLOCK,flight,courseTime,padAt,smooth,height,clamp,lanes,action,fall,lateral} from './rules.js'
+import {FORK_LOCK,routeSide,impactLoad,sideGate,BLOCK,flight,courseTime,padAt,smooth,height,jumpPitch,clamp,lanes,action,fall,lateral} from './rules.js'
 const {sin,cos,PI}=Math
 const lane=4
 const white='#fffdf2',yellow='#f5ce21',cyan='#00c8de',ink='#18202a'
@@ -150,7 +156,7 @@ export function scene(canvas){
     }
     warm=true
   }
-  const ghosts=new Map(),shoot=cameraRig()
+  const ghosts=new Map(),shoot=cameraRig(),suspend=suspension(),descend=descent(),react=response()
   const grade=palette(panels,boxMat,relief,mobile)
   const up=new T.Vector3(0,1,0),forward=new T.Vector3(),arm=new T.Vector3()
   function render(frame){
@@ -172,27 +178,45 @@ export function scene(canvas){
     const w=Math.max(1,Math.round(width*scale)),ch=Math.max(1,Math.round(h*scale))
     if(w!==canvas.width||ch!==canvas.height)gl.setSize(w,ch,false)
     const run=flight(me,Math.max(0,me.exit??frame.finishTick??t),r),time=run.time,index=Math.floor(time/BLOCK),block=track(index)
-    const plunge=fallProgress(me,t)
-    // Continue into the actual opening without crediting any more race distance.
-    if(plunge)run.d+=Math.max(0,(me.pitEnd??run.d+run.v*.06)-run.d-2.6)*plunge*(2-plunge)
+    const loss=preview||poster?null:frame.loss??descend(me,t,block,run)
+    if(loss)run.d+=loss.travel
+    const motion=!frame.reduced,tilt=motion&&prefs.bank!==false
+    // Never rewind to the scored metre when a replay holds its last frame.
+    const impactTick=me.exit!=null&&me.contact?.level==='fatal'?Math.min(t,me.exit+69):t
+    const hit=loss||preview||poster?null:react(me,impactTick,motion,run.v)
+    const scored=run.d
+    run.d+=hit?.travel||0
+    const pit=hit&&hit.split===hit.pit?hit.pit:null
+    if(pit&&Number.isFinite(hit.c.centre)){
+      // The intact far edge limits how far the wreck can slide into a slab.
+      const room=Math.max(0,hit.c.centre+2.6-run.d)
+      if(room)run.d+=room*-Math.expm1(-run.v*pit.t/(216*room))
+    }
+    const advance=hit?run.d-scored:0
     const {d,v}=run,load=impactLoad(me,me.exit??t),nominal=v/(1-.5*load)
     const speed=clamp((nominal-180)/540,0,1)
     const dip=load?smooth(clamp((t-me.crash.at)/6,0,1))*load:0
     const powers=r.mode==='solo'||(r.mode==='standard'&&t<21600)
     const shields=powers||(r.mode==='pure'&&t<21600)
-    const motion=!frame.reduced,tilt=motion&&prefs.bank!==false
+    const recoil=shot||pit?null:hit
     cam.aspect=w/ch
-    const fov=poster?69:preview?68:motion?89+speed*10-4*dip:94
-    cam.fov=360/PI*Math.atan(Math.tan(fov*PI/360)/Math.max(1.25,cam.aspect))
-    cam.updateProjectionMatrix()
     const [,,metal,signal,carbon]=palettes[block.sector]
-    const maxDistance=shot?292:Math.max(295,Math.min(nominal,720)/3.6*1.65+85)
+    const horizonRange=shot?292:Math.max(295,Math.min(nominal,720)/3.6*1.65+85)
+    // Once the lens faces the shaft, keep the immediate lip and its
+    // surroundings. Fade the distant road before retiring its sections.
+    const plunge=loss||pit?smooth(clamp(((loss||pit).u-.45)*2,0,1)):0
+    const maxDistance=horizonRange+(116-horizonRange)*plunge
     // 200 m/s * (0.85 s preview + 0.50 s input) = 270 m. Retain the
     // existing 415 m look-ahead for combinations and the native second cue.
-    world.fog.near=81+nominal/10;world.fog.far=maxDistance+18
+    world.fog.near=(81+nominal/10)*(1-.66*plunge);world.fog.far=maxDistance+18-24*plunge
     movingMat.userData.range.value=maxDistance
     const reset=cachedTrack!==track
     const cut=reset||preview||me.slot!==follow||t<lastT-2||t-lastT>12
+    const fx=preview||poster?null:suspend(me,t,block,cut,motion)
+    const chase=shot?null:fx
+    const fov=poster?69:preview?68:motion?89+speed*10-(recoil?recoil.fov:4*dip)+(chase?.fov||0):94
+    cam.fov=360/PI*Math.atan(Math.tan(fov*PI/360)/Math.max(1.25,cam.aspect))
+    cam.updateProjectionMatrix()
     const dt=cut?0:clamp(t-lastT,0,6)
     if(cut)ghosts.clear()
     if(reset||cachedIndex!==index){
@@ -391,15 +415,17 @@ export function scene(canvas){
         if(g.target!=null&&powers&&me.scan>t)for(const s of [-1,1])
           part(z-6,mid+4*g.target+s*1.65,.09,.11,.08,11,'#99f7ff')
         if(g.cell&&delta>0&&powers){
-          const y=g.upperCell?1.19:a==='C'?.74:a==='J'?2.43:1.62
+          const y=g.highCell?3.8:a==='C'?.74:a==='J'?2.43:1.62
           powerCell(part,lights,g.cell,z-3,mid+g.pick*4,y,d,t,motion,compact||mobile)
-          if(g.upperCell)powerCell(part,lights,g.upperCell,z-3,mid+g.pick*4,3.8,d,t,motion,compact||mobile)
         }
       }
     }
     // Once the pilot clears an overhead gate, don't let it mask the chase camera.
     if(shot?.kind!=='hero'){
       for(const g of gates)if(g.d>=d||action(g.k)==='J'&&!fall(g.k))obstacle(g)
+    }
+    if(!preview)for(const g of path.gates){
+      if(fall(g.k)&&g.start<d+135&&g.end>d-8)shaftLights(path,g,d,t,lights,part,lite,motion)
     }
     if(d<48)for(let i=0;i<3;i++){
       const lit=t>=0||t>=-180+i*60
@@ -409,7 +435,7 @@ export function scene(canvas){
     const used=new Set()
     let secondary
     function rider(p,ghost,opacity=1){
-      const z=ghost?d+(p.ahead||0):d
+      const z=ghost?d+(p.ahead||0)-advance:d
       const axis=yaw(z),banking=bank(z)
 
       const key=[p.ship,p.slot,p.profileColor,ghost,quality,preview].join(':')
@@ -438,40 +464,69 @@ export function scene(canvas){
       // Follow the signed tangent of the fork on entry and on rejoining.
       const bend=p.branch?Math.atan(p.branch*(gap(z+3)-gap(z-3))/6):0
       const compression=smooth(m.low),turn=clamp(m.turn+(motion?bend*1.65:0),-1.12,1.12)
-      const pos=offset(z,p)+p.x*lane,dead=p.exit!=null
-      const hurt=motion&&p.flash>t&&!dead?clamp((p.flash-t)/20,0,1):0
-      const drop=ghost?0:plunge,falling=dead&&fall(p.cause)&&t-p.exit<FALL_TICKS
-      const lift=.99-.5*compression+height(p)*(1-drop)-5.5*drop*drop+(motion?.032*sin(t*.15):0)
+      const recoilHit=ghost?null:hit
+      const crash=ghost?null:loss||pit
+      const pos=offset(z,p)+p.x*lane+(crash?.x||recoilHit?.x||0)+(recoilHit?.drift||0),dead=p.exit!=null
+      const hurt=!recoilHit&&motion&&p.flash>t&&!dead?clamp((p.flash-t)/20,0,1):0
+      const falling=crash?crash.age<2.4:recoilHit?.fatal&&recoilHit.age<2.4
+      let lift=crash?crash.y:.99-.5*compression+height(p)+(recoilHit?recoilHit.y-3.1*recoilHit.drop:0)+(!ghost&&fx?fx.settle:0)+(motion?.032*sin(t*.15):0)
+      if(recoilHit?.speed){
+        lift=Math.max(.48,lift+recoilHit.rise)
+        recoilHit.lift=lift
+      }
       if(separation){
         const color=p.profileColor||liveries[p.slot%12]
         for(const s of [-1,1])lights.spread(z-1.6,pos+s*.76,lift,1.31,.53,color,opacity*separation*.88)
       }
       const side=pos*cos(banking)-lift*sin(banking)
       model.position.set(cx(z)-ox+side*cos(axis),cy(z)-oy+pos*sin(banking)+lift*cos(banking),d-z-side*sin(axis))
-      model.rotation.set(pitch(z)-1.12*drop+(p.air?.088*cos(p.air*.081):0)-.12*compression*(1-compression),
-        axis-m.turn*.18-bend,banking-turn*.31+hurt*.16*sin(t*1.14),'YXZ')
+      model.rotation.set(pitch(z)+(crash?crash.pitch:jumpPitch(p)+(recoilHit?.pitch||0))-.12*compression*(1-compression),
+        axis-m.turn*.18-bend+(recoilHit?.yaw||0)-(crash&&motion?crash.dir*crash.u*.22:0),
+        banking-turn*.31+(recoilHit?.roll||0)+(crash&&motion?crash.roll:0)+hurt*.16*sin(t*1.14),'YXZ')
       model.scale.set(.93-.09*compression,1-.45*compression,.96+.055*compression)
-      const wreck=m.damage?.update(p,t,motion)
+      const debris=crash||recoilHit?.split
+      const wreck=m.damage?.update(p,t,motion,debris)
+      if(ghost&&motion&&p.contact&&t-p.contact.at<12&&t>=p.contact.at&&p.contact.level!=='near'){
+        lights.spread(z,pos,lift,3.8,2,p.contact.guard?cyan:yellow,opacity*.49*(1-(t-p.contact.at)/12))
+      }
       model.visible=!dead||falling||wreck
       if(!ghost){
         const receipt=collect(p,t,cut||!powers)
         if(receipt&&!(p.flash>t))absorb(receipt,lights,d,pos,lift,compact||mobile,motion)
-        if(!preview)feedback(p,t,d,pos,lift,compact||mobile,motion,lights,compression)
+        if(loss)wreckEffects(loss,z,pos,lift,lights,lite,motion)
+        else if(!preview){
+          if(hit){
+            models.district(hit.c.sector)
+            collisionFX(hit,d,offset(d,p)+p.x*lane+hit.drift,lift,part,lights,lite,motion)
+          }
+          feedback(p,t,d,pos,lift,lite,motion,lights,compression,hit)
+        }
         const drive=drivePulse(p,t),boost=Math.max(0,drive),brake=Math.max(0,-drive)
-        kit.power(model,t,speed,motion,dead&&!falling,drive)
+        kit.power(model,t,speed,motion,dead&&!falling,drive,fx,loss)
         const jet=model.userData.jet
         jet.visible=!dead||falling
         jet.scale.z=motion?(1.54+.53*speed+.078*sin(t*.63)+.04*sin(t*1.37))*(1-.79*brake)+.71*boost:
           1.45+.32*boost-.68*brake
-        if(falling)jet.scale.z*=1-drop*.93
+        if(falling)jet.scale.z*=crash?crash.power:.36
+        const scar=p.scar
+        const repair=scar&&p.repairAt>=scar.at?clamp((t-p.repairAt)/20,0,1):0
+        m.cracked=scar?.zone==='visor'&&repair<.65
+        const flicker=scar&&motion?(1-repair)*(.5+.5*sin(t*.71))**3*(scar.zone==='engine'?.83:.42):0
+        if(hit&&motion)jet.scale.z*=1-.66*hit.power*(1-smooth(Math.min(1,hit.age/16)))
+        jet.scale.y=fx&&motion?1-.19*fx.apex:1
+        if(fx){
+          if(motion)jet.scale.z*=1+.4*fx.launch+.25*fx.apex
+          ionWake(fx,lights,d,pos,lift,t,turn,lite,motion)
+        }
         flame.opacity=.88+.09*speed+.09*boost+(motion?.046*sin(t*.47):0)
-        lights.exhaust(jet,drive)
+        lights.exhaust(jet,drive,crash,scar,flicker)
         hull.color.setScalar(enclosed?.62:1)
-        kit.parts.skin.color.setRGB(1,1-hurt*.7,1-hurt*.83)
+        const charge=loss&&motion&&loss.sector===2?loss.u:hit&&hit.c.material==='plasma'&&motion?.5*hit.fade*(1+sin(t*1.72)):0
+        kit.parts.skin.color.setRGB(1+charge*.36,1-hurt*.7,1-hurt*.83+charge*1.56)
         const sweep=motion&&selected&&age<28
         const wave=sweep?d+Math.min(100,Math.max(14,band(d).split-d))*age/28:0
         ground(pos,d,lift,turn,dead?1:0,compact,enclosed,block.sector,drive,
-          selected,wave,sweep?.85:0,selected&&remaining<=30?.08:0)
+          selected,wave,sweep?.85:0,selected&&remaining<=30?.08:0,fx)
         // Two short guards on the followed ship. No solid plate over a jump or gap.
         if(shields&&!dead&&t>=0&&!preview&&(p.shield||p.immune>t)){
           const hit=p.immune>t
@@ -481,7 +536,7 @@ export function scene(canvas){
           }
         }
       }
-      if(!dead||falling)models.ship(model)
+      if(!dead||falling||wreck&&debris)models.ship(model,debris,lite)
       return turn
     }
     // Retain a departing ghost until its opacity reaches zero. Each one
@@ -491,7 +546,7 @@ export function scene(canvas){
     for(const p of others){
       const key=p.id??p.slot
       if(ghostKeys.size>=count)break
-      const dz=p.ahead||0
+      const dz=(p.ahead||0)-advance
       const separation=Math.max(Math.abs(p.x-me.x+(offset(d+dz,p)-offset(d,me))/lane),Math.abs(dz)*.114)
       const rear=shot?24:3.2
       if(separation<.32||dz< -rear||dz>64)continue
@@ -518,16 +573,16 @@ export function scene(canvas){
       }
       if(ships.size>16){obj.userData.echo?.dispose();world.remove(obj);ships.delete(key)}
     }
-    const side=offset(d,me)+me.x*lane
+    const side=offset(d,me)+me.x*lane+(hit?.eyeSide||0)
     if(cut||!motion){cameraX=side;lean=0}
     else{
       cameraX+=(side-cameraX)*(1-Math.exp(-dt*.38))
       lean+=(turn-lean)*(1-Math.exp(-dt*.27))
     }
     lastT=t;follow=me.slot
-    const back=preview?5.67:7.18+speed*.28,orbit=poster?3.7:preview?3.25:0
+    const back=preview?5.67:7.18+speed*.28+(chase?.back||0)+(recoil?.back||0),orbit=poster?3.7:preview?3.25:0
     const base=cameraX*sin(roll)
-    const camHeight=(preview?2.45:2.61)+height(me)*.37+(tilt&&!preview?.014*speed*sin(t*1.07):0)
+    const camHeight=(preview?2.45:2.61)+height(me)*.37+(recoil?recoil.jolt+.32*recoil.rise+(recoil.speed?1.12*smooth(Math.min(1,recoil.real/35)):0):0)+(chase?chase.rise+chase.camera:0)+(tilt&&!preview?.014*speed*sin(t*1.07):0)
     arm.set(orbit+cameraX*cos(roll),camHeight+base-pitch(d)*back,back).applyAxisAngle(up,dir)
     cam.position.copy(arm)
     if(preview){
@@ -537,13 +592,19 @@ export function scene(canvas){
       const look=24+speed*8,at=d+look
       const blend=me.branch?smooth(clamp((time-block.base-FORK_LOCK)/16,0,1)):0
       const nextSide=cameraX*.87+(offset(at,me)-offset(d,me))*blend
-      forward.set(cx(at)-ox+nextSide*cos(yaw(at)),cy(at)-oy+1.37+base+height(me)*.29,-look-nextSide*sin(yaw(at)))
+      forward.set(cx(at)-ox+nextSide*cos(yaw(at)),cy(at)-oy+1.37+base+height(me)*.29-(chase?.rise||0)*.26,-look-nextSide*sin(yaw(at)))
       cam.lookAt(forward)
-      if(plunge)cam.rotateX(-.67*smooth(plunge))
-      if(tilt)cam.rotateZ(clamp(roll*.43+lean*.036+(yaw(at)-dir)*.18,-.103,.103))
+      if(recoil?.fatal&&motion){
+        const blend=smooth(Math.min(1,recoil.age/22))
+        const target=offset(d,me)+me.x*lane+recoil.drift
+        arm.set(target*cos(dir),target*sin(roll)+1.16+recoil.rise*.58,-target*sin(dir))
+        cam.lookAt(forward.lerp(arm,blend))
+      }
+      if(loss||pit)dropCamera(cam,arm,forward,up,loss||pit,roll,dir,pitch(d),cameraX,motion)
+      if(tilt)cam.rotateZ(clamp(roll*.43+lean*.036+(recoil?.tilt||0)+(yaw(at)-dir)*.18,-.103,.103))
     }
-    if(shot){
-      shoot(cam,shot,me,others[0],d,t,v,path,block.sector,cameraX,dt,cut,motion,tilt,plunge)
+    if(shot&&!loss&&!pit){
+      shoot(cam,shot,me,others[0],d,t,v,path,block.sector,cameraX,dt,cut,motion,tilt,0,hit)
       if(secondary){
         const distance=secondary.position.distanceTo(cam.position)
         secondary.userData.echo.opacity*=smooth(clamp((distance-3.6)/2.3,0,1))

@@ -1,5 +1,4 @@
 export const W=2400,H=760,G=220,HZ=60,step=2
-export const RELOAD=3.2*HZ
 export const BOUNTY=2
 export const CLASSIC=0,LIVES=1,TEAMS=2,ROULETTE=3
 export const modes=['Classic','Last Tank Standing','Team Tantrum','Weapon Roulette']

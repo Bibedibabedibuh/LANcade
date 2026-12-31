@@ -49,9 +49,8 @@
 <div class="plate"><b id="time"></b><span id="weather"></span><svg id="sock" viewBox="0 0 42 27" aria-hidden="true"><path stroke="#baddf5" stroke-width="2" d="M4 26V3"/><g><path fill="#ff8156" d="M4 2L40 6V12L4 16Z"/><path fill="#fff" d="M11 3L17 4V14L11 15ZM24 4L30 5V13L24 14Z"/></g></svg></div>
 <button id="score" class="plate" title="Rangliste"></button>
 </div>
-<div id="nav" class="plate"><button id="home" title="Panzer zentrieren" aria-label="Panzer zentrieren">◎</button><canvas id="mapNav" width="600" height="90" aria-label="Karte zum Verschieben"></canvas><button id="fit" title="Gesamte Karte" aria-label="Gesamte Karte">⇔</button></div>
+<div id="nav" class="plate"><button id="home" title="Panzer zentrieren" aria-label="Panzer zentrieren">◎</button><canvas id="mapNav" width="600" height="90" aria-label="Karte zum Verschieben"></canvas><button id="fit" title="Ansicht wechseln" aria-label="Ansicht wechseln">⇔</button></div>
 <div id="hud" class="plate">
-<i id="reload" hidden></i>
 <div id="reserve" role="group" aria-label="Superwaffen in Reserve" hidden></div>
 <b id="destination" hidden></b>
 <div class="gauge"><svg viewBox="0 0 64 36"><path d="M3 33A29 29 0 0 1 61 33M32 4v6M12 12l5 5m35-5-5 5" fill="none" stroke="#90eedf" stroke-width="2"/><path id="needle" d="M32 30L61 33L32 36Z" fill="#70ffdb"/></svg><b id="angle"></b></div>
@@ -88,10 +87,10 @@
 <p id="gunHelp"></p>
 <p id="comparisonHelp"></p>
 <p id="lossHelp"></p>
-<p>Ziehe auf der Minikarte oder mit gedrückter Umschalttaste auf dem Spielfeld. ◎ folgt deinem Panzer und seinen Schüssen, ⇔ zeigt die Übersicht. Beim Zoomen mit dem Mausrad bleibt die gewählte Vergrößerung erhalten. Reduzierte Effekte schalten die Schussverfolgung und die Bewegung des Hintergrunds ab.</p>
-<p>Am Pad mit dem linken Stick fahren und mit dem rechten zielen. Steuerkreuz hoch/runter hebt und senkt das Rohr. Linker Stick hoch/runter ändert die Stärke. RT halten und loslassen, X schützt, LB/RB wechseln die Waffe. Y zeigt die Übersicht, B zentriert.</p>
+<p>Ziehe auf der Minikarte oder mit gedrückter Umschalttaste auf dem Spielfeld. ◎ folgt deinem Panzer und seinen Schüssen. ⇔ wechselt zwischen ganzer Karte, allen aktiven Panzern und Normalansicht. Mit dem Mausrad zoomst du. Reduzierte Effekte schalten die Schussverfolgung und die Bewegung des Hintergrunds ab.</p>
+<p>Am Pad mit dem linken Stick fahren und mit dem rechten zielen. Steuerkreuz hoch/runter hebt und senkt das Rohr. Linker Stick hoch/runter ändert die Stärke. RT halten und loslassen, X schützt, LB/RB wechseln die Waffe. Y wechselt die Ansicht, B zentriert.</p>
 <p>Die Punkte zeigen den Anfang der Flugbahn. Das Kreuz zeigt deinen letzten Einschlag. Der Windsack zeigt die Richtung. Der Wind bleibt für die ganze Runde gleich. Das Dreieck warnt vor Gefahr.</p>
-<p>Nach jedem Schuss dauert das Nachladen 3,2 Sekunden. Du kannst dabei fahren, zielen, die Waffe wechseln und die Stärke manuell einstellen. Drücke nach dem Signal die Feuertaste erneut, um aufzuladen.</p>
+<p>Nach dem Schuss kannst du sofort wieder feuern oder aufladen. Das Herz über jedem Panzer zeigt seine verbleibenden Lebenspunkte.</p>
 <p>Du startest mit einem <b>Teleport</b>. Wähle ihn und bewege das Fadenkreuz mit dem rechten Stick, den Pfeiltasten ←/→ oder der Maus. Es folgt dem Boden. Bestätige mit RT, J oder einem Klick. Rot markiert einen blockierten Platz. Ein Waffenwechsel bricht ab.</p>
 <p id="lastLifeHelp" translate="no"></p>
 <p><b>Kesselbolzen</b> · Schnell und präzise, 45 Schaden.<br><b>Maulwurf</b> · Bohrt sich vor dem Knall ein, 32 Schaden.<br><b>Drilling</b> · Teilt sich am Scheitelpunkt, 3 × 24 Schaden.<br><b>Pfuschfix</b> · Schieße auf eine Kante, um eine zwölf Sekunden haltbare Schaumrampe zu bauen.</p>

@@ -137,6 +137,7 @@ async function run(){
       assert.notEqual(frames[cut-1][1],frames[cut][1])
       assert.equal(frames.at(-1)[0],1)
     }
+    assert.ok(await h.locator('#skipBots').isHidden())
     await h.locator('#followNow').waitFor({timeout:18000})
     if(process.argv.includes('--follow-now')){
       await h.locator('#followNow').click()
@@ -173,6 +174,15 @@ async function run(){
     await h.locator('#anglePrev').click()
     await h.locator('#highlight').click()
     await h.locator('#auto[aria-pressed=false]').waitFor()
+    await h.locator('#skipBots').waitFor()
+    const skip=h.locator('#skipBots')
+    assert.ok(await skip.evaluate(el=>el.getBoundingClientRect().bottom<document.getElementById('camera').getBoundingClientRect().top))
+    if(process.argv.includes('--follow-now'))await host.keyboard.press('KeyE')
+    else await skip.click()
+    await h.locator('#results').waitFor({timeout:5000})
+    assert.equal(await h.locator('#statistics tbody tr').count(),3)
+    assert.ok(await skip.isHidden())
+    console.log('PASS bots-only skip to results')
     assert.deepEqual(errors,[])
     console.log('PASS exit, live duel, selected pilot, automatic camera')
     return

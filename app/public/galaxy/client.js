@@ -263,7 +263,7 @@ function results(){
   podium.actions.prepend(el('guide'))
   podium.update({count:rows.length,host,session,timing:report,awards:report.awards.map(a=>({...a,id:a.slot})),
     canAdvance:host||rows.some(p=>p.id===state.id),send,meta:modes[mode][0],identity:'Pilot',
-    again:host&&(()=>send('lobby')),columns:mode==='survival'?['Punkte','Bonus',unit]:[mode==='team'?'Pilot':'Basis','Bonus',unit],
+    again:host&&(()=>send('lobby')),againToLobby:true,columns:mode==='survival'?['Punkte','Bonus',unit]:[mode==='team'?'Pilot':'Basis','Bonus',unit],
     rank:paid=>scoreAt(rows,mode,report.awards,paid).map(p=>({...p,own:p.id===state.id,partyId:p.id,id:p.slot,
       detail:'Level '+levelNumber(p.stage)+' · '+levels[p.stage][0]+' · '+ships[p.ship].name,
       hint:mode==='team'?(p.team?'Rot':'Blau'):'LV '+levelNumber(p.stage)+' · '+p.kills+' Abschüsse',

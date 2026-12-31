@@ -137,11 +137,13 @@ canvas.reflect{outline:2px solid #ffda50}
 .aiming{cursor:crosshair}
 #belt{width:min(100%,546px)}
 #slots button{font-size:clamp(10px,3vw,15px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
-#slots button{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:1px 5px;padding:4px 6px}
+#slots button{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:1px 5px;padding:4px 6px;border-width:2px}
 #slots kbd{display:block;grid-row:1/3;min-width:1.55em;margin:0;padding:3px;background:#0a1028;color:white;border:1px solid #536a98;border-radius:4px;font-size:inherit}
 #slots :is(b,small){overflow:hidden;text-overflow:ellipsis;text-align:left}
 #slots small{font-size:.87em;color:#d4e4ff}
-#slots .charged{border-color:#59efff;box-shadow:0 0 8px #009dff,inset 0 0 8px #008cff66}
+#slots .attack{border-color:#ff5369;box-shadow:inset 0 0 8px #ff53691a,0 0 6px #ff536930}
+#slots .buff{border-color:#45ed94;box-shadow:inset 0 0 8px #45ed941a,0 0 6px #45ed9430}
+#slots .charged{box-shadow:0 0 8px #009dff,inset 0 0 8px #008cff66}
 @media(max-width:540px){
  #slots button{padding:3px;column-gap:3px}
  #slots b{font:700 clamp(10px,2.95vw,15px)/1.2 var(--head)}
@@ -173,7 +175,7 @@ body #menu #setup #options .powerList label,#guide .powerList label{display:grid
  #slots .charged{animation:coreArrival 1.15s ease-out}
  @keyframes coreArrival{
   0%,35%{box-shadow:0 0 3px #009dff}
-  45%{box-shadow:0 0 15px #00ecff,inset 0 0 13px #00cfffaa;border-color:white}
+  45%{box-shadow:0 0 15px #00ecff,inset 0 0 13px #00cfffaa}
  }
 }
 @media(max-height:520px) and (orientation:landscape){

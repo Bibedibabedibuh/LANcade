@@ -1,4 +1,5 @@
 import * as T from '../triggerfriends/three.module.min.js'
+import {shaftShell} from './shaft.js'
 import {gallery,outerRing} from './branches.js'
 import {motionShader} from './kinetic.js'
 import {atlasProfile} from './hardware.js'
@@ -100,12 +101,12 @@ export function boxes(parent,material,capacity,dynamic=false,attach){
   mesh.frustumCulled=false;mesh.count=0;parent.add(mesh)
   mesh.setColorAt(0,color)
   for(const a of [cells,mesh.instanceColor,mesh.instanceMatrix])a.setUsage(T.DynamicDrawUsage)
-  function put(z,x,y,w,h,depth,tone,id=0,roll=0,vertical=false,sweep=0,asset){
+  function put(z,x,y,w,h,depth,tone,id=0,roll=0,vertical=false,sweep=0,asset,tumble=0){
     const f=localFrame(z),a=f.a,b=vertical?0:f.angle
     const side=vertical?x:f.cb*x-f.sb*y
     pose.position.set(f.x+side*f.ca,vertical?f.y+y:f.y+f.sb*x+f.cb*y,-z-side*f.sa)
     pose.scale.set(w,h,depth)
-    pose.rotation.set(vertical?0:f.pitch,a,roll+b,'YXZ')
+    pose.rotation.set(vertical?0:f.pitch+tumble,a,roll+b,'YXZ')
     if(sweep)pose.rotateY(sweep)
     pose.updateMatrix()
     if(asset!=null&&attach?.(asset,pose.matrix,z))return
@@ -359,19 +360,7 @@ function createCompiler(){
             }
           }
         }else{
-          // Open shaft with recessed retaining walls and distant maintenance lights.
-          put(z,mid,-24,edge*2,.4,8.1,'#0a0c15')
-          for(const s of [-1,1]){
-            strip(s*edge,0,s*edge,-24,carbon,tex.grate,.46)
-            put(z,mid+s*(edge-.23),-2.8,.34,5.6,.65,metal,tex.metal)
-            for(const h of [-1,-5,-11])put(z,mid+s*(edge-.33),h,.37,.16,6,h===-1?'#ffc42d':'#ce481e')
-          }
-          if(z-4===hole.start||z+4===hole.end){
-            const at=z+(z-4===hole.start?-4:4)
-            put(at,mid,-9,edge*2,17.92,.36,carbon,tex.bulkhead)
-            put(at,mid,-.37,edge*2,.71,.52,paper,tex.stripe)
-            put(at,mid,.035,edge*2,.07,.63,'#ffcb14')
-          }
+          shaftShell(put,strip,z,mid,edge,hole,sector,metal,carbon,lightweight)
         }
         const separate=Math.abs(mid)>width+1.6
         if(separate){

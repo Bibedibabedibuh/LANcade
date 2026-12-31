@@ -1,6 +1,7 @@
 import {cameraScale,cameraPitch,inFrame} from '../../public/triggerfriends/camera.js'
 import {hitTicks,interruptionTicks} from '../../public/triggerfriends/hud-events.js'
 import {starterOffers,repeatOrder} from '../../public/triggerfriends/first-order.js'
+import {shopOpen} from '../../public/triggerfriends/operations.js'
 import {initComms,updateComms,contact,report,teamCall} from './bot-radio.mjs'
 import {navigation,mayEngage,aimError,burstReady,firedAtHuman} from './bots.mjs'
 import {RATE,solids,trace,throwTarget,dist,fits,clear,clamp} from '../../public/triggerfriends/rules.js'
@@ -18,7 +19,7 @@ function event(s,type,p,k=0,end){
 function radio(s,text){s.radio={t:s.t,text}}
 function equip(p,k){
   const item=equipment[k]
-  if(item.mag){p.guns[item.slot]=gun(k);p.slot=item.slot}
+  if(item.mag){p.guns[item.slot]=gun(k);p.slot=item.slot;p.loading=0;p.heat=0}
   else if(k===6){p.armor=100;p.helmet=true}
   else if(k===7)p.kit=true
   else p.utility=[k]
@@ -136,7 +137,8 @@ export function tacticalInput(s,p,m){
   p.cameraScale=cameraScale(m.cameraScale)
   p.pitch=cameraPitch(m.pitch)
   const action=typeof m.action==='string'?m.action:''
-  if(s.stage==='buy'){
+  if(s.stage==='buy'||/^(buy|starter:|replace:|rebuy$|quick$)/.test(action)){
+    if(!shopOpen(s,p))return
     if(action.startsWith('starter:')){
       // Rebuild the quoted basket before mutating anything. Each slot is unique
       // and the combined price was checked, so all items can commit together.
@@ -534,7 +536,7 @@ export function tacticalTick(s){
     const missing=[0,1].find(role=>!s.players.some(p=>p.role===role&&!p.dnf))
     if(missing!=null)return end(s,1-missing,'Gegenseite hat verlassen')
     if(s.t<s.until)return
-    s.stage='live';s.liveAt=s.t;s.until=s.t+s.roundTime*RATE;radio(s,'Move out')
+    s.stage='live';s.liveAt=s.t;s.buyUntil=s.t+10*RATE;s.until=s.t+s.roundTime*RATE;radio(s,'Move out')
   }
   if(s.t>=s.until){
     if(s.planted){event(s,'burst',s.planted,-1);return end(s,1,'Bombe explodiert')}
@@ -596,7 +598,8 @@ export function tacticalView(s,player){
       const {cash,armor,hp,kit,helmet,guns,slot,utility,loading,flash,task,work,total,zoom,heat,quiet}=p
       Object.assign(row,{cash,armor,hp,kit,helmet,guns,slot,utility,loading,flash,task,work,total,zoom,heat,quiet})
       row.still=p.still
-      if(p===player&&s.stage==='buy'){
+      if(p===player&&shopOpen(s,p)){
+        if(s.stage==='live')row.buyUntil=s.buyUntil
         if(p.starter)row.starter=true
         row.rebuy=p.rebuy
         if(s.mode===3&&!p.role)row.teamKits=s.players.filter(q=>q.alive&&friend(q)&&q.kit).length
@@ -650,5 +653,8 @@ export function tacticalView(s,player){
     players,watching:focus?.id,events,cues,botCall:teamCall(s,player),carrier:!player||player.role?s.carrier:null,loose:!player||player.role?s.loose:null,
     marks:player?[...s.marks[player.team].values()].filter(q=>t-q.t<95):[],
     civilians:s.civilians.filter(c=>!player||!player.role&&c.leader||visible(c)),
-    drops:s.drops.filter(visible),grenades:s.grenades.filter(visible).map(({x,y,k,until})=>({x,y,k,until})),zones:s.zones.filter(z=>!player||focus&&dist(z,focus)<reach(focus)+z.radius&&clear(s.blocks,focus,z)).map(({x,y,k,radius,until})=>({x,y,k,radius,until}))}
+    drops:s.drops.filter(visible),grenades:s.grenades.filter(visible).map(({x,y,k,until})=>({x,y,k,until})),
+    zones:s.zones.filter(z=>!player||focus&&(z.k===9
+      ?dist(z,focus)<Math.hypot(s.map.view/2,s.map.view/4)+z.radius*1.35
+      :dist(z,focus)<reach(focus)+z.radius&&clear(s.blocks,focus,z))).map(({x,y,k,radius,until})=>({x,y,k,radius,until}))}
 }

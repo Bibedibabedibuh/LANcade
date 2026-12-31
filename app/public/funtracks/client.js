@@ -373,7 +373,7 @@ function report(){
       rows.map(p=>({values:[p.rank??'–',p.name,...(pairs?[p.team]:[]),cars[p.model],p.dnf?'DNF':'#'+p.place+' · '+time(p.finish),
         p.laps,p.bestLap?time(p.bestLap):'–',p.peak??0,p.base,p.bonus,p.points,...(pairs?[p.total??'–']:[])]})))),
     again:owner()&&(()=>send({type:'rematch'})),againLabel:t('Revanche','Rematch'),
-    back:owner()?()=>send({type:'lobby'}):()=>party.back(),backLabel:owner()?t('Aufstellung','Starting grid'):t('Zur Lobby','Back to lobby')})
+    back:owner()?()=>send({type:'lobby'}):()=>party.back()})
   challenges()
   ready()
 }

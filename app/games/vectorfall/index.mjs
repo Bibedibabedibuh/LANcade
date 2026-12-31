@@ -26,28 +26,39 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       playerIds:players.filter(p=>p.bot==null).map(p=>p.id),names:players.map(p=>p.name),
       spectate:true,replaceable:!game&&bots.length>0}
   }
+  const botsOnly=()=>game&&!game.done&&game.players.every(p=>p.exit!=null||p.bot!=null)
   function publish(frame=false){
     if(closed)return
     const state={phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),
       settings,report:show.snapshot(),version:VERSION,previous}
     if(game)Object.assign(state,{tick:game.t,closing:game.done&&!game.reported?Math.max(0,closingTicks-(closingAt-clock())*.06):undefined,seed:game.seed,duel:game.duel,sudden:game.sudden})
+    if(botsOnly())state.botFinish=game.skipping?'pending':'available'
     const data=JSON.stringify({type:'state',state})
     broadcastView?.(data,!!game?.done&&!frame,()=>data)
     for(const c of clients.values())if(online(c)&&(!frame||!(c.ws.bufferedAmount>65536)))c.ws.send(data)
     if(!frame)onChange?.()
   }
+  // Run the same deterministic simulation in short chunks so other rooms,
+  // reconnects and the party server can continue servicing their sockets.
+  function finishBots(race){
+    if(closed||game!==race||game.reported)return
+    const end=game.t+180
+    while(!game.done&&game.t<end)tick(game)
+    if(!game.done)return setImmediate(finishBots,race)
+    advance()
+  }
   function advance(){
-    if(!game||game.reported)return
+    if(!game||game.reported||game.skipping&&!game.done)return
     const target=Math.floor((clock()-epoch)*.06)
     while(game.t<target&&!game.done)tick(game)
     if(!game.done)return
-    if(!closingAt){
+    if(!game.skipping&&!closingAt){
       // A multiplayer winner gets a short victory shot after the last blast.
       // Keep game.t, awards and distances frozen while all screens watch.
       closingTicks=game.players.length>1&&game.players.some(p=>p.exit==null)?144:54
       closingAt=clock()+closingTicks/.06
     }
-    if(clock()<closingAt)return
+    if(!game.skipping&&clock()<closingAt)return
     game.reported=true
     previous=game.seed
     show.begin(game.players.length,awards(game.players),()=>publish(true))
@@ -74,6 +85,13 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       c.ship=m.ship;return publish()
     }
     if(!boss)return
+    if(m.type==='skipBots'){
+      if(m.round!==round||!botsOnly()||game.skipping)return
+      game.skipping=true
+      publish(true)
+      setImmediate(finishBots,game)
+      return
+    }
     if(m.type==='start'&&m.round===round&&(!game||game.done&&!session&&show.done)){
       const ws=c.ws,rev=revision,run=()=>start(ws,rev,m.round)
       return beforeStart?beforeStart(ws,run):run()
@@ -156,7 +174,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     updateUser(user)
   }
   const timer=setInterval(()=>{
-    if(!closed&&game&&!game.reported){advance();if(!game.reported)publish(true)}
+    if(!closed&&game&&!game.reported&&!game.skipping){advance();if(!game.reported)publish(true)}
   },50).unref()
   function close(){
     closed=true;clearInterval(timer);show.stop()

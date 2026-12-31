@@ -14,6 +14,8 @@
 #include <string.h>
 #include <limits.h>
 #include "game/simulation/car.h"
+#include "game/data/global_data_links.h"
+#include "game/simulation/car_simulation_runtime.h"
 #include "game/application/race_participant.h"
 #include "game/application/update_frame_and_race_timers.h"
 #include "game/application/update_race_cars.h"
@@ -33,6 +35,8 @@
 #include "render/ft_render_resources.h"
 
 enum { SEATS=12, MAX_MESH=4096, MAX_PAGE=256, MAX_OBJECT=8192, WORDS=4194304 };
+_Static_assert(sizeof(g_sim_saved_car_command_sets) == SEATS * sizeof(FtActiveCarSavedCommandSet),
+               "Every driver needs a separate saved command set");
 extern FtSimCar *g_car_state_base;
 extern int32_t g_race_has_obstacles;
 extern int32_t g_sim_active_car_count, g_race_participant_start_order[SEATS];

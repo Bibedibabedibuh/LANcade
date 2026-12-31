@@ -1,9 +1,8 @@
 import {botLevels as levels} from '../bot-levels.js'
 import {scaledArt,colors,sparkle,random} from './art.js'
 import {tileArt} from './tile-sets.js'
-import {tileDetail} from '../personal-preview.js'
 import {roomForCaption,matchBadges} from './feedback.js'
-import {MAX_STOP,LOSS_MS,popAt,RISK_MS,RESCUE_MS} from './rules.js'
+import {LOSS_MS,LAND_MS,popAt,revealAt,RISK_MS,RESCUE_MS} from './rules.js'
 export {LOSS_MS}
 export {levels}
 
@@ -93,7 +92,7 @@ function rail(w,metal,style){
   return canvas
 }
 
-function barrier(g,b,offset,m,t,px,style){
+function barrier(g,b,offset,m,t,px,style,tile){
   const metal=b.type===8,w=b.w*100
   const x=b.i%6*100
   let y=Math.floor(b.i/6)*100-offset
@@ -105,12 +104,7 @@ function barrier(g,b,offset,m,t,px,style){
   g.save();g.translate(x,y)
   for(let row=b.h-1;row>=0;row--){
     g.save();g.translate(0,-100*row)
-    if(!row&&active&&m.kind==='pop')g.globalAlpha=.55+.4*Math.cos(16*t)
     g.drawImage(plate,0,0,w,100)
-    if(active&&m.kind==='pop'){
-      if(!metal)for(const dx of [-24,10])box(g,w/2+dx,31,14,33,7,'#78ffd3')
-      if(!row)box(g,10,10,w-20,80,8,'#cfffff88')
-    }
     g.restore()
   }
   // Join layers visually so two separate attacks can be told apart.
@@ -120,6 +114,49 @@ function barrier(g,b,offset,m,t,px,style){
       box(g,xx-14,seam-36,28,66,8,'#171632')
       box(g,xx-10,seam-32,20,58,5,trim)
       for(const dy of [-23,9])box(g,xx-6,seam+dy,12,10,4,'#495880')
+    }
+  }
+  if(active&&m.kind==='pop'){
+    const elapsed=m.duration-m.left
+    const flash=elapsed<m.flash
+    const glow=reduced.matches ? .35 : .36+.25*Math.cos(elapsed*.018)
+    for(let row=0;row<b.h;row++){
+      const top=-100*row
+      if(flash){
+        g.globalAlpha=glow
+        box(g,3,3+top,w-6,94,12,'#fff')
+        g.globalAlpha=1
+        continue
+      }
+      // The server sweeps across the entire board from right to left.
+      // A zero removes the cover to expose the intact plate underneath.
+      const left=m.indices.indexOf(b.i-row*6)-m.count
+      for(let col=0;col<b.w;col++){
+        const x=col*100,n=left-col
+        const color=m.revealed[n]
+        if(color){
+          if(color!=='0'){
+            box(g,x,top,100,100,0,'#0a0c28')
+            g.drawImage(tile(+color),x,top,100,100)
+          }
+          const age=elapsed-revealAt(m,n)
+          if(age<100&&!reduced.matches){
+            g.globalAlpha=.5*(1-age/100)
+            box(g,x+3,top+3,94,94,12,'#fff')
+            g.globalAlpha=1
+          }
+          continue
+        }
+        const next=n===m.revealed.length
+        box(g,x+1,top+1,98,98,10,next?'#fff':trim)
+        box(g,x+5,top+6,90,90,8,metal?'#572e38':'#263962')
+        box(g,x+9,top+10,82,73,6,metal?'#a4562d':'#50699f')
+        box(g,x+12,top+11,76,5,2,trim)
+        const mark=next?'#fff':metal?'#ffda67':'#a2e8ff'
+        if(row){
+          for(const dy of [33,52])box(g,x+26,top+dy,48,10,3,mark)
+        }else sparkle(g,x+50,top+48,next?30:20,mark)
+      }
     }
   }
   g.restore()
@@ -364,14 +401,6 @@ function grid(g,pref,offset,paths=boardGrid){
   g.restore()
 }
 
-// The shared overlays for Neon and Pixel are still used by Brickstorm.
-const symbolsOnly={symbols:true}
-function symbol(g,pref,x,y,size,id){
-  if(!pref.symbols)return
-  if(pref.block)tileDetail(g,symbolsOnly,x+size*.51,y+size*.51,size*.5,id)
-  else tileDetail(g,symbolsOnly,x,y,size,id)
-}
-
 // Show the player's actual tile, grid and cursor choices without starting a board.
 export function drawPreview(canvas,pref){
   const g=canvas.getContext('2d')
@@ -389,7 +418,6 @@ export function drawPreview(canvas,pref){
     if(!id)continue
     const x=i%6*100,y=i<6?100:200
     g.drawImage(tileArt(id,pref.block,100*scale),x,y,100,100)
-    symbol(g,pref,x,y,100,id)
   }
   cursor(g,pref,202,102)
   g.restore()
@@ -441,6 +469,7 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null,mark
     if(m.kind!=='hover')for(let n=m.cleared??0;n<m.indices.length;n++)moving[m.indices[n]]=m
   }
   const jump=lost?Array(6).fill(0):bounce(p,now,moving)
+  const settle=!lost&&!reduced.matches&&p.impact?Math.max(0,p.impact.left-age)/LAND_MS:0
   const remaining=m=>Math.max(0,m.left-age)/m.duration
   const cleared=loss>=LOSS_MS
   for(let i=0;!cleared&&i<78;i++){
@@ -471,8 +500,9 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null,mark
     }
     if(i>=72)g.globalAlpha=.54
     if(lost){g.save();tumble(g,i,loss,false)}
-    g.drawImage(tile(id),x,y,s,s)
-    symbol(g,pref,x,y,s,id)
+    const squash=settle&&(!m||m.kind==='land')&&p.impact.indices.includes(i)?
+      13*settle*Math.sin((1-settle)*Math.PI*2):0
+    g.drawImage(tile(id),x,y+squash,s,s-squash)
     if(lost)g.restore()
     g.globalAlpha=1
     if(m?.kind==='pop'){
@@ -502,23 +532,12 @@ export function draw(canvas,p,now,age,main,loss=p.out&&!p.quit?LOSS_MS:null,mark
     if(lost)tumble(g,block.i,loss,true)
     const m=moving[block.i]
     const dy=m?0:Math.max(...jump.slice(block.i%6,block.i%6+block.w))
-    barrier(g,block,offset+dy,m,m?remaining(m):0,px,pref.block)
-    if(m?.revealed){
-      const start=m.indices.indexOf(block.i)-m.count
-      for(let x=0;x<block.w;x++){
-        const color=m.revealed[start+x]
-        if(+color){
-          const xx=(block.i%6+x)*100,yy=Math.floor(block.i/6)*100-offset
-          g.drawImage(tile(+color),xx,yy,100,100)
-          symbol(g,pref,xx,yy,100,+color)
-        }
-      }
-    }
+    barrier(g,block,offset+dy,m,m?remaining(m):0,px,pref.block,tile)
     g.restore()
   }
   g.fillStyle='#08051b99';g.fillRect(0,1200,600,40)
   if(!lost&&p.freeze){
-    g.fillStyle='#6bf5ff';g.fillRect(0,1200,600*p.freeze/MAX_STOP,12)
+    g.fillStyle='#6bf5ff';g.fillRect(0,1200,600*p.freeze/Math.max(p.freeze,p.stopPeak??0),12)
   }
   if(!lost&&p.danger){
     g.save()

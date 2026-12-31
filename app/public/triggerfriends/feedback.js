@@ -8,7 +8,7 @@ export function sector(c,blocks,p,angle,spread,range,px,radial=false,grenade){
   c.save();c.translate(p.x,p.y)
   function ray(a){
     const u=Math.cos(a),v=Math.sin(a)
-    const r=trace(blocks,p.x,p.y,u,v,range)
+    const r=grenade===9?range:trace(blocks,p.x,p.y,u,v,range)
     return [r*u,r*v]
   }
   c.beginPath()

@@ -13,7 +13,7 @@ import {titles} from './standings.js'
 import {$,node,playerName,label} from './ui.js'
 import {watch,resetWatch} from './watch.js'
 import {report,stopReport} from './report.js'
-import {collectLight,clearFlights} from './effects.js'
+import {collectLight,clearFlights,prepareDuel,cancelViewChange,fadeIn} from './effects.js'
 import {attackSignals,clearAttack,showAttack} from './attacks.js'
 import {localDiagnostics} from './latency.js'
 
@@ -410,6 +410,7 @@ function settleDuel(){
   return solo
 }
 function layout(){
+  cancelViewChange()
   finale=isFinal()
   $('arena').classList.toggle('finale',finale)
   const list=state.players.filter(p=>p.id!==focusId&&(!finale||state.finalists.includes(p.id)))
@@ -466,7 +467,8 @@ function update(){
   const target=player(main.target),team=o.goal==='team',me=controllable()
   for(const p of players)p.loss=p.out?Math.min(1,(elapsed-p.eliminated)/900):0
   if(prior.id===you&&!prior.out&&main.out){stop();aimLaser(null);watchAt=performance.now()+1050}
-  if(watchAt&&performance.now()>=watchAt){watching=true;watchAt=null}
+  const enterWatch=watchAt&&performance.now()>=watchAt
+  if(enterWatch){watching=true;watchAt=null}
   if(state.sudden&&!wasSudden){announce('SUDDEN DEATH');wasSudden=true;tone(43,0,.7,.06,'square')}
   const t=seconds(o.minutes*60000-Math.max(0,elapsed)),count=Math.max(0,seconds(-elapsed))
   if(lastCount!==count&&(count||lastCount>0))countdown(count)
@@ -475,6 +477,8 @@ function update(){
   $('timer').classList.toggle('sudden',state.sudden)
   label($('round'),watching?'Live':(main.id!==you?'Zuschauen':'Runde '+state.round)+(team?' · '+teamName[main.team]:''))
   const active=players.filter(p=>!p.out)
+  const enterDuel=!finale&&isFinal()&&!watching&&active.length===2
+    ?prepareDuel(portrait.matches):null
   if(isFinal()!==finale)layout()
   const solo=settleDuel()
   const duel=active.length===2&&!!state.finalists
@@ -512,6 +516,7 @@ function update(){
   if(watching){
     clearAttack()
     watch(state,focus)
+    if(enterWatch)fadeIn($('spectator'))
     return
   }
   $('counter').hidden=!incoming||main.out
@@ -574,7 +579,9 @@ function update(){
   if(o.rules==='storm')main.inventory.forEach((v,i)=>{
     const b=$('slots').children[i]
     b.disabled=!me||!v
-    b.classList.toggle('attack',!!v&&!selfPowers.includes(v))
+    const buff=!!v&&selfPowers.includes(v)
+    b.classList.toggle('attack',!!v&&!buff)
+    b.classList.toggle('buff',buff)
     const earned=main.pickup?.slots.indexOf(i)
     b.classList.toggle('charged',earned>=0&&found[earned]===v)
     b.title=powers[v]||'Platz frei'
@@ -623,6 +630,7 @@ function update(){
     label(score,p.out?'Aus':finale?p.score.toLocaleString('de-DE')+(p.fever?' · 2×':''):p.effects.Schutz?'◷ '+seconds(p.effects.Schutz)+'s':p.score)
     draw(c,p)
   }
+  enterDuel?.()
 }
 function focus(id){
   watchAt=null;focusId=id;main=player(id)

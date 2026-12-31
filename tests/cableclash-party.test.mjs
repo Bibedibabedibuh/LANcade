@@ -143,6 +143,7 @@ test('Lag betrifft nur den Sammler, Overclock alle anderen für genau fünf Seku
   s.food.set(move(s,a.body[0],a.dir),{power:'clock',value:0})
   advance(s,200)
   assert.equal(a.clock,0)
+  assert.equal(a.boostOthersUntil,5200)
   for(const b of others){
     assert.equal(b.clock,5200)
     assert.equal(b.interval,160)

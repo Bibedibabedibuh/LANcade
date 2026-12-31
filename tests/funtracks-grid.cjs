@@ -329,7 +329,7 @@ async function run(){
   await Promise.all(frames.map(f=>key(f,'keyup','KeyW')))
   if(process.env.LC_FT_SHOTS)await pages[0].screenshot({path:'out/funtracks/grid'+count+'.png'})
   await Promise.all(frames.map(f=>f.locator('#retire').click()))
-  await h.click('#skipReport')
+  // An all-DNF grid goes straight to the final standings without bonuses.
   await Promise.all(frames.map(f=>f.waitForSelector('#reportBack')))
   await h.click('#details')
   assert.equal(await h.locator('#statistics tbody tr').count(),count)

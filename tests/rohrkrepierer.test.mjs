@@ -9,7 +9,7 @@ import {camera} from '../app/public/rohrkrepierer/camera.js'
 import {backdrop} from '../app/public/rohrkrepierer/paint.js'
 import {W,H,bed,ranked,ground,surface,drops,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,weapons,inventory} from '../app/public/rohrkrepierer/rules.js'
 import {PartySeries} from '../app/series.mjs'
-import {RELOAD,HZ,TELEPORT,tiers,rarity,pickDrop,remoteShot,lead,LIVES,TEAMS,ROULETTE,charge,chargePreview} from '../app/public/rohrkrepierer/rules.js'
+import {HZ,TELEPORT,tiers,rarity,pickDrop,remoteShot,lead,LIVES,TEAMS,ROULETTE,charge,chargePreview} from '../app/public/rohrkrepierer/rules.js'
 import {honors} from '../app/presentation.mjs'
 import {roundAwards} from '../app/games/rohrkrepierer/awards.mjs'
 
@@ -72,7 +72,8 @@ test('Eingaben aller Menschen, Stale Messages und Tickgrenzen',()=>{
   assert.equal(g.shots.length,12)
   const p=g.players[0]
   act(g,p,'down');act(g,p,'up')
-  assert.equal(p.shots,1)
+  assert.equal(p.shots,2)
+  assert.equal(g.shots.length,13)
   for(let i=0;i<32;i++)tick(g)
   assert.equal(p.dir,0)
 })
@@ -344,7 +345,6 @@ test('100 überlappende Drillinge · erst nach dem letzten Fragment und nur die 
       return b.id
     }
     const old=fire()
-    g.tick=p.lock
     const id=fire()
     assert.equal(g.shots.length,6)
     for(const [k,b] of g.shots.entries())Object.assign(b,{x:1000+120*k,y:k===1||k===5?180:299,vx:0,vy:150})
@@ -511,8 +511,6 @@ test('Kartenbreite, langsame Fahrt, Aufladung und Korrekturschuss',()=>{
   assert.ok(p.x-x>10&&p.x-x<g.L*.7)
   act(g,p,'up')
   assert.equal(p.power,50)
-  assert.equal(p.lock-g.tick,192)
-  while(g.tick<p.lock)tick(g)
   act(g,p,'down');act(g,p,'up')
   assert.equal(g.shots.at(-1).power,50)
 })
@@ -532,7 +530,6 @@ test('Überfahren sammelt auch bei belegtem Platz 5, Fahrt ist zehn Prozent lang
     p.weapon=w
     act(g,p,'down');act(g,p,'up')
     assert.equal(g.shots.at(-1).w,w)
-    advance(g,RELOAD)
   }
   assert.equal(p.special,TELEPORT)
   assert.deepEqual(p.reserve,[])
@@ -543,6 +540,11 @@ test('Kamera behält den Zoom, fasst aktive Panzer ein und verschiebt den Himmel
   const cam=camera({width:600,height:90,getContext:()=>c})
   const draw=()=>{cam.update(g,p,null,g.tick,1/60,false);return {...cam.view}}
   const initial=draw()
+  cam.fit();assert.equal(draw().w,W)
+  cam.fit();const framed=draw()
+  assert.ok(framed.w<W&&framed.w>initial.w)
+  for(const q of g.players)assert.ok(q.x>=framed.x&&q.x<=framed.x+framed.w)
+  cam.fit();assert.deepEqual(draw(),initial)
   cam.zoom(-120)
   const near=draw()
   assert.ok(near.w<initial.w)
@@ -635,7 +637,7 @@ function impactScene(w,x=1200){
 }
 function advance(g,n){for(let i=0;i<n;i++)tick(g)}
 
-test('Wind bleibt die ganze Runde konstant, Schild ist unabhängig vom Nachladen',()=>{
+test('Wind bleibt die ganze Runde konstant, Schild behält seine eigene Wartezeit',()=>{
   for(const wind of [0,2,5,8]){
     const g=match(seats(2),{wind},wind+42),[p]=g.players,v=g.wind
     assert.ok(wind?Math.abs(v)>0&&Math.abs(v)<=wind:v===0)
@@ -714,35 +716,26 @@ test('Raum · abgefangener Schaden bleibt privat und verschwindet nach 650 ms',(
   }finally{room.close()}
 })
 
-test('Alle Waffen sperren das Aufladen bis zum Nachladeende, auch nach einem Wechsel',()=>{
+test('Jede Waffe erlaubt im selben Tick den Folgeschuss und erneutes Aufladen',()=>{
   for(const w of [0,1,2,3,TELEPORT,...drops]){
-    const g=start(2),p=g.players[0],x=p.x
-    g.dropAt=Infinity
+    const g=start(2),p=g.players[0]
     p.weapon=w
     if(w>=4)p.special=w
-    act(g,p,'down');act(g,p,'up')
-    assert.equal(p.lock,g.tick+192)
-    const send=(action,adjust=false,tick=g.tick)=>input(g,p,{seq:p.seq+1,tick,weapon:1,angle:73,dir:1,power:74,action,adjust})
-    act(g,p,'down')
-    assert.equal(p.since,null)
-    send('down')
-    assert.equal(p.since,null)
-    for(let i=0;i<48;i++){if(i%10===0)send();tick(g)}
+    if(w===TELEPORT)act(g,p,'teleport',1200)
+    else{act(g,p,'down');act(g,p,'up')}
+    assert.equal(p.shots,1)
+    const send=action=>input(g,p,{seq:p.seq+1,tick:g.tick,weapon:1,angle:73,dir:1,power:68,action})
+    send('down');send('up')
+    assert.equal(p.shots,2)
+    assert.equal(g.shots.at(-1).power,68)
     send('up')
-    assert.equal(p.power,68);assert.equal(p.angle,73);assert.ok(p.x>x)
-    send(undefined,true)
-    advance(g,RELOAD-49)
+    assert.equal(p.shots,2)
     send('down')
-    assert.equal(p.since,null)
-    tick(g)
+    assert.equal(p.since,g.tick)
+    g.tick+=48
     send('up')
-    send('down',false,g.tick-1)
-    assert.equal(p.since,null)
-    assert.equal(p.shots,1);assert.equal(p.power,74)
-    send('down')
-    assert.equal(p.since,p.lock)
-    send('up')
-    assert.equal(p.shots,2);assert.equal(g.shots.at(-1).power,74)
+    assert.equal(p.shots,3)
+    assert.equal(g.shots.at(-1).power,50)
   }
 })
 
@@ -841,10 +834,10 @@ test('Fadenkreuz · Server prüft Landeplatz, Inventar und beide Zeitstempel vor
   assert.equal(p.x,600);assert.equal(p.shots,0);assert.equal(p.special,TELEPORT)
   assert.equal(g.events.length,0)
   confirm(1450)
-  assert.deepEqual([p.x,p.y,p.shots,p.lock,p.special,p.weapon,p.since],[1450,300,1,3+RELOAD,null,0,null])
+  assert.deepEqual([p.x,p.y,p.shots,p.lock,p.special,p.weapon,p.since],[1450,300,1,3,null,0,null])
   assert.equal(g.events.at(-1).type,'warp')
   assert.equal(g.shots.length,0)
-  g.tick=p.lock;confirm(1700)
+  confirm(1700)
   assert.equal(p.x,1450)
   const seq=q.seq+1
   input(g,q,{seq,dir:0,angle:128,power:68,tick:g.tick,weapon:TELEPORT,action:'teleport',targetX:1450})
@@ -962,7 +955,7 @@ test('Alle elf Paketinhalte können genau einmal benutzt werden',()=>{
     assert.deepEqual(inventory(p),[TELEPORT])
     assert.equal(p.weapon,0)
     assert.equal(g.shots[0].w,w)
-    assert.ok(Number.isFinite(g.shots[0].vx)&&p.lock===g.tick+RELOAD)
+    assert.ok(Number.isFinite(g.shots[0].vx)&&p.lock<=g.tick)
     advance(g,60)
     input(g,p,{...cmd,tick:g.tick,seq:3,action:'down'})
     assert.equal(p.since,null)
@@ -1002,9 +995,6 @@ test('Kein Panzersprung, freie Waffenwahl mit Duplikaten und gesperrtem Fremdbes
   assert.equal(g.shots[0].w,STRIKE)
   assert.equal(p.weapon,STRIKE)
   assert.deepEqual(inventory(p),[SHEEP,BANANA,STRIKE])
-  send(BANANA,'down');send(BANANA,'up')
-  assert.deepEqual(inventory(p),[SHEEP,BANANA,STRIKE])
-  advance(g,RELOAD)
   send(BANANA,'down');send(BANANA,'up')
   assert.deepEqual(inventory(p),[SHEEP,STRIKE])
   send(BANANA,'down')

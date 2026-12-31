@@ -1,4 +1,4 @@
-import {cameraWheel,cameraStep,inFrame} from '../app/public/triggerfriends/camera.js'
+import {cameraWheel,cameraStep,inFrame,wheelSlot} from '../app/public/triggerfriends/camera.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
@@ -207,7 +207,7 @@ test('Shop · prevent invalid or late orders, preserve survivors, rebuy after de
   assert.equal(a.cash,200);assert.equal(a.armor,100)
   command(s,b,{action:'buy10'})
   run(s,600)
-  command(s,a,{action:'buy10'});assert.equal(a.cash,200)
+  command(s,a,{action:'buy10',tick:s.liveAt-1});assert.equal(a.cash,200)
   b.alive=false;run(s,181);assert.equal(b.guns[0].k,11);assert.equal(a.armor,100)
   command(s,b,{action:'rebuy'});assert.deepEqual(b.utility,[10])
   command(s,a,{action:'quick'});assert(a.guns[1]);assert(a.cash>=0)
@@ -355,9 +355,15 @@ test('HUD transitions belong only to the same watched player and round',()=>{
   assert.deepEqual(hudHistory(second,snap(65,1,'alpha',2),memory),{})
 })
 
-test('Kamera · Mausrad zoomt, Umschalt neigt auch bei horizontalen Radereignissen',()=>{
+test('Mausrad wechselt belegte Slots, Strg zoomt, Umschalt neigt auch bei horizontalen Radereignissen',()=>{
   const v={scale:1,targetPitch:23.55,pitch:23.55,last:0}
   cameraWheel(v,{deltaY:-120},800)
+  assert.equal(v.scale,1)
+  assert.equal(wheelSlot({guns:[{},null,{}],slot:0},120),'slot2')
+  assert.equal(wheelSlot({guns:[{},{},{}],slot:0},-120),'slot2')
+  assert.equal(wheelSlot({bag:[[],[],[]],index:2},120),'slot0')
+  assert.equal(wheelSlot({bag:[[]],index:0},120),'')
+  cameraWheel(v,{deltaY:-120,ctrlKey:true},800)
   assert.equal(Math.round(v.scale*100),114)
   cameraWheel(v,{deltaX:120,deltaY:0,shiftKey:true},800)
   assert.equal(v.targetPitch,20.55)
@@ -366,10 +372,10 @@ test('Kamera · Mausrad zoomt, Umschalt neigt auch bei horizontalen Radereigniss
   for(let i=0;i<8;i++)cameraWheel(v,{shiftKey:true,deltaY:250},800)
   cameraStep(v,32,true)
   assert.equal(v.pitch,0)
-  cameraWheel(v,{deltaY:-2000},800)
+  cameraWheel(v,{deltaY:-2000,ctrlKey:true},800)
   assert.equal(v.scale,1.98)
   assert(!inFrame({x:0,y:0,cameraScale:v.scale},{x:0,y:4},24))
-  cameraWheel(v,{deltaY:2000},800)
+  cameraWheel(v,{deltaY:2000,ctrlKey:true},800)
   assert.equal(v.scale,1)
   assert(inFrame({x:0,y:0,cameraScale:v.scale},{x:0,y:4},24))
 })

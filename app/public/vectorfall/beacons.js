@@ -98,8 +98,9 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
     }
   },432,88)
   numbers.magFilter=T.LinearFilter
+  const shieldHit=new T.Vector4()
   const blend=new T.ShaderMaterial({
-    uniforms:{uptake,numbers:{value:numbers},debris:{value:atlas},exhaust:{value:flame.map},jetOpacity:opacity,drivePulse:drive},
+    uniforms:{shieldHit:{value:shieldHit},uptake,numbers:{value:numbers},debris:{value:atlas},exhaust:{value:flame.map},jetOpacity:opacity,drivePulse:drive},
     vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false,
     // Premultiplied stream: emissive quads add light, smoke also absorbs it.
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,forceSinglePass:true,
@@ -117,6 +118,7 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
     fragmentShader:`
       uniform sampler2D exhaust,debris,numbers;
       uniform float jetOpacity,drivePulse;
+      uniform vec4 shieldHit;
       uniform vec4 uptake;
       varying vec2 coord;
       varying vec3 power;
@@ -135,6 +137,26 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
           float strength=coord.x<.5 ? (.66+.23*boost-.36*brake)*(1.12-.46*coord.y)
             : 1.08+.22*boost+.24*brake;
           gl_FragColor=vec4(colour,texel.a*jetOpacity*strength*weight);
+        }else if(coord.x>29.5){
+          // Project a hex lattice onto a convex shell. The impact travels
+          // from the actual contact point and the cells fail independently.
+          vec2 q=coord-vec2(31.,0.);
+          float t=shieldHit.z;
+          float d=distance(q,shieldHit.xy);
+          q+=.14*(q-shieldHit.xy)*exp2(-7.*d*d)*(1.-t);
+          float r=dot(q,q);
+          vec2 p=q*vec2(6.6,4.0)*(1.+.32*r);
+          vec2 size=vec2(1.,1.732);
+          vec2 a=mod(p,size)-.5*size,b=mod(p+.5*size,size)-.5*size;
+          vec2 h=dot(a,a)<dot(b,b)?a:b;
+          float line=max(abs(h.x),dot(abs(h),vec2(.5,.866)));
+          float crack=smoothstep(.435,.49,line);
+          float seed=fract(dot(p-h,vec2(.73,.391)));
+          float front=exp2(-48.*pow(abs(d-2.2*t),2.));
+          float edge=smoothstep(.58,.98,r);
+          float mask=(1.-smoothstep(.95,1.,r))*(1.-smoothstep(.42+seed*.38,.62+seed*.38,t));
+          vec3 hue=mix(power,vec3(1.),min(1.,front+t*.46));
+          gl_FragColor=vec4(hue,mask*shieldHit.w*(.035+.31*crack+.39*edge+.41*front));
         }else if(coord.x>25.5){
           vec2 q=coord-vec2(27.,0.);
           float r=dot(q,q);
@@ -255,13 +277,13 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
   }
   // A pair of cross sections on the banked deck. Tight ribbons use the
   // centre of the bloom kernel, wider pools use its full longitudinal fade.
-  function deck(z0,x0,z1,x1,w0,w1,tint,gain,fade=.95){
+  function deck(z0,x0,z1,x1,w0,w1,tint,gain,fade=.95,y0=.075,y1=.075){
     if(z0>d+range||z1<d-5||gain<=0||stream.count-halos>=limit-16)return
     const first=stream.count++*4
     color.set(tint).multiplyScalar(Math.min(1,gain)*clamp((range-z0+d)/18,0,1))
     for(let i=0;i<4;i++){
       const j=first+i,side=i===1||i===2?1:-1,far=i>1
-      position(far?z1:z0,(far?x1:x0)+side*(far?w1:w0)*.5,.075).toArray(stream.pos,j*3)
+      position(far?z1:z0,(far?x1:x0)+side*(far?w1:w0)*.5,far?y1:y0).toArray(stream.pos,j*3)
       stream.uv[2*j]=3+side;stream.uv[2*j+1]=far?fade:-fade
       stream.shade[j*3]=255*color.r;stream.shade[j*3+1]=255*color.g;stream.shade[j*3+2]=255*color.b
     }
@@ -291,6 +313,10 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
       stream.uv[2*j]=slot+span*u;stream.uv[2*j+1]=v
       stream.shade[j*3]=255*color.r;stream.shade[j*3+1]=255*color.g;stream.shade[j*3+2]=255*color.b
     }
+  }
+  function shell(z,x,y,side,top,phase,weight,tint){
+    shieldHit.set(side*.76,top*.68,phase,weight)
+    mist(z,x,y,4.77,3.04,0,tint,1,31)
   }
   function spark(z,x,y,w,h,angle,tint,gain){
     mist(z,x,y,w,h,angle,tint,gain,19)
@@ -346,7 +372,7 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
     color.set(tint)
     uptake.value.set(color.r,color.g,color.b,gain)
   }
-  function exhaust(jet,pulse){
+  function exhaust(jet,pulse,loss,scar,flicker=0){
     if(!jet.visible)return
     jet.updateWorldMatrix(true,false)
     const geo=jet.geometry,n=geo.drawRange.count/6*4,first=stream.count*4
@@ -354,7 +380,19 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
     for(let i=0;i<n;i++){
       p.fromBufferAttribute(geo.attributes.position,i).applyMatrix4(jet.matrixWorld)
       p.toArray(stream.pos,3*(first+i))
-      stream.shade[(first+i)*3]=geo.attributes.color.array[i*3]
+      let strength=1
+      if(loss){
+        const engines=jet.userData.engines
+        const nozzle=i<8*engines?Math.floor(i/8):Math.floor(i/4)%engines
+        const cut=engines===1 ? .79 : nozzle===Number(loss.dir>0) ? .48 : .82
+        strength=clamp((cut-loss.u)*9,0,1)*(.72+.28*Math.cos(loss.t*1.78+nozzle*2))
+      }
+      if(scar&&flicker){
+        const engines=jet.userData.engines
+        const nozzle=i<8*engines?Math.floor(i/8):Math.floor(i/4)%engines
+        if(engines===1||nozzle===Number(scar.side>0))strength*=1-flicker
+      }
+      stream.shade[(first+i)*3]=geo.attributes.color.array[i*3]*strength
       stream.uv[2*(first+i)]=geo.attributes.uv.getX(i)
       stream.uv[2*(first+i)+1]=geo.attributes.uv.getY(i)
     }
@@ -393,6 +431,6 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
     mesh.visible=n>0
     buffers?.publish(mesh,stream.count*4)
   }
-  return {begin,spread,deck,sprite,beam,mist,spark,amount,cell,flash,transfer,exhaust,finish,dispose(){buffers?.close();numbers.dispose();atlas.dispose();blend.dispose()}}
+  return {begin,spread,deck,sprite,beam,mist,spark,shell,amount,cell,flash,transfer,exhaust,finish,dispose(){buffers?.close();numbers.dispose();atlas.dispose();blend.dispose()}}
 }
 

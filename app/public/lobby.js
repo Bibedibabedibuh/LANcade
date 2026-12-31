@@ -179,6 +179,12 @@ const party=window.PARTY={
   },
   keys:window.LANcadeKeys,
   get session(){return !!state?.series},
+  get roundResult(){
+    const series=state?.series
+    if(series?.phase!=='result'||series.list[series.round]!==game||!series.roundResult)return
+    return {result:watching?null:series.roundResult.find(row=>row.id===me?.id),
+      next:titles[series.list[series.round+1]]}
+  },
   get name(){return me?.name},get host(){return game?!!me&&!watching&&state?.active[game]?.leaderId===me.id:me?.host},
   get url(){
     if(state?.hostingMode==='internet')return 'https://'+state.externalHost+'/'+(game?'?spiel='+game:'')
@@ -412,6 +418,8 @@ function render(){
     if(!shared)toast('Der Spielraum wurde geschlossen.')
   }
   if(state.series){
+    if(party.roundResult)roomView?.frame.contentWindow?.dispatchEvent(
+      new roomView.frame.contentWindow.Event('lancadeseriesresult'))
     const watchInvite=pending&&state.active[pending]&&new URLSearchParams(location.search).get('zuschauen')==='1'
     const invited=pending
     pending=null
@@ -642,8 +650,8 @@ function renderReadiness(){
     }
   }
   readyPart('readyStatus').title=names.textContent
+  label(button,mine.ready?'Bereit':'Nicht bereit')
   button.setAttribute('aria-pressed',String(mine.ready))
-  label(button,mine.ready?'✓ Bereit':'Bereit')
   button.title=mine.ready?'Bereit zurücknehmen':'Ich bin bereit'
 }
 readyPart('readyToggle').onclick=()=>{

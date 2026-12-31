@@ -1,3 +1,5 @@
+import {CURSOR_DELAY,CURSOR_REPEAT} from './rules.js'
+
 // Standard Gamepad API layout. Hysteresis keeps a stick near the dead zone
 // from restarting key repeat. Give the D-pad priority over analog drift.
 function digitalDirection(down){
@@ -64,10 +66,11 @@ export function createGamepad({press,release,connected}){
       for(const action of current){
         if(!last.has(action)){
           press(action)
-          if(action===next)repeatAt=now+(mode==='play'||mode==='practice'?120:310)
+          if(action===next)repeatAt=now+(mode==='play'||mode==='practice'?CURSOR_DELAY:310)
         }else if(action===next&&repeatAt&&now>=repeatAt){
           press(action)
-          repeatAt=now+(mode==='play'||mode==='practice'?45:105)
+          // Carry the fractional frame at 60/120 Hz, without replaying a stall.
+          repeatAt=mode==='play'||mode==='practice'?Math.max(now,repeatAt+CURSOR_REPEAT):now+105
         }
       }
     }

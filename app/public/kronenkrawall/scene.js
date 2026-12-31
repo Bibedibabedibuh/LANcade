@@ -1,4 +1,5 @@
 import {C,MID,SIZE,tileSize,health,sites,towers,power,flightTime,releaseDelay} from './rules.js'
+import {firePool} from './balance-data.js'
 import {reach,minimum,weapon,entrances,strip,at,vacant,center,footprint,width,planMove} from './defense.js'
 import {grass,island,ocean,landmark,worldScale,troopBody} from './art.js'
 import {actor,building,fieldArt,flag,burning,combat,facing,prepareBattle,shellBall} from './motion.js'
@@ -280,12 +281,21 @@ export function scene(canvas,tr){
    bar(c,ox,oy-w*.8,site.hp/site.max,w*.8,gold)
    flag(c,ox+w*.42,oy,w*.8,s.players[site.owner]?.color||gold,time)
   }
+  const flames=new Set()
+  for(const fire of s.fires??[]){
+   const key=fire.x+fire.y*SIZE*2
+   if(fire.to!==opt.focus||flames.has(key))continue
+   flames.add(key)
+   const [x,y]=pos(fire.x,fire.y)
+   ring(c,x,y,z,firePool.radius,'#ff912b')
+   if(!reduced)burning(c,x,y,z*3,time+key)
+  }
   for(const field of s.fields??[]){
    if(field.to!==opt.focus||field.end<=s.t)continue
    const {radius}=spellStats(field.k,field.level)
    const [x,y]=pos(field.x,field.y),color=spellColors[field.k]
    ring(c,x,y,z,radius,color)
-   fieldArt(c,field.k,x,y,z,radius,Math.max(0,(s.t-field.start)*1000+now-received),reduced)
+   if(s.t>=field.start)fieldArt(c,field.k,x,y,z,radius,Math.max(0,(s.t-field.start)*1000+now-received),reduced)
   }
   const sprites=[]
   const busy=p?.base.some(b=>b.until&&!b.repair)
@@ -311,7 +321,7 @@ export function scene(canvas,tr){
     building(c,b,x,y,span,time,guns.get([p.i,origin.x,origin.y].join()),now,reduced,busy,links(b))
     c.restore()
     if(!b.k&&b.hp)flag(c,x+w*.33,y-w*.28,w*.49,p.color,time)
-    const max=health(b.k,b.l)*(!b.k&&!p.i&&s.settings.mode==='siege'?s.players.length:1)
+    const max=health(b.k,b.l)
     if(b.ice>s.t)tag(c,'❄ '+Math.ceil(b.ice-s.t)+'s',x,y-w*.63,'#abf7ff')
     if(b.until)tag(c,'⚒ '+Math.ceil(b.until-s.t)+'s',x,y,gold)
     else if((b.l>1||!b.k)&&(b.k!==16||opt.guard||opt.selected===b))tag(c,['','I','II','III','IV','V'][b.l],x,y+w*.18,gold,11)
@@ -371,7 +381,12 @@ export function scene(canvas,tr){
      ring(c,x,y,z,.78,on?'#fff5b0':gold)
      if(air)ellipse(c,x,y,z*.66,z*.31,'#1f2a1659')
     }])
-    sprites.push([depth,()=>championArt(c,owner,x,y,z,face,reduced||frozen?0:time,walk,phase)])
+    sprites.push([depth,()=>{
+     c.save()
+     if(u.gear===3)c.globalAlpha*=.45
+     championArt(c,owner,x,y,z,face,reduced||frozen?0:time,walk,phase)
+     c.restore()
+    }])
     sprites.push([depth+z*2,()=>{
      if(frozen)ellipse(c,x,(top+bottom)/2,body.width*scale*.43,(bottom-top)*.5,'#8eeeff88')
      bar(c,x,top,u.hp/u.max,Math.max(28,z*2.15),u.hp<u.max*.3?'#ff785f':'#a0f055')
@@ -388,13 +403,17 @@ export function scene(canvas,tr){
    for(let j=0;j<count;j++){
     const dx=count===2?j-.5:[0,-.84,.84,0][j]
     const dy=(count===1?0:count===2?j*.5-.25:[-.6,.15,.15,1][j])*row
-    sprites.push([depth+dy,()=>actor(c,u.k,x+dx*gap,y+dy,z,face,
-     reduced||frozen?0:time+j*143+u.id*57,walk,phase)])
+    sprites.push([depth+dy,()=>{
+     c.save()
+     if(u.gear===3)c.globalAlpha*=.45
+     actor(c,u.k,x+dx*gap,y+dy,z,face,reduced||frozen?0:time+j*143+u.id*57,walk,phase)
+     c.restore()
+    }])
    }
    sprites.push([depth+z,()=>{
     const top=y-body.top*scale-(count>1?row*.6:0),bottom=y-body.bottom*scale
     if(frozen)ellipse(c,x,(top+bottom)/2,radius,(bottom-top)*.6,'#8eeeff88')
-    tag(c,frozen?'❄ '+u.n:u.gear?(u.gear===1?'◆ ':'⚔ ')+u.n:u.n,x,top-11-z*.32,col,clamp(z*.29,10,14))
+    tag(c,frozen?'❄ '+u.n:u.gear?(u.gear===1?'◆ ':u.gear===3?'◌ ':'⚔ ')+u.n:u.n,x,top-11-z*.32,col,clamp(z*.29,10,14))
    }])
   }
   sprites.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw())

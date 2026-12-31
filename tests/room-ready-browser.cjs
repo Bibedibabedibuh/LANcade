@@ -31,6 +31,27 @@ async function enter(page,id){
   return frame
 }
 
+async function checkReadyButton(frame,pressed){
+  const button=frame.locator('#readyToggle[aria-pressed='+pressed+']')
+  await button.waitFor()
+  assert.equal(await button.textContent(),pressed?'Bereit':'Nicht bereit')
+  const style=await button.evaluate(el=>{
+    const css=getComputedStyle(el),icon=getComputedStyle(el,'::before')
+    return {fill:css.backgroundColor,text:css.color,border:css.borderTopColor,
+      icon:icon.content,outline:icon.borderTopWidth,outlineColor:icon.borderTopColor,checked:icon.clipPath!=='none',
+      fits:el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1}
+  })
+  assert.equal(style.fill,pressed?'rgb(112, 236, 156)':'rgb(255, 207, 97)')
+  assert.equal(style.text,pressed?'rgb(9, 42, 34)':'rgb(27, 41, 66)')
+  assert.equal(style.border,style.fill)
+  if(!pressed)assert.equal(style.outlineColor,style.text)
+  assert.equal(style.icon,'""')
+  assert.equal(style.outline,pressed?'0px':'2px')
+  assert.equal(style.checked,pressed)
+  assert.ok(style.fits)
+  assert.ok(await button.isEnabled())
+}
+
 async function allRooms(host,guest,count){
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(c=>c.dataset.game))
   assert.ok(new Set(ids).size>=25)
@@ -51,6 +72,14 @@ async function allRooms(host,guest,count){
       if(buttons.length)errors.push(id+' guest sees host actions: '+buttons.join(', '))
     }
     await guestControls()
+    await checkReadyButton(h,false)
+    await h.locator('#readyToggle').click()
+    await count(1)
+    await checkReadyButton(h,true)
+    await checkReadyButton(g,false)
+    await g.locator('#readyToggle').click()
+    await count(2)
+    await checkReadyButton(g,true)
     for(const frame of [h,g]){
       await frame.locator('.room-member.room-colored[data-room-ready]').first().waitFor()
       const fields=await frame.locator('.room-member.room-colored .room-name,.room-member.room-colored.room-name').evaluateAll(nodes=>
@@ -120,6 +149,7 @@ async function run(){
     for(const frame of [h,g])await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
     await h.locator('#room-page-2 .lc-bots [data-bot-action=add]').waitFor()
     assert.ok(await guest.frameLocator('#game iframe').locator('#readyAll').isHidden())
+    await checkReadyButton(g,false)
     assert.equal(await g.locator('.lc-start:visible,.lc-bots:visible').count(),0)
     if(id==='aimgott'){
       await sensitivity(h,'3.2')
@@ -133,6 +163,8 @@ async function run(){
     await h.locator('.lc-start:enabled:not([inert])').waitFor()
     await guest.frameLocator('#game iframe').locator('#readyToggle').click()
     await count(1)
+    await checkReadyButton(g,false)
+    await checkReadyButton(h,true)
     await h.locator('.lc-start:is(:disabled,[inert])').waitFor()
     assert.equal(await host.frameLocator('#game iframe').locator('#readyToggle').getAttribute('aria-pressed'),'true')
     await guest.frameLocator('#game iframe').locator('#readyToggle').click()

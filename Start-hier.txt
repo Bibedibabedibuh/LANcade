@@ -1,4 +1,4 @@
-LANcade 1.32.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+LANcade 1.33.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 25 Spiele mit bis zu zwölf Spielern auf Windows und Android
 
 LANcade TV für Beamer und Fernseher
@@ -381,12 +381,11 @@ noch fliegt. Pure Skill sperrt Fähigkeiten. Hardcore entfernt zusätzlich
 den Schild. Lücken beenden die Fahrt auch mit Schild. WebGL 2 erforderlich.
 
 SIEGEREHRUNG IN ALLEN 23 SPIELEN
-Nach den Platzierungen deckt „Weiter“ die Titel für alle im Raum auf.
-„Statistik“ zeigt die Spielwerte. Im freien Spiel kann die Raumleitung
-die Platzierungen überspringen oder direkt zum Endstand wechseln.
-Die Party-Session übernimmt den Endstand mit den spielinternen
-Bonuspunkten. Bleibt „Weiter“ 15 Sekunden unbenutzt, zeigt die Session
-den Endstand automatisch. Über „Zur Siegerehrung“ öffnest du ihn erneut.
+Alle Grundplätze erscheinen gemeinsam. Gewertete Boni folgen automatisch
+und zeigen Änderungen der Rangfolge. Bei reinen Ehrentiteln erscheint der
+Endstand direkt. „Deine Runde“ zeigt deinen Platz. „Alle Auszeichnungen“
+und „Statistik“ öffnen die Details. In der Party-Session zeigt der Endstand
+deine Session-Punkte, den Prio-Faktor und das nächste Spiel.
 
 EIGENE TASTEN
 Mit F2 oder „Tasten“ ein Spiel und dann „Tastatur“ oder „Gamepad“ wählen.
@@ -744,21 +743,25 @@ PANEL PANIC
    Außerhalb des Trainings bringt ein Treffer innerhalb von 2,5 Sekunden
    nach dem Anheben einer Reihe Extrapunkte. Je höher der Stapel,
    desto größer der Bonus.
-5. Im Battle Royale schickst du ab vier normalen Steinen einen Störblock
-   und ab acht mehrere. Ketten erzeugen bis zu zwölf Schichten.
+5. Im Battle Royale schickst du ab vier gleichzeitig gelösten Steinen
+   einen Störblock und ab acht mehrere. Blitze zählen zur Kombo mit.
+   Drei Blitze schicken zusätzlich einen Metallriegel, jeder weitere
+   einen mehr. Die Metallriegel landen nach den normalen Komboriegeln.
+   Ketten erzeugen einen Block mit bis zu zwölf Schichten.
    Über dem Feld siehst du, wie sich der Angriff aufbaut. Nach dem
    letzten Kettentreffer fallen die Riegel zeitversetzt ins Feld.
-   Treffer am Block lösen die unterste Schicht. Drei Schocksteine mit
-   Blitz schicken einen Metallriegel, jeder weitere Blitz im selben
-   Treffer einen zusätzlichen. Räume direkt am Riegel eine Gruppe ab,
-   um ihn zu öffnen.
+   Räume eine Gruppe direkt neben einem Block ab. Alle über Kanten
+   verbundenen Blöcke desselben Materials öffnen sich gemeinsam.
+   Jeder gibt seine unterste Schicht frei, beginnend unten rechts.
+   Ein Metallriegel trennt zwei Gruppen normaler Blöcke.
 6. Gold markiert dein Ziel, Rot deinen Angreifer. Scheidet dein Ziel aus,
    übernimmst du dessen Ziel. Im Finale siehst du beide Felder gleich
    groß. Nach einer Minute im Duell steigt das Tempo schneller.
    In Time Attack und Battle Royale kann der Host vor dem Start über
    „Handicap“ den automatischen Anstieg pro Spieler und Bot anpassen.
-7. Gefährdete Spalten hüpfen und die Musik wird schneller. Je nach
-   Spielstufe und Modus bleiben am Rand 0,4 bis 2,2 Sekunden zur Rettung.
+7. Gefährdete Spalten hüpfen und die Musik wird schneller. Am oberen Rand
+   hast du auf jeder Spielstufe 3 Sekunden zur Rettung. Im Training
+   läuft kein Countdown.
    Klicke zum Vergrößern auf ein kleines Gegnerfeld.
    Die Zeit läuft weiter.
 8. Mit „Weiter“ deckt ihr nach der Runde die Auszeichnungen auf.

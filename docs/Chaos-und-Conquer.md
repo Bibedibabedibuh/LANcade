@@ -149,6 +149,10 @@ Jede Anlage hat zu jedem Zeitpunkt höchstens einen Besitzer. Das Team erhält d
 
 **Beispiel.** Mira erreicht eine neutrale Fahrzeugfabrik eine halbe Sekunde vor Jo. Im freien Gefecht blockieren sie sich, solange beide im Kreis stehen. Im selben Team erhält Mira die Fahrzeugfabrik nach insgesamt 1,5 Sekunden. Verlässt sie den Kreis nach einer Sekunde, muss Jo noch eine Sekunde vor Ort bleiben. Sein Team erhält dann den Sektor und er den nächsten MG-Buggy.
 
+### Kartendetails
+
+Im [Vorher-nachher-Vergleich](chaos-conquer/stahlhafen-boden.html) kannst du die Texturen in allen drei Landschaften bei identischem Bildausschnitt vergleichen. In der Nahansicht zeichnet das Spiel den Boden in bis zu neun Kacheln mit bis zu 64 Texturpixeln pro Meter. Markierungen enden an Einmündungen. Schienenbefestigungen, Fahrspuren, Betonkanten, Sand, Gras und Schnee bleiben beim Schwenken an ihrer Position. Die Übersicht verwendet eine eigene Textur. Die befahrbaren Flächen, Deckung und Wegfindung bleiben dabei gleich.
+
 ### Armeezusammenstellung und Produktion
 
 ![Die fünf Gebäude und fünf Einheitentypen von Stahlhafen](chaos-conquer/stahlhafen-modelle.png)
@@ -181,7 +185,19 @@ Am Gebäude zeigen ein Symbol und ein geteilter Balken, was gerade entsteht und 
 
 Bei reduzierten Effekten bleiben die Erkennungsmerkmale und die Fortschrittsanzeige sichtbar. Die Maschinen halten ihre Position und der Funkenflug entfällt.
 
+**[Produktionsgeräusche mit Kamerafahrten](chaos-conquer/stahlhafen-werkstatt.webm)** · Die Hörprobe zeigt vorbereitete Auftragswechsel im Spiel. Für den Vergleich ist nur die Produktionsspur zu hören.
+
+Im Hauptquartier und in der Kaserne hörst du für Schützentrupps erst die Gewehrverschlüsse und dann die Stiefel auf der Rampe. Bei Flammenwerfern folgen auf das Füllen der Druckflaschen kurze Brennertests. Beim MG-Buggy wechselt die Werkstatt vom Schweißen zum Motorprobelauf, beim Reparaturwagen vom Druckluftschrauber zur Hydraulik. Die Panzerfabrik wechselt von der Presse zum Kettenlauf. Am Transportkran hörst du beim Anheben und Absenken die Seilwinde.
+
+Die Mischungsverhältnisse folgen dem Baufortschritt. Beim Scrollen wandert der Klang im Stereobild, beim Herauszoomen wird er leiser. Bis zu vier Anlagen sind gleichzeitig zu hören. Zerstörte und neutrale Gebäude sowie fertige Aufträge am Einheitenlimit bleiben stumm. Mit **Ton aus** verstummen auch die Maschinen.
+
 ### Bewegung und Kampf
+
+**[Bewegungsgeräusche aller fünf Einheitentypen anhören](chaos-conquer/stahlhafen-bewegung.webm)** · Die Hörprobe zeigt die Einheiten einzeln auf derselben Straße. Beim Kampfpanzer fährt die Kamera heraus und wieder heran. Für den Vergleich ist nur die Bewegungsspur eingeschaltet.
+
+Die drei Truppmitglieder laufen mit versetzten Schritten. Beim Flammenwerfer klappert das Tragegestell. Der MG-Buggy hat einen höher drehenden Motor als der Reparaturwagen, bei dem auf Unebenheiten Werkzeug scheppert. Beim Kampfpanzer schlägt jedes Kettenglied hörbar am Antriebsrad an.
+
+Schrittfolge, Motordrehzahl und Kettenlauf folgen der tatsächlichen Geschwindigkeit. Beim Scrollen wandert der Klang im Stereobild und beim Herauszoomen wird er leiser. Bis zu acht bewegte Verbände sind gleichzeitig im Vordergrund zu hören. Beim Halt, während einer Kranfahrt und bei ausbleibenden LAN-Daten blenden die Bewegungsgeräusche aus.
 
 Der Server berechnet die Wege mit A* auf vorberechneten, nach Fahrzeit gewichteten Rastern. Der Kartentest vergleicht von jedem Hauptquartier aus die Wege zu Kaserne, Fahrzeugfabrik und Panzerfabrik. Fußtrupps und Fahrzeuge haben getrennte Raster mit unterschiedlichem Randabstand. Straßen sind schneller. Ziele einer Gruppe verteilen sich auf benachbarte freie Felder. Für die ersten Tests bleiben Brücken intakt. Zerstörbare Brücken, zusätzliche Geschütze und gezielte Fahrertreffer kommen erst nach stabilen Wegfindungs- und Gefechtstests.
 

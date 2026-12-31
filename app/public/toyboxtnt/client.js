@@ -220,7 +220,7 @@ function results(){
   show.present({rows,report:state.report,host:host(),session:state.session,canAdvance:!party.watching,send,
     columns:['Siege','Summe','Treffer'],unit:'Siege',meta:state.friendly?'Freundschaftsspiel · Ohne Wertung':'3 Durchgänge',
     again:host()&&(()=>send({type:'start',seed:state.seed})),againLabel:state.friendly?'Teams prüfen':'Revanche',
-    back:host()?()=>send({type:'lobby'}):()=>party.back(),backLabel:host()?'Werkbank':'Zur Lobby',
+    back:host()?()=>send({type:'lobby'}):()=>party.back(),
     description:state.mode==='team'?descriptions.team:'Alleinsiege vor niedriger Rangsumme. Titel und Treffer verändern keinen Platz.',
     stats:box=>box.append(statistics(['Platz','Name','I','II','III','Siege','Summe','Bomben','Treffer','Selbst','Kette ≥3','Weiche','Knapp','Lasterpunkte'],
       rows.map(p=>({values:[p.rank,p.name,...p.rounds,p.wins,p.sum,p.laid,p.kills,p.self,p.chain,p.redirect,p.close,p.vicePoints]}))))})

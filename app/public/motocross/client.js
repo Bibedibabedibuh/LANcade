@@ -155,8 +155,8 @@ function report(){
     description:goals[mode]+' Jeder eindeutige Titel bringt 50 Bonuspunkte.',
     summary:()=>players.every(p=>p.dnf)?{label:'Runde beendet',name:'Kein Sieger',
       info:players.every(p=>p.noStart)?'Niemand hat die Startmarke erreicht.':'Nicht im Ziel'}:null,
-    again:host()&&(()=>send({type:'rematch',round:state.round})),againLabel:'Startplätze',
-    back:()=>party.back(),backLabel:'Zur Lobby',
+    again:host()&&(()=>send({type:'rematch',round:state.round})),againToLobby:true,
+    back:()=>party.back(),
     stats:(box,rows)=>{
       if(state.tip&&tipsEnabled()){
         const {cause,count,ramp}=state.tip

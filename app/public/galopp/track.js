@@ -1,8 +1,8 @@
 import { drawHorse, silkColor, tile, stridePhase } from './sprites.js'
 import { clearsJump, jumpGrade } from './jump.js'
-import { distanceAfter, timeToFence, recovering } from './pace.js'
+import { beatPosition, distanceAfter, timeToFence, recovering } from './pace.js'
 import { noise, panorama } from './panorama.js'
-import { beatCue, beatDistance } from './timing.js'
+import { beatCue } from './timing.js'
 
 const ink='#201835', yellow='#ffdb4b', cream='#fff8ce'
 const rnd=i=>((Math.imul(i,1597334677)>>>0)%1319)/1319
@@ -189,9 +189,14 @@ function stripe(c,x,y,half,k,light){
   c.globalAlpha=.45
   box(c,col,x-half,y-k*.48,half*2,k*.96)
   c.globalAlpha=1
-  box(c,'#082c55',x-half,y-k*.37,half*2,Math.max(1,k*.74))
-  box(c,col,x-half,y-k*.26,half*2,Math.max(1,k*.52))
-  box(c,'white',x-half,y-k*.1,half*2,Math.max(1,k*.2))
+  // Snap the centre to the same ground pixel as a fence at this metre.
+  const band=(color,height)=>{
+    const thickness=Math.max(1,round(height))
+    box(c,color,x-half,round(y)-Math.floor(thickness/2),half*2,thickness)
+  }
+  band('#082c55',k*.74)
+  band(col,k*.52)
+  band('white',k*.2)
   for(const sign of [-1,1]){
     const u=x+sign*half*.74
     for(let i=2;i>=0;i--){
@@ -296,7 +301,8 @@ function hurdle(c,x,y,span,k,mode,crash){
       }
     }
   }else{
-    c.drawImage(fenceTiles[mode],round(x-span*.5),round(y-56*k),round(span),round(56*k))
+    const height=round(56*k)
+    c.drawImage(fenceTiles[mode],round(x-span*.5),round(y)-height,round(span),height)
   }
 }
 
@@ -539,16 +545,14 @@ export class Track {
             center+.49*l*far,Y(far),center+.42*l*far,Y(far))
         }
       }
-      // Keep the accepted mark on the ground until it visibly crosses the
-      // target. The signed time offset also carries missed marks behind us.
+      // Only the brackets flash in place. The stripes use the same metre
+      // coordinates and perspective as the fences, even after contact.
       for(let i=Math.min(beat+4,state.beats.length-1);i>=Math.max(0,beat-1);i--){
-        if(state.beats[i]-elapsed>2350)continue
-        // A beat travels the same visual distance at every tempo. Turbo,
-        // knockback and the opening gate cannot move it off its time grid.
         const t=state.beats[i]-elapsed
-        const ahead=beatDistance(t,state.interval)
-        if(ahead< -5||ahead>trackLength-distance)continue
-        const z=12/(12+ahead)
+        if(t>2350||t< -state.window)continue
+        const mark=beatPosition(focus,startAt,elapsed,state.beats[i])
+        if(mark-distance< -5||mark>trackLength)continue
+        const z=Z(mark)
         stripe(c,center,Y(z),lane*z*.488,14*size*z,i===beat&&hot||i===focus.lastBeat&&t<=0)
       }
     }

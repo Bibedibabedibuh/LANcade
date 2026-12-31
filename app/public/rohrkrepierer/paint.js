@@ -29,14 +29,14 @@ function label(c,text,x,y,size,color=ice){
 }
 // Draw in screen pixels so the readout stays small and upright at any zoom.
 import {sight} from '../personal-preview.js'
-export function muzzleLayout(canvas,view,p,L,power,cooldown){
+export function muzzleLayout(canvas,view,p,L,power){
   if(p.dead||p.dnf)return
   const tip=muzzle(p,L,power)
   const w=canvas.clientWidth,h=canvas.clientHeight
   const x=(tip.x-view.x)*w/view.w,y=(tip.y-view.y)*h/view.h
   if(x<0||x>w||y<0||y>h||!w||!h)return
   const size=clamp(w/115,11,15)
-  const text=cooldown?cooldown+' s':p.hint==='…'?'…':(p.hint?'↻ ':'')+power+'%'
+  const text=p.hint==='…'?'…':(p.hint?'↻ ':'')+power+'%'
   const half=size*(p.hint==='↻'?2.15:1.55),side=tip.vx<0?-1:1
   // Keep the first trajectory dots clear. At steep angles sit beside the barrel.
   const steep=Math.abs(tip.vy)>.66*Math.abs(tip.vx)
@@ -44,13 +44,13 @@ export function muzzleLayout(canvas,view,p,L,power,cooldown){
   if(steep&&(cx<half+2||cx>w-half-2))cx=x-side*(half+size*.7)
   cx=clamp(cx,half+2,w-half-2)
   const cy=clamp(y+(steep?size*.25:-size*1.55),size,h-size)
-  const accent=cooldown||power===100?gold:p.since!=null||p.hint?mint:ice
+  const accent=power===100?gold:p.since!=null||p.hint?mint:ice
   // Use the very same bounds in world space when placing damage numbers.
   const bounds={x:view.x+cx*view.w/w,y:view.y+cy*view.h/h,
     hw:(half+5)*view.w/w,hh:(size*.72+5)*view.h/h}
   return {x,y,w,h,size,half,cx,cy,accent,text,bounds}
 }
-export function muzzleStatus(canvas,layout,denied,reduced){
+export function muzzleStatus(canvas,layout){
   if(!layout)return
   const {x,y,w,h,size,half,cx,cy,accent,text}=layout
   const c=canvas.getContext('2d')
@@ -61,11 +61,6 @@ export function muzzleStatus(canvas,layout,denied,reduced){
   }
   box(c,cx-half,cy-size*.72,half*2,size*1.44,4,'#041221ed',accent)
   label(c,text,cx,cy+size*.35,size,accent)
-  if(denied){
-    c.globalAlpha=reduced?1:Math.min(1,denied*1.4)
-    c.beginPath();c.roundRect(cx-half-3,cy-size*.72-3,half*2+6,size*1.44+6,6)
-    c.strokeStyle='#fff3bb';c.lineWidth=2;c.stroke()
-  }
   c.restore()
 }
 function hash(n){const k=Math.sin(n*23.63)*42861;return k-Math.floor(k)}
@@ -622,15 +617,16 @@ export function painter(canvas){
       }
       if(p.dead||options.poster)continue
       const own=focus===p
-      const name=(own&&!options.watch?'DU':String(p.slot+1))+(p.team!=null?' T'+(p.team+1):'')
-      const w=(own?31:21)+(p.team!=null?18:0)
+      const self=own&&!options.watch
+      const health=(self?'DU ':'')+'♥ '+p.hp+(p.team!=null?' T'+(p.team+1):'')
+      const w=38+(self?18:0)+(p.team!=null?18:0)
       const half=w*zoom/2
       const tip=muzzle(p,L,0)
       // Move the marker away from steep shots, keeping the barrel and
       // ballistic overlay in their original world coordinates.
       const steep=own&&-tip.vy>Math.abs(tip.vx)*.66
       const offset=steep?(tip.vx<0?1:-1)*Math.max(0,half+6*zoom-Math.abs(tip.x-p.x)):0
-      const x=own&&p.x>=view.x&&p.x<=view.x+view.w
+      const x=p.x>=view.x&&p.x<=view.x+view.w
         ?clamp(p.x+offset,view.x+half+1,view.x+view.w-half-1):p.x+offset
       let y=Math.min(p.y-L*.85-15*zoom,tip.y-18*zoom)
       while(labels.some(a=>Math.abs(x-a.x)<Math.max(35*zoom,half+a.half+2*zoom)&&Math.abs(y-a.y)<19*zoom))y-=20*zoom
@@ -638,17 +634,17 @@ export function painter(canvas){
       occupied.push({x,y,hw:half,hh:10*zoom})
       if(zoom>1||x!==p.x){c.save();c.translate(x,y);c.scale(zoom,zoom);c.translate(-p.x,-y)}
       box(c,p.x-w/2,y-9,w,16,4,ink,own?ice:p.color)
-      label(c,name,p.x,y+3,11)
+      label(c,health,p.x,y+3,11,p.hp<=25?'#ff957e':ice)
       if(g.wanted===p.slot)insignia(c,p.x,y-19,'crown')
       if(!own&&focus){
-        if(p.streak?.[focus.slot]>=2)insignia(c,p.x+22,y,'nemesis')
-        if(focus.streak?.[p.slot]>=3)insignia(c,p.x+22,y,'domination')
+        if(p.streak?.[focus.slot]>=2)insignia(c,p.x+w/2+10,y,'nemesis')
+        if(focus.streak?.[p.slot]>=3)insignia(c,p.x+w/2+10,y,'domination')
       }
       if(own&&globalThis.lcPersonal?.mark!==false){
         const pointer=p.x+(p.x-x)*.6/zoom
         shape(c,'M'+pointer+' '+(y+14)+'L'+(p.x-5)+' '+(y+8)+'h10Z',ice,ink)
       }
-      else{c.fillStyle=p.color;c.fillRect(p.x-10,y+8,p.hp*.2,1.9)}
+      else{c.fillStyle=p.color;c.fillRect(p.x-w/2+2,y+8,(w-4)*p.hp/100,1.9)}
       if(zoom>1||x!==p.x)c.restore()
     }
     if(!options.poster){

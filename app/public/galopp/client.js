@@ -498,7 +498,7 @@ function panel(){
       columns:['Perfekt','Hürden','Zeit'],meta:prediction?
         (state.winners.includes(prediction)?(en?'Correct pick!':'Richtig getippt!'):(en?'Pick · ':'Tipp · '))+riders.find(p=>p.id===prediction)?.name:
         state.trackLength+' m',again:host&&(()=>send({type:'start'})),
-      back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startboxen':'Zur Lobby',
+      back:host?()=>send({type:'lobby'}):()=>party.back(),
       stats:box=>box.append(statistics(['Platz','Name','Perfekt','Göttlich','Serie','Hürden','Paraden','Zeit'],rows.map(p=>({
         values:[p.rank||'–',p.name,p.perfects,p.divines,p.bestCombo,p.cleared,p.defended,p.values[2]]})))),
       onCue:({done})=>{if(done)(state.winners.includes(id)?[440,550,660,880,1100]:[660,550,440]).forEach((v,i)=>tone(v,.28,.085,v,i*.11))}

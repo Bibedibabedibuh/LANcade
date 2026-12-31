@@ -74,14 +74,30 @@ async function run(){
   if(editable){
     const initial=await h.locator('body').evaluate(()=>({...window.lcPersonal}))
     assert.ok(Object.keys(initial).length,id+' no values')
+    if(id==='brickstorm'){
+      const designs=h.locator('[data-personal=blockStyle]')
+      assert.deepEqual(await designs.locator('option').allTextContents(),['Classic','Prisma','Patchwork','Kobolde','Fruchtgummi','Pop-Art'])
+      assert.equal(initial.blockStyle,0)
+      const preview=h.locator('canvas.personal-preview')
+      const previews=new Set()
+      for(let style=0;style<6;style++){
+        await designs.selectOption(String(style))
+        previews.add(await preview.evaluate(c=>c.toDataURL()))
+      }
+      assert.equal(previews.size,6,'BRICKSTORM shows each design in its preview')
+      await h.locator('.personal-reset').click()
+      assert.equal(await designs.inputValue(),'0')
+    }
     if(id==='panic'){
+      for(const frame of [h,g])assert.equal(await frame.locator('[data-personal=symbols]').count(),0)
       const preview=h.locator('canvas.personal-preview')
       const pixels=()=>preview.evaluate(c=>c.toDataURL())
       const baseline=await pixels()
       const expected=await preview.evaluate(async c=>{
         const {drawPreview}=await import('/panic/render.js')
         const sample=c.cloneNode()
-        drawPreview(sample,window.lcPersonal)
+        // A saved preference from older profiles must no longer add glyphs.
+        drawPreview(sample,{...window.lcPersonal,symbols:true})
         return sample.toDataURL()
       })
       assert.equal(baseline===expected,true,'Panel Panic preview must use the game artwork')
@@ -96,10 +112,9 @@ async function run(){
       assert.equal(previews.size,6,'Each Panel Panic design needs its own preview')
       await h.locator('.personal-reset').click()
       assert.ok(await pixels()===baseline,'Reset to Classic')
-      for(const key of ['symbols','cursor','grid']){
+      for(const key of ['cursor','grid']){
         const field=h.locator('[data-personal='+key+']')
-        if(key==='symbols')await field.check()
-        else await field.selectOption('2')
+        await field.selectOption('2')
         assert.ok(await pixels()!==baseline,'Preview must reflect '+key)
         await h.locator('.personal-reset').click()
         assert.ok(await pixels()===baseline,'Preview reset after '+key)

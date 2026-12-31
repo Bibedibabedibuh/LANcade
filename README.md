@@ -1,12 +1,20 @@
-# LANcade 1.32.0 · 25 Spiele für eure LAN-Party
+# LANcade 1.33.0 · 25 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.32.0?](docs/releases/1.32.0.md) · [So startet ihr](#so-startet-ihr) · [Allein spielen](#allein-spielen)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.33.0?](docs/releases/1.33.0.md) · [So startet ihr](#so-startet-ihr) · [Allein spielen](#allein-spielen)
 
 **Android ab 9 (ARM64)** · Im gemeinsamen Release findet ihr die signierte Android-APK neben dem Windows-ZIP. Die App prüft beim Start GitHub und lädt erforderliche Updates selbst. Bestätigt die Installation in Android. [Installation, Testversionen und Offline-Modus](android/README.md)
 
 Ein Windows-PC oder ein Android-Handheld kann die Lobby hosten. Bis zu zwölf Leute spielen im selben Netzwerk mit. Gäste öffnen den Einladungslink auf einem PC oder Laptop im Browser. Bei erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.33.0
+
+- **Siegerehrung** · Alle Plätze erscheinen gemeinsam. Ändern Boni die Reihenfolge, seht ihr die Verschiebung direkt. In der Party-Session zeigt der Endstand auch Punkte, Prio-Faktor und das nächste Spiel.
+- **VECTOR FALL** · Überarbeitete Kollisionen, Sprünge, Absenken und Magnetic Lift. Die Hinweise helfen euch, den richtigen Moment vor Hindernissen und Schluchten zu treffen.
+- **Panel Panic** · Im Battle Royale schicken Kombos Störblöcke und Blitze zusätzliche Metallriegel. Am oberen Rand bleiben drei Sekunden zur Rettung.
+- **Tank Tantrum** · Per Mausrad zwischen dem eigenen Panzer und der Gesamtansicht wechseln. Herzen zeigen die Lebenspunkte an.
+- **Turbo Rally** · Überarbeitetes Wiedereinsetzen von Fahrzeugen in Expanded auf Windows und Android.
 
 ## Neu in 1.32.0
 
@@ -106,7 +114,7 @@ Fliege durch Metroplex, Foundry und Meltdown. Wechsle mit A/D die Spur, springe 
 
 **Zweiter Spieler am selben Windows-PC** · Klicke als Host unten auf **Gastfenster**. Wähle im zweiten Fenster einen eigenen Namen oder ein anderes Profil und tritt demselben Spiel bei. Dafür reicht **LAN** oder **LAN + Internet**. Du brauchst keine IP-Adresse einzugeben. Ein weiterer Klick aktiviert das vorhandene Gastfenster. Tastatureingaben gehen an das aktive Fenster. Du kannst den Gast separat schließen. Beim Beenden des Hauptfensters endet die Party für beide.
 
-1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** das Vollpaket `Windows-LANcade-1.32.0-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
+1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** das Vollpaket `Windows-LANcade-1.33.0-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
 2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
 3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Im freien Spiel kann jeder mit **Spiel öffnen** einen Raum leiten. Weitere Spieler wählen **Beitreten** oder **Zuschauen**.
 4. Direkt über dem Startknopf bestätigt ihr einzeln mit **Bereit** oder die Raumleitung wählt **Alle bereitstellen**. Jeder kann seine Zusage vor dem Start zurücknehmen. Neue und wiederverbundene Spieler brauchen eine neue Bestätigung. Bots und Zuschauer stimmen nicht ab. Sobald alle bereit sind und die Mindestbesetzung stimmt, kann die Raumleitung starten.
@@ -812,9 +820,9 @@ Der Host kann Sudden Death aktivieren. Liegen mehrere Panzer oder Teams gemeinsa
 
 - Mit A und D fahren, mit Maus oder Pfeiltasten zielen. Linke Maustaste oder J zum Laden halten und zum Feuern loslassen. Kurzes Tippen wiederholt die Stärke. W und S korrigieren sie. Rechtsklick oder K aktiviert den Schild.
 - Am Gamepad fährst du mit dem linken Stick nach links und rechts. Hoch und runter ändert am **Steuerkreuz den Rohrwinkel**, am linken Stick die Stärke. Der rechte Stick zielt direkt. Mit LB/RB wechselst du die Waffe, mit RT feuerst du.
-- Mit dem Mausrad zoomen. Ein Klick aufs Rad zeigt alle aktiven Panzer, ein weiterer kehrt zum eigenen Panzer zurück. Auf der Minikarte ziehen oder mit Umschalttaste und Maus die Landschaft verschieben. F zeigt die gesamte Karte, C aktiviert die automatische Schussverfolgung mit Standardzoom. Das gelbe Kreuz markiert den Einschlag für zehn Sekunden. Reduzierte Effekte schalten Schussverfolgung und Hintergrundbewegung aus.
+- Mit dem Mausrad zoomen. Ein Klick aufs Rad zeigt alle aktiven Panzer, ein weiterer kehrt zum eigenen Panzer zurück. Auf der Minikarte ziehen oder mit Umschalttaste und Maus die Landschaft verschieben. F, Y am Gamepad oder ⇔ wechseln von der Normalansicht zur ganzen Karte, dann zum Ausschnitt mit allen aktiven Panzern und zurück. C aktiviert die automatische Schussverfolgung mit Standardzoom. Das gelbe Kreuz markiert den Einschlag für zehn Sekunden. Reduzierte Effekte schalten Schussverfolgung und Hintergrundbewegung aus.
 - Q und E wechseln zwischen allen Waffen. Überfahrene Kisten liefern automatisch eine Einmalwaffe. Die Reserve zeigt jede gesammelte Sorte mit Stückzahl. Klicke oder tippe darauf, um direkt zu wählen, oder schalte mit 5 durch die Superwaffen. Getroffene Kisten explodieren auch in der Luft.
-- Alle Waffen laden gemeinsam 3,2 Sekunden nach. Du kannst währenddessen fahren, zielen, die Waffe wechseln und die Stärke mit W und S einstellen. Ein heller Rahmen um die Restzeit zeigt einen zu frühen Feuerdruck. Drücke bei null erneut. ↻ markiert die Stärke für einen Wiederholungsschuss. … zeigt an, dass die Bestätigung noch aussteht.
+- Nach dem Schuss kannst du sofort wieder feuern oder aufladen. Das Herz über jedem Panzer zeigt seine verbleibenden Lebenspunkte. ↻ markiert die Stärke für einen Wiederholungsschuss. … zeigt an, dass die Bestätigung noch aussteht.
 - Der Schild fängt in 1,5 Sekunden bis zu 50 Schaden ab und ist 9,5 Sekunden nach Aktivierung wieder bereit. Nur der verteidigende Spieler sieht die abgefangene Menge. Der Schütze sieht ein Schildsymbol. Die rote Zahl am eigenen Panzer zeigt den tatsächlichen Verlust an Lebenspunkten.
 - Eine helle Kontur markiert für einen kurzen Moment den Panzer, der Lebenspunkte verloren hat. Ein vollständig abgewehrter Treffer zeigt nur das Schildsignal.
 - Der Wind wird zu Rundenbeginn bis zur gewählten Stärke ausgelost und bleibt konstant. Der Windsack zeigt die Richtung. Jeder Panzer startet mit einem Teleport. In Last Tank Standing bekommst du beim Wiedereinstieg ins letzte Leben einen Teleport zurück, falls du keinen mehr hast. In der Reserve markiert ihn kurz ein +1.
@@ -1269,11 +1277,11 @@ browser.cjs prüft Kickring und Dagestan Octagon mit Host und Gästen in Chrome.
 
 [Einbindung und Prüfschritte für neue Spiele](docs/Spielelobbys-und-Siegerehrung.md#2-siegerehrung)
 
-Die Spiele nutzen dieselbe Siegerehrung für Platzierungen, Auszeichnungen und Endstand. Teilnehmer schalten mit „Weiter“ für den ganzen Raum zum nächsten Titel. Zuschauer verfolgen denselben Stand. Im freien Spiel kann die Raumleitung die Platzierungen überspringen oder direkt zum Endstand wechseln. Die Statistik lässt sich nach der Platzvergabe öffnen.
+Die Spiele zeigen alle Grundplätze auf einmal. Wenn Titel die Wertung beeinflussen, folgt nach 1,6 Sekunden die gemeinsame Bonusphase mit sichtbaren Rangänderungen. Nach weiteren 1,9 Sekunden steht das Ergebnis fest. Spiele mit reinen Ehrentiteln zeigen direkt ihren Endstand. Unter „Deine Runde“ bleibt der eigene Platz sichtbar. „Alle Auszeichnungen“ und „Statistik“ öffnen die Details im Spielraum.
 
 Die Spiele bestimmen die Rangfolge, Bonuspunkte, Ehrentitel und Statistiken nach ihren eigenen Regeln. Brickstorm zeigt bei mehreren Durchgängen auch die Zwischenstände. In Castle Carnage entscheidet die Raumleitung nach einem regulären Ende, ob die Schlacht gewertet wird.
 
-Die Party-Session blendet ihre Punkte nach der Siegerehrung ein. Über „Zur Siegerehrung“ lässt sich der aktuelle Stand erneut öffnen. Wenn nach der Platzvergabe oder einer Auszeichnung 15 Sekunden lang niemand weiterschaltet, zeigt der Server den Endstand und führt die Session fort.
+Die Party-Session zeigt im Endstand die gewonnenen Session-Punkte, den Prio-Faktor und das nächste Spiel. Jeder Raum wechselt automatisch zum Endstand. Wer während der Anzeige erneut beitritt, sieht den aktuellen Stand. Im freien Spiel bleiben Revanche und Rückkehr zur Aufstellung über die Aktionen des jeweiligen Spiels erreichbar.
 
 `app/presentation.mjs` steuert die Freigabe und den Schrittabstand. `reveal.js` liefert den gemeinsamen Zeitplan für Browser und Server. `ceremony.js` und `ceremony.css` zeigen die Daten der Spielmodule an und lösen die jeweiligen Soundeffekte einmal pro Aufdeckschritt aus. Session und LANDashboard übernehmen die vom Spiel berechneten Plätze unabhängig vom Aufdeckschritt.
 

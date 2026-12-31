@@ -1,5 +1,5 @@
 import {W,bed,col,floor,G,HZ,clamp,ax,muzzle,charge,weapons,lengthFor,colors,ground,surface,steer,ranked,onFoam,
-  available,remoteShot,inZone,RELOAD,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,TELEPORT,lead,BOUNTY,
+  available,remoteShot,inZone,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,TELEPORT,lead,BOUNTY,
   allies,TEAMS,LIVES,ROULETTE,teleportLanding} from '../../public/rohrkrepierer/rules.js'
 import {beforeStep,afterStep,spin} from './finale.mjs'
 import {terrain,materialAt,crater,build,settle,foamTick} from './terrain.mjs'
@@ -84,7 +84,7 @@ export function act(g,p,key,targetX){
     else p.reserve.splice(p.reserve.indexOf(w),1)
     if(!available(p,w))p.weapon=g.roulette??0
   }
-  p.lock=t+RELOAD;p.safe=t;p.shots++
+  p.safe=t;p.shots++
   if(destination)return warp(g,p,destination)
   const m=muzzle(p,g.L,p.power)
   p.vx-=m.vx*.05
@@ -106,7 +106,7 @@ export function input(g,p,m){
   // Pre-aim while simulation is paused. The first live tick keeps this angle.
   if(g.tick<0)p.angle=p.goal
   if(m.adjust)p.power=clamp(Math.round(m.power),10,100)
-  // A press sent during reload can arrive after the ready tick.
+  // Reject presses sent before the round or sudden-death duel opened.
   if((m.action==='down'||m.action==='teleport')&&m.tick<p.lock)return
   if(m.action==='trigger'){
     p.since=null

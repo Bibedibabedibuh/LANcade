@@ -1,5 +1,6 @@
 import {clamp,targetPoint} from './rules.js'
 import {randomStream} from './districts.js'
+import {spatialLevel} from './acoustics.js'
 
 // Two seamless layers per process. Short blows ring across the loop boundary,
 // the longer pneumatic and motor sounds have their own run-up and release.
@@ -92,19 +93,15 @@ export function workSamples(kind,finish,rate){
 // Project on the two camera axes, including the longer view at low angles.
 // Bound simultaneous sources and total power even in a twelve-player overview.
 export function workMix(cam,sites,jobs){
- const {x,y,width,height,cs,sn}=cam
- const zoom=1/Math.sqrt(1+(width/61)**3),list=[]
+ const list=[]
  for(const a of sites){
   const job=jobs[a.id]
   if(!job.running&&!job.transport)continue
-  const p=targetPoint(a),dx=p.x-x,dy=p.y-y
-  const u=(dx*cs+dy*sn)/(.54*width+6),v=(dy*cs-dx*sn)/(.54*height+6)
-  const weight=Math.max(0,1-u*u-v*v)**2
-  if(zoom*weight<.025)continue
+  const {level,pan}=spatialLevel(cam,targetPoint(a))
+  if(level<.025)continue
   const pct=job.transport?(28-job.seconds)/3:job.pct
   const blend=clamp((pct-.29)/.48,0,1)
-  const level=weight*zoom*(.52+.18*pct)
-  list.push({id:a.id,kind:job.transport?5:a.k,level,pan:clamp(u*1.24,-.93,.93),
+  list.push({id:a.id,kind:job.transport?5:a.k,level:level*(.52+.18*pct),pan,
    blend:blend*blend*(3-2*blend),pct,offset:job.transport?3*pct:(job.seconds+a.id*.73)%4})
  }
  list.sort((a,b)=>b.level-a.level)

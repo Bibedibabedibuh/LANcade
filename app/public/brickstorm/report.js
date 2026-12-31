@@ -44,7 +44,7 @@ export function report(state,you,host,send){
   const get=id=>players.find(p=>p.id===id)
   const total=final&&round>1
   view.update({count:players.length,host,session,send,canAdvance:!!get(you)&&!get(you).quit,awards,timing,
-    again:host&&final&&(()=>send('reset')),meta:'Runde '+round,
+    again:host&&final&&(()=>send('reset')),againToLobby:true,meta:'Runde '+round,
     note:()=>!final?'Nächste Runde in '+Math.ceil(state.pause/1000)+' s':'',
     finalColumns:total?['Siege','Bonus',team?'Team':'Gesamt']:null,finalUnit:total?'Siege':null,
     description:total?'In einer Partie mit mehreren Runden zählen zuerst die Siege, bei Gleichstand die Gesamtpunkte.':

@@ -449,11 +449,9 @@ async function test(){
       if(target===4)assert(await h.locator('#shop [data-order=buy7]').isHidden())
       await h.locator('#shop [data-order=buy6]').click()
       await wait(()=>state.players[0].armor===100)
+      assert.equal(await h.locator('#shop [data-order=buy4] b').evaluate(el=>getComputedStyle(el).color),'rgb(255, 112, 104)')
+      assert.equal(await h.locator('#shop [data-order=buy9] b').evaluate(el=>getComputedStyle(el).color),'rgb(255, 212, 125)')
       assert(state.players[0].helmet)
-      if(network){
-        await h.locator('#shop [data-order=buy9]').click()
-        await wait(()=>state.players[0].utility[0]===9)
-      }
       await h.locator('#shop [data-order=buy4]').hover()
       await h.locator('#shopDetail strong').filter({hasText:'M4A1'}).waitFor()
       assert.match(await h.locator('#shopDetail b').textContent(),/Fehlen/)
@@ -461,6 +459,11 @@ async function test(){
       await wait(()=>state.stage==='live')
       assert.equal(state.radio.text,'Move out')
       if(network){
+        await h.locator('#shop').waitFor({state:'hidden'})
+        await host.keyboard.press('b')
+        await h.locator('#shop [data-order=buy9]').click({timeout:4000})
+        await wait(()=>state.players[0].utility[0]===9)
+        await host.keyboard.press('b')
         const field=h.locator('#board')
         const rect=await field.boundingBox()
         await field.hover({position:{x:rect.width*(target===3?.34:.66),y:rect.height*.5}})
@@ -473,6 +476,12 @@ async function test(){
         await wait(()=>state.zones.some(z=>z.k===9),2500)
         await field.hover()
         await host.mouse.wheel(0,-120)
+        await wait(()=>state.players[0].slot===2,2500)
+        await host.mouse.wheel(0,120)
+        await wait(()=>state.players[0].slot===0,2500)
+        await host.keyboard.down('Control')
+        await host.mouse.wheel(0,-120)
+        await host.keyboard.up('Control')
         await h.locator('#notice').filter({hasText:'Kamera · 114 %'}).waitFor({timeout:3000})
         await host.keyboard.down('Shift')
         await host.mouse.wheel(0,120)
@@ -481,7 +490,9 @@ async function test(){
         await host.keyboard.down('Shift')
         await host.mouse.wheel(0,-120)
         await host.keyboard.up('Shift')
+        await host.keyboard.down('Control')
         await host.mouse.wheel(0,180)
+        await host.keyboard.up('Control')
         await h.locator('#notice').filter({hasText:'Kamera · 100 %'}).waitFor({timeout:3000})
         await h.locator('#options').click()
         const help=h.locator('#preferences #missionHelp')
@@ -531,7 +542,7 @@ async function test(){
         // Count only completed composites of the actual WebGL playfield.
         ctx.drawImage=function(...args){
           const result=draw.apply(this,args)
-          if(args[0] instanceof HTMLCanvasElement&&args[0].getContext('webgl2'))window.frames3d.push(performance.now())
+          if(args.length===5&&args[0] instanceof HTMLCanvasElement&&args[0].getContext('webgl2'))window.frames3d.push(performance.now())
           return result
         }
         window.finish3d=()=>{

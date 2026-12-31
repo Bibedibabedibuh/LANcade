@@ -35,6 +35,21 @@ async function run(){
   await page.waitForSelector('html[lang=en] #profile:visible')
   assert.equal(await page.textContent(start),'Open game')
   const ids=await page.locator('.card[data-game]').evaluateAll(nodes=>nodes.map(n=>n.dataset.game))
+  // Exercise both button positions and a role change on the same end screen.
+  const labels=await page.evaluate(async()=>{
+    const {gameReport}=await import('/ceremony.js')
+    const view=gameReport('Test','testReport')
+    const read=async(host,againToLobby)=>{
+      view.present({host,againToLobby,report:{round:1,elapsed:5000,awards:[]},
+        rows:[{id:'p',name:'Test',rank:1,values:[1]}],columns:['Punkte'],
+        back:()=>{},again:host&&(()=>{}),againLabel:'Revanche'})
+      await new Promise(requestAnimationFrame)
+      return [...view.actions.querySelectorAll(':is(#reportBack,#again):not([hidden])')].map(b=>b.textContent)
+    }
+    try{return [await read(true,false),await read(false,false),await read(true,true)]}
+    finally{view.stop();view.root.remove()}
+  })
+  assert.deepEqual(labels,[['Back to game lobby','Rematch'],['Back to lobby'],['Back to lobby','Back to game lobby']])
   assert(ids.includes('tauziehen')&&ids.length>=19)
   const snapshot=async(frame,key)=>{
     if(!process.env.LC_INSPECT)return
@@ -58,7 +73,7 @@ async function run(){
       assert.equal(await frame.textContent('h1'),'DAGESTAN OCTAGON')
     }
     await page.frameLocator('#game iframe').locator('#readyToggle').waitFor()
-    assert.equal(await page.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Ready',id)
+    assert.equal(await page.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Not ready',id)
     assert.equal(await page.frameLocator('#game iframe').locator('#readyAll').textContent(),'Mark all ready',id)
     if(id==='tauziehen'){
       assert.equal(await frame.textContent('#start'),'Start round')

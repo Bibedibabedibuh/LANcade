@@ -23,7 +23,7 @@ async function run(){
           gameSocket:()=>window.socket={readyState:1,send:m=>sent.push(JSON.parse(m)),close(){}}
         }
         let button=-1
-        navigator.getGamepads=()=>[{buttons:Array.from({length:16},(_,i)=>({pressed:i===button}))}]
+        navigator.getGamepads=()=>[{axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:i===button}))}]
         window.padButton=v=>button=v
         window.lcPersonal={quality:2,ghosts:0}
         window.pans=[]
@@ -67,6 +67,11 @@ async function run(){
           if(watch)post({type:'welcome',id:'visitor',watch:true})
           post({type:'state',state:{players,phase:'running',round:1,tick:b.base+local,seed:31415,settings}})
         }
+        window.bots=(hostId,botFinish)=>{
+          const players=[pilot({id:'p0',name:'Pilot'},0,settings),pilot({id:'b1',name:'One',bot:0},1,settings),pilot({id:'b2',name:'Two',bot:1},2,settings)]
+          Object.assign(players[0],{exit:120,cause:0,metres:100,rank:3})
+          post({type:'state',state:{players,hostId,botFinish,phase:'running',round:2,tick:350,duel:true,seed:31415,settings}})
+        }
         snap(22,-1)
       })
       const shot=async label=>p.screenshot({path:path.join(out,tag+'-'+label+'.png')})
@@ -98,8 +103,24 @@ async function run(){
       await p.waitForTimeout(140)
       await shot('outer')
       await p.evaluate(()=>snap(64,1,true))
-      await p.locator('#routes').waitFor()
+      await p.locator('#routes:not([hidden])').waitFor({state:'attached'})
+      assert.ok(await p.locator('#routes').isHidden())
       assert.equal(await p.locator('#outer').isDisabled(),true)
+      // Rejoin as an eliminated pilot. Only the current room host can
+      // request the simulated finish, and a pending request is disabled.
+      await p.evaluate(()=>{
+        socket.onmessage({data:JSON.stringify({type:'welcome',id:'p0'})})
+        bots('other','available')
+      })
+      const skip=p.locator('#skipBots')
+      assert.equal(await skip.isVisible(),false)
+      await p.evaluate(()=>bots('p0','available'))
+      await skip.waitFor()
+      if(mobile)await skip.tap()
+      else await skip.click()
+      assert.deepEqual(await p.evaluate(()=>sent.at(-1)),{type:'skipBots',round:2})
+      await p.evaluate(()=>bots('p0','pending'))
+      assert.ok(await skip.isDisabled())
       assert.deepEqual(errors,[])
       console.log(tag,a)
       await p.close()

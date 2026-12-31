@@ -59,15 +59,11 @@ async function test(){
       await g.locator('body.playing').waitFor()
     }
     await h.locator('.lc-show').waitFor({timeout:82000})
-    assert.equal(await h.locator('.champ').count(),0)
+    assert.equal(await h.locator('.lc-show').getAttribute('data-stage'),'2')
+    assert.ok(await h.locator('.lc-personal').isVisible())
+    assert.ok(await h.locator('#skipReport').isHidden())
     await h.locator('.lc-actions #readyStrip #readyToggle').waitFor()
     assert.equal(await host.locator('#readyStrip').count(),0)
-    await h.locator('#skipReport').click()
-    await h.locator('.lc-show:not([data-stage="0"])').waitFor()
-    if(await h.locator('#nextAward').isVisible()){
-      if(await h.locator('#finishReport').isVisible())await h.locator('#finishReport').click()
-      else await h.locator('#nextAward').click()
-    }
     await h.locator('.champ').waitFor()
     const controls=h.locator('.lc-actions #readyStrip')
     await controls.locator('#readyAll').waitFor()
@@ -92,6 +88,8 @@ async function test(){
     await h.locator('#details').click()
     assert.equal(await h.locator('#statistics tbody tr').count(),2)
     await h.locator('#statistics button').click()
+    assert.equal(await h.locator('#reportBack').textContent(),'Zur Spiellobby')
+    assert.equal(await h.locator('#again').textContent(),'Neue Runde')
     await h.locator('#reportBack').click()
     await h.locator('.lc-show').waitFor({state:'hidden'})
     await h.locator('.room-dock #readyToggle[aria-pressed=false]').waitFor()

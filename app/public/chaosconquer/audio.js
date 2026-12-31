@@ -2,6 +2,7 @@ import {clamp} from './rules.js'
 import {randomStream} from './districts.js'
 import {soundscape} from './ambience.js'
 import {workshop} from './workshop.js'
+import {movementAudio} from './movement.js'
 
 // Render a small bank once per client. Combining filtered transients with
 // pitched resonances keeps a steel impact distinct even on small speakers.
@@ -95,7 +96,7 @@ export function weatherSamples(landscape,channel){
 }
 
 export function mixer(){
- let ctx,main,ambience,background,industry,lastStrike,enabled=true
+ let ctx,main,ambience,background,industry,motion,lastStrike,enabled=true
  const cache=new Map(),voices=new Set(),last=new Map()
  const available=()=>enabled&&!document.hidden&&window.LANcadeAudio?.effects!==false
  function unlock(){
@@ -108,6 +109,7 @@ export function mixer(){
    main.connect(limiter).connect(ctx.destination)
    background=soundscape(ctx,main)
    industry=workshop(ctx,main,rate)
+   motion=movementAudio(ctx,main,rate)
   }
   if(ctx.state==='suspended')ctx.resume().catch(()=>{})
  }
@@ -174,15 +176,17 @@ export function mixer(){
  function environment(landscape,env,tick,view,sites){
   weather(landscape,env)
   if(!env||!available()||ctx?.state!=='running'){
-   background?.stop();industry?.stop();return
+   background?.stop();industry?.stop();motion?.stop();return
   }
   // Industrial scenery keeps its background hum. Active buildings have
   // their own sound instead, so a stopped factory really does fall silent.
   background.update(landscape,env,tick,view,env.jobs?[]:sites)
   if(view&&env.jobs)industry.update(view.cam,sites,env.jobs)
   else industry.stop()
+  if(view&&env.motion)motion.update(view.cam,env.motion,tick)
+  else motion.stop()
  }
- function silence(){background?.stop();industry?.stop();stopWeather();for(const v of voices)v.stop();voices.clear()}
+ function silence(){background?.stop();industry?.stop();motion?.stop();stopWeather();for(const v of voices)v.stop();voices.clear()}
  return {unlock,play,spatial,weather,environment,silence,toggle(){enabled=!enabled;if(!enabled)silence();else unlock();return enabled},
   close(){silence();ctx?.close()}}
 }

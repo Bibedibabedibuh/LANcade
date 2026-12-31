@@ -154,7 +154,8 @@ function status(c,p,s,history,bindings){
   box(c,746,430,201,38,panel)
   box(c,746,466,201,2,'#655940')
   if(p.slot!==2)box(c,746,466,201*(loading?1-(p.loading-s.t)/w.reload:g.ammo/w.mag),2,amber)
-  c.save();c.translate(787,441);c.scale(51,30);weapon(c,g.k);c.restore()
+  c.save();c.translate(787,441)
+  c.scale(p.slot===0?51:68,34);weapon(c,g.k);c.restore()
   text(c,w.name,788,459,10,ivory,'center',78)
   if(loading)text(c,'LADEN  '+((p.loading-s.t)/60).toFixed(1),886,450,14,amber)
   else if(p.slot!==2){
@@ -179,6 +180,7 @@ function actionHint(c,s,p,id,prefs){
   const hint=p.id!==id?'Beobachten · '+p.name:
     task==='Waffe aufnehmen'?key+' antippen · Waffe aufnehmen':
     task?key+' halten · '+task:
+    p.buyUntil>s.t?'[ '+(prefs.shopKey||'B')+' ]  Nachkaufen · '+Math.ceil((p.buyUntil-s.t)/60)+' s':
     p.id===s.carrier?key+' am Ziel halten':s.mode===4&&!p.role?'Geiseln zu EVAC bringen':
     '[ '+(prefs.bindings?.map??'M')+' ]  Karte      [ '+(prefs.bindings?.ranks??'Tab')+' ]  Team'
   const assist=prefs.missionHelp&&task&&task!=='Waffe aufnehmen'

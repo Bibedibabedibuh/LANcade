@@ -1,8 +1,11 @@
-import {difficulties,attackDelay,cursorStep,stopBonus,MAX_STOP,riseMs,speedAt,STEP,GRACE,SWAP,MANUAL_ROW,hoverMs,popTiming,popAt,chainRows,comboBars,metalBars,WARNING_STEP,DROP_GAP,RISK_MS,RESCUE_MS,RESCUE_COOLDOWN} from './rules.js'
+import {
+  difficulties,attackDelay,cursorStep,stopBonus,RESCUE_STOP_CAP,riseMs,speedAt,STEP,GRACE,SWAP,
+  manualRowMs,hoverMs,popTiming,popAt,revealAt,LAND_MS,chainRows,comboBars,metalBars,
+  WARNING_STEP,dropGap,points,RISK_MS,RESCUE_MS,RESCUE_COOLDOWN
+} from './rules.js'
 
 const W=6, H=12, N=W*H, JUNK=6, SHOCK=7, METAL=8
 export {STEP,GRACE}
-const points=(count,chain)=>10*count*(count-2)*chain
 const obstacle=c=>c===JUNK||c===METAL
 
 // A cell belongs to a run if it starts or continues any matching triple.
@@ -52,20 +55,22 @@ function touches(b,set){
   }
   return false
 }
-// Only the bottom layer changes. Normal blocks relay contact to adjacent
-// normal blocks; a metal bar needs a direct match and breaks the relay.
+// Each material propagates edge contact independently. A real match
+// touching both can start both groups, but one cannot bridge the other.
 function unlock(blocks,hit){
-  const contact=new Set(hit),opened=new Set()
+  if(!blocks.length)return []
+  const contact={[JUNK]:new Set(hit),[METAL]:new Set(hit)},opened=new Set()
   let changed
   do{
     changed=false
     for(const b of blocks){
-      if(opened.has(b)||!touches(b,b.type===METAL?hit:contact))continue
+      const connected=contact[b.type]
+      if(opened.has(b)||!touches(b,connected))continue
       opened.add(b);changed=true
-      if(b.type===JUNK)for(let y=0;y<b.h;y++)for(let x=0;x<b.w;x++)contact.add(b.i-y*W+x)
+      for(let y=0;y<b.h;y++)for(let x=0;x<b.w;x++)connected.add(b.i-y*W+x)
     }
   }while(changed)
-  return [...opened].flatMap(b=>Array.from({length:b.w},(_,x)=>b.i+x))
+  return [...opened]
 }
 
 // Hints and bots see only the visible grid. Simulate gravity and predictable
@@ -82,10 +87,10 @@ export function* moves(cells,blocks=[]){
       if(!hit.size)break
       count+=hit.size;chain++
       score+=points(hit.size,chain)
-      grey=unlock(rects,hit).length
+      grey=unlock(rects,hit).reduce((sum,b)=>sum+b.w,0)
       const shocks=[...hit].filter(j=>copy[j]===SHOCK).length
       metal+=metalBars(shocks)
-      for(const width of comboBars(hit.size-shocks))garbage+=width
+      for(const width of comboBars(hit.size))garbage+=width
       for(const j of hit)copy[j]=0
       if(grey)break
     }
@@ -149,11 +154,12 @@ export class Board{
     this.mode=mode
     this.startLevel=mode==='training'?1:startLevel
     this.blocks=[];this.attacks=[]
-    this.charging=[];this.preview=[]
+    this.barOffsets=Array(W+1).fill(0)
+    this.charging=[];this.preview=[];this.clock=0
     // Each player draws the same sequence of rows, independently of attacks.
-    this.seed=seed;this.junkSeed=seed^0x7ab9cf35
+    this.seed=seed;this.junkSeed=seed^0x7ab9cf35;this.layoutSeed=seed^0xb71890d3
     this.cells=Array(N).fill(0)
-    this.x=2;this.y=9
+    this.x=2;this.y=6
     this.rise=0;this.danger=0;this.out=false;this.wait=0
     this.riskRows=0;this.riskLeft=0;this.rescue=null;this.rescueCooldown=0
     this.score=0;this.chain=0;this.best=0;this.clears=0;this.level=this.startLevel
@@ -163,14 +169,27 @@ export class Board{
     this.combo=0;this.serial=0;this.bonus=0;this.shock=false
     this.stats={swaps:0,directHits:0,metalCleared:0,largest:0,chains:0,combos:0,saves:0,opened:0,shocks:0,
       sent:0,received:0,stopTime:0,first:null}
+    const heights=mode==='royale'?[2,3,6,6,6,7]:[4,5,5,5,5,6]
     do{
       this.cells.fill(0)
-      this.rowNumber=0
-      for(let i=0;i<6;i++)this.lift(this.row())
+      for(let i=W-1;i>0;i--){
+        const j=this.layoutRandom(i+1)
+        const height=heights[i]
+        heights[i]=heights[j];heights[j]=height
+      }
+      this.untilShock=Infinity
+      for(let i=0;i<Math.max(...heights);i++)this.lift(this.row())
+      for(let x=0;x<W;x++)for(let y=0;y<H-heights[x];y++)this.cells[y*W+x]=0
+      if(mode==='royale'||mode==='training')this.cells[N-W*(1+this.layoutRandom(2))+this.layoutRandom(W)]=SHOCK
     }while(hint(this.cells)<0)
-    this.y=9
+    this.untilShock=2+this.layoutRandom(3)
+    this.y=6
     this.rowSeq=0
     this.next=this.row()
+  }
+  layoutRandom(n){
+    this.layoutSeed=(Math.imul(this.layoutSeed,1664525)+1013904223)>>>0
+    return Math.floor(this.layoutSeed*n/4294967296)
   }
   color(){
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
@@ -186,21 +205,20 @@ export class Board{
     }
     // Keep special tiles apart on the initial board and use a stream that
     // does not depend on incoming attacks or the player's score.
-    if((this.mode==='royale'||this.mode==='training')&&this.rowNumber%2===0){
-      row[Math.floor(this.seed*W/4294967296)]=SHOCK
+    if((this.mode==='royale'||this.mode==='training')&&--this.untilShock===0){
+      row[this.layoutRandom(W)]=SHOCK
+      this.untilShock=2+this.layoutRandom(3)
     }
-    this.rowNumber++
     return row
   }
   lift(row){
     this.cells.splice(0,W);this.cells.push(...row)
     for(const b of this.blocks)b.i-=W
     this.y=Math.max(0,this.y-1)
-    this.rise=0;this.boost=false;this.wait=0
+    this.rise=0;this.boost=false;this.wait=0;this.impact=null
   }
   get grace(){
-    const profile=difficulties[this.gameLevel]
-    return this.mode==='royale'?profile.battle:profile.solo
+    return GRACE
   }
   input({action,x,y,held,seq,rowSeq},onSwap){
     if(this.out)return
@@ -216,7 +234,7 @@ export class Board{
         }
         break
       case 'raiseEnd':
-        if(this.raising&&this.heldMs<100&&held!==false)this.boost=true
+        if(this.raising&&held!==false&&(this.heldMs<100||this.rise>0))this.boost=true
         this.raising=false
         break
       case 'swap':
@@ -252,11 +270,12 @@ export class Board{
     this.motions.push(motion)
     return motion
   }
-  attack(w,h,type=JUNK,chain=false){
+  attack(w,h,type=JUNK,chain=false,line){
     if(this.mode==='royale'){
-      const start=this.serial%(W-w+1)
-      const delay=attackDelay(w,h,type,this.gameLevel)
-      this.attacks.push({w,h,type,start,delay,chain})
+      // Equal-width bars in the same combo land one column apart.
+      const start=this.barOffsets[w]
+      this.barOffsets[w]=(start+1)%(W-w+1)
+      this.attacks.push({w,h,type,start,chain,line:line??{due:this.clock+attackDelay(w+1,chain?h+1:1),dispatched:0}})
     }
     return w*h
   }
@@ -274,21 +293,29 @@ export class Board{
     }
     this.attacks.length=0
     target.preview=[]
-    if(this.chain||this.charging.some(a=>a.showIn>0)){
-      if(this.chain>=2)target.preview.push({w:W,h:chainRows(this.chain),type:JUNK,chain:true})
-      for(const a of this.charging)if(!a.showIn)target.preview.push(a)
-      return
-    }
-    for(const a of this.charging){
+    if(this.chain>=2)target.preview.push({w:W,h:chainRows(this.chain),type:JUNK,chain:true})
+    const waiting=[]
+    for(const pending of this.charging){
+      const {line,showIn,...a}=pending
+      const remaining=line.due-this.clock
+      // Large combos can still be popping when the first bar is due.
+      // A separate clear never postpones this group's delivery.
+      if(showIn||this.lines.has(line)&&remaining>STEP){
+        waiting.push(pending)
+        if(!showIn)target.preview.push(a)
+        continue
+      }
       // Only a committed attack can fly or earn a knockout. A preview can
       // still change targets, queued attacks keep their original sender.
-      if(from!==undefined){a.from=from;a.flight=a.delay}
+      a.delay=Math.max(STEP,remaining)
+      a.gap=dropGap(line.dispatched++,line.depth)
+      if(from!==undefined){a.from=from;a.flight=Math.min(640,a.delay)}
       const previous=target.incoming.at(-1)
-      if(previous)a.delay=Math.max(a.delay,previous.delay+DROP_GAP)
+      if(previous)a.delay=Math.max(a.delay,previous.delay+a.gap)
       target.incoming.push(a)
       this.stats.sent+=a.w*a.h
     }
-    this.charging.length=0
+    this.charging=waiting
   }
   drop(){
     const {w,h,type,start,from}=this.incoming[0]
@@ -300,7 +327,8 @@ export class Board{
     if(rows===h){
       this.incoming.shift()
       // Earlier attacks may have waited for the recipient's clear to finish.
-      if(this.incoming.length)this.incoming[0].delay=Math.max(DROP_GAP,this.incoming[0].delay)
+      const next=this.incoming[0]
+      if(next)next.delay=Math.max(next.gap??dropGap(1),next.delay)
     }
     else this.incoming[0].h-=rows
     const indices=[]
@@ -312,7 +340,7 @@ export class Board{
     if(from!==undefined)block.from=from
     this.blocks.push(block)
     this.stats.received+=indices.length
-    this.animate('drop',indices,Math.max(80,rows*40))
+    this.animate('drop',indices,rows*STEP)
     return true
   }
   resolve(landing=[]){
@@ -352,6 +380,8 @@ export class Board{
     if(settled.length){
       for(const i of settled)locked.add(i)
       this.animate('land',settled,STEP)
+      // The bounce is cosmetic. It never keeps the pair locked for longer.
+      this.impact={id:this.clock,left:LAND_MS,indices:settled,heavy:settled.some(i=>obstacle(this.cells[i]))}
     }
     const stable=this.cells.slice()
     for(const i of locked)stable[i]=0
@@ -387,6 +417,7 @@ export class Board{
     if(parents.size>1){
       for(const [pop,line] of this.clearing)if(parents.has(line))this.clearing.set(pop,link)
       for(const tag of this.tags.values())if(parents.has(tag.line))tag.line=link
+      for(const bar of this.charging)if(parents.has(bar.line))bar.line=link
     }
     if(hit.size)sent+=this.startClear(hit,link,locked)
     // Each cascade sends one attack after all of its branches have landed.
@@ -398,14 +429,14 @@ export class Board{
         this.chain=Math.max(this.chain,line.depth)
         continue
       }
-      if(line.depth>1&&!parents.has(line))sent+=this.attack(W,chainRows(line.depth),JUNK,true)
+      if(line.depth>1&&!parents.has(line))sent+=this.attack(W,chainRows(line.depth),JUNK,true,line)
       this.lines.delete(line)
     }
     return sent
   }
   startClear(hit,link,locked){
     const chain=link?link.depth+1:1
-    const line=link??{depth:1}
+    const line=link??{depth:1,dispatched:0}
     if(chain===2&&line.depth===1)this.stats.chains++
     line.depth=Math.max(line.depth,chain)
     this.lines.add(line)
@@ -425,31 +456,37 @@ export class Board{
     this.serial++
     const order=[...hit].sort((a,b)=>a-b)
     const shocks=order.filter(i=>this.cells[i]===SHOCK).length
+    line.due=this.clock+attackDelay(hit.size,chain,shocks)
     this.stats.shocks+=shocks
     if(hit.size>=4){
       this.stats.largest=Math.max(this.stats.largest,hit.size)
       this.stats.combos++
     }
     this.shock=shocks>0
-    const grey=unlock(this.blocks.filter(b=>!locked.has(b.i)),hit)
-    const indices=order.concat(grey)
+    const opened=unlock(this.blocks.filter(b=>!locked.has(b.i)),hit)
+    const sweep=[]
+    let upperLayers=0
+    for(const b of opened){
+      upperLayers+=b.h-1
+      for(let y=0;y<b.h;y++)for(let x=0;x<b.w;x++)sweep.push(b.i-y*W+x)
+    }
+    // Descending cell indices sweep from bottom right to top left,
+    // including staggered bars regardless of their arrival order.
+    const indices=order.concat(sweep.sort((a,b)=>b-a))
     const high=this.danger>0||this.cells.slice(0,2*W).some(Boolean)
-    const reward=stopBonus(hit.size,chain,this.gameLevel,high)
-    // A follow-up refreshes the chain's stop window rather than paying
-    // the whole duration again. Independent combos can still add time.
-    const extra=chain>1?Math.max(0,reward-this.freeze):reward
-    this.bonus=this.mode==='training'?0:Math.min(MAX_STOP-this.freeze,extra)
+    const reward=stopBonus(hit.size,chain,this.gameLevel,high,this.mode)
+    this.bonus=Math.max(0,reward-this.freeze)
     this.freeze+=this.bonus
     this.stats.stopTime+=this.bonus
-    if(this.bonus)this.wait=0
-    const {flash,first,interval,beat,duration}=popTiming(order.length,this.gameLevel,grey.length,this.mode)
+    if(this.bonus){this.stopPeak=this.freeze;this.wait=0}
+    const {flash,first,interval,duration}=popTiming(order.length,this.gameLevel,sweep.length,this.mode,upperLayers)
     const pop=this.animate('pop',indices,duration)
-    Object.assign(pop,{flash,first,interval,beat,chain,risk,cleared:0,revealed:'',count:order.length,serial:this.serial,
+    Object.assign(pop,{flash,first,interval,chain,risk,cleared:0,revealed:'',count:order.length,serial:this.serial,
       shock:this.shock,bonus:this.bonus,colors:order.map(i=>this.cells[i]).join('')})
     this.clearing.set(pop,line)
     let sent=0
-    for(let n=metalBars(shocks);n>0;n--)sent+=this.attack(W,1,METAL)
-    for(const w of comboBars(hit.size-shocks))sent+=this.attack(w,1)
+    for(const w of comboBars(hit.size))sent+=this.attack(w,1,JUNK,false,line)
+    for(let n=metalBars(shocks);n>0;n--)sent+=this.attack(W,1,METAL,false,line)
     return sent
   }
   finishSwap(status){
@@ -464,6 +501,7 @@ export class Board{
     if(this.motions.some(m=>m.kind==='swap'))return
     if(!pairAvailable(this,i))return this.finishSwap('blocked')
     const pair=[i,i+1]
+    if(this.impact)this.impact.indices=this.impact.indices.filter(j=>!pair.includes(j))
     const tags=pair.map(j=>this.tags.get(j))
     for(const j of pair)this.tags.delete(j)
     if(tags[0])this.tags.set(i+1,tags[0])
@@ -480,7 +518,14 @@ export class Board{
     const {indices,count}=pop
     const line=this.clearing.get(pop)
     this.clearing.delete(pop)
-    const grey=indices.slice(count)
+    const grey=[]
+    for(let n=0;n<pop.revealed.length;n++){
+      const color=Number(pop.revealed[n])
+      if(!color)continue
+      const i=indices[count+n]
+      this.cells[i]=color
+      grey.push(i)
+    }
     this.stats.opened+=grey.length
     for(const b of this.blocks){
       if(grey.includes(b.i)){
@@ -489,7 +534,6 @@ export class Board{
       }
     }
     this.blocks=this.blocks.filter(b=>b.h>0)
-    grey.forEach((i,n)=>{this.cells[i]=Number(pop.revealed[n])})
     // Trace only the stacks directly supported by this clear. Unrelated falls
     // elsewhere (including a manual swap into a hole) cannot inherit its bonus.
     const released=new Set(grey)
@@ -509,10 +553,17 @@ export class Board{
       if(m.kind==='pop'){
         if(m.cleared<m.count){
           if(m.duration-m.left>=popAt(m,m.cleared+1))this.cells[m.indices[m.cleared++]]=0
-        }else if(m.left%m.beat===0){
-          // Keep the rectangle rigid until its bottom layer is fully revealed.
-          this.junkSeed=(Math.imul(this.junkSeed,1664525)+1013904223)>>>0
-          m.revealed+=panelColor(1+this.junkSeed%this.colors)
+        }else{
+          const next=m.count+m.revealed.length
+          if(next<m.indices.length&&m.duration-m.left===revealAt(m,m.revealed.length)){
+            const i=m.indices[next]
+            // Zero restores a covered upper cell without drawing a colour
+            // from the RNG or giving it chain credit.
+            if(this.blocks.some(b=>i>=b.i&&i<b.i+b.w)){
+              this.junkSeed=(Math.imul(this.junkSeed,1664525)+1013904223)>>>0
+              m.revealed+=panelColor(1+this.junkSeed%this.colors)
+            }else m.revealed+='0'
+          }
         }
       }
       if(m.left===0)finished.push(m)
@@ -525,10 +576,18 @@ export class Board{
         this.caught=m.indices
         // A sideways push over a gap has a short window for a second
         // push. An intercepted chain tile keeps its existing landing rules.
-        if(m.indices.some(i=>!this.cells[i])){
-          const i=m.indices.find(j=>this.cells[j])
-          if(i!==undefined&&!this.tags.has(i)&&this.cells[i+W]===0)
-            this.animate('hover',[i],hoverMs(this.gameLevel)-STEP)
+        const gap=m.indices.find(i=>!this.cells[i])
+        if(gap!==undefined){
+          const waiting=[]
+          // Both the pushed panel and the newly unsupported column
+          // hang in the air. Neither acquires chain credit from a swap.
+          for(let i=gap-W;i>=0&&this.cells[i]&&!obstacle(this.cells[i]);i-=W){
+            if(this.tags.has(i)||this.motions.some(other=>other.indices.includes(i)))break
+            waiting.push(i)
+          }
+          const pushed=m.indices.find(j=>this.cells[j])
+          if(pushed!==undefined&&!this.tags.has(pushed)&&this.cells[pushed+W]===0)waiting.push(pushed)
+          if(waiting.length)this.animate('hover',waiting,hoverMs(this.gameLevel)-STEP)
         }
       }
     }
@@ -536,6 +595,8 @@ export class Board{
   }
   tick(elapsed,duelMs=0){
     if(this.out)return 0
+    this.clock+=STEP
+    if(this.impact&&(this.impact.left-=STEP)<=0)this.impact=null
     if(this.riskLeft>0&&(this.riskLeft-=STEP)<=0)this.riskRows=0
     if(this.rescueCooldown>0)this.rescueCooldown-=STEP
     if(this.rescue&&(this.rescue.left-=STEP)<=0)this.rescue=null
@@ -556,9 +617,18 @@ export class Board{
     }
     if(this.motion){
       const count=this.motions.length
+      const due=this.incoming[0]?.delay<=0
+      const landingBlock=due&&this.motions.some(m=>m.kind==='land'&&m.indices.some(i=>obstacle(this.cells[i])))
       this.swap()
       const landing=this.advance(count)
-      if(landing)return this.resolve(landing)
+      if(landing){
+        const sent=this.resolve(landing)
+        // A settled garbage rectangle no longer occupies the entry lane.
+        // Keep a defender's other motions and clears protected.
+        if(due&&(landingBlock||landing.some(i=>obstacle(this.cells[i])))&&
+          this.motions.every(m=>m.kind==='land'))this.drop()
+        return sent
+      }
       return 0
     }
     const blocked=this.cells.slice(0,W).some(Boolean)
@@ -568,9 +638,10 @@ export class Board{
     if(!blocked&&this.danger>0){
       this.stats.saves++
       const close=this.danger>=this.grace*.75
-      const bonus=close&&!this.rescueCooldown&&!this.raising?Math.min(1000,MAX_STOP-this.freeze):0
+      const bonus=close&&!this.rescueCooldown&&!this.raising?Math.min(1000,Math.max(0,RESCUE_STOP_CAP-this.freeze)):0
       if(bonus){
         this.freeze+=bonus
+        this.stopPeak=this.freeze
         this.stats.stopTime+=bonus
         this.wait=0
         this.rescueCooldown=RESCUE_COOLDOWN
@@ -586,13 +657,13 @@ export class Board{
     }
     const manual=this.boost||this.raising
     if(!blocked&&(manual||this.mode!=='training')){
-      this.rise+=manual?this.wait/MANUAL_ROW:this.wait/riseMs(speed,this.mode)*this.riseFactor
+      this.rise+=manual?this.wait/manualRowMs(this.mode):this.wait/riseMs(speed,this.mode)*this.riseFactor
     }
     this.wait=0
     if(this.rise>=1-1e-9){
       // Preserve the fraction beyond the row boundary, especially at high
       // levels where several speeds would round to the same tick count.
-      const remainder=this.boost?0:Math.max(0,this.rise-1)
+      const remainder=this.boost||this.rise<1+1e-9?0:this.rise-1
       if(manual&&this.mode!=='training'){
         this.riskRows=Math.min(3,this.riskRows+1)
         this.riskLeft=RISK_MS
@@ -619,6 +690,7 @@ export class Board{
     return {cells:this.cells.join(''),next:this.next.join(''),rise:+this.rise.toFixed(3),
       x,y,level,score,chain,combo,best,clears,serial,danger,out,motions,freeze:this.freeze,
       rescue:this.rescue,riskRows:this.riskRows,riskLeft:this.riskLeft,
+      impact:this.impact??undefined,stopPeak:this.freeze?this.stopPeak:undefined,
       knockedOutBy:this.knockedOutBy,
       flights:flights.length&&!out?flights.map(({from,delay,flight,w,h,type})=>({from,delay,flight,w,h,type})):undefined,
       grace:this.grace,cursorSeq:this.cursorSeq,rowSeq:this.rowSeq,raising:this.raising,shock:this.shock,blocks:this.blocks,bonus:this.bonus,

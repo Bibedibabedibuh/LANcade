@@ -62,7 +62,7 @@
 #shopDetail{margin-top:12px;padding:4px 10px;display:flex;align-items:center;gap:12px;min-height:44px;background:#10150fd4;border-left:3px solid #d5aa62;font-size:14px}
 #shopDetail strong,#shopDetail b{color:#ffcf77}
 #shopDetail b{margin-left:auto;white-space:nowrap}
-#shopDetail b.short{color:#ff9e7a}
+#shopDetail b.short,#shopItems button b.short{color:#ff7068}
 #shopDetail span{color:#dad8c7}
 #play #shopItems button:disabled:hover{opacity:.9;border-color:#aaa183}
 @media(max-width:1050px){

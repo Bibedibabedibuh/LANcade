@@ -131,7 +131,7 @@ async function run(){
   await h.locator('[aria-controls="room-page-help"]').click()
   const currentRules=h.locator('details[data-topic=mode]')
   if(!await currentRules.evaluate(el=>el.open))await currentRules.locator('summary').click()
-  await currentRules.getByText('6 Farben · 0,4 s Rettung').waitFor()
+  await currentRules.getByText('6 Farben · 3 s Rettung').waitFor()
   await currentRules.getByText('13,34 s pro Reihe').waitFor()
   await h.locator('[aria-controls="room-page-0"]').click()
   await h.locator('#addBot').click()
@@ -152,7 +152,7 @@ async function run(){
   await h.locator('#banner').waitFor({state:'visible'})
   await h.locator('#banner').waitFor({state:'hidden'})
   assert.equal(state.mode,'time')
-  assert.ok(state.players.every(p=>p.level===4&&p.grace===400))
+  assert.ok(state.players.every(p=>p.level===4&&p.grace===3000))
   assert.equal(state.players[1].cpuLevel,2)
   // Render the rare high tiers at fixed simulation times, including the
   // compact message when the stack reaches the top of the field.
@@ -202,6 +202,16 @@ async function run(){
       draw(sample,{...empty,blocks:[{i:36,w:6,h:2,type}]},0,0,false)
     if(plates.length!==6||plates[0]!==plates[1]||plates[0]!==plates[4]||plates[0]===plates[2])
       throw Error('Incorrect cached barrier layers')
+    // A snapshot midway through the sweep shows colours on the bottom
+    // only. Rebuilt upper cells must expose the plate, never a new tile.
+    const sweep=popTiming(3,1,12,'royale',1)
+    const group={...sweep,kind:'pop',chain:1,serial:1,indices:[42,43,44,...Array.from({length:12},(_,i)=>41-i)],
+      count:3,cleared:3,colors:'111',left:3*sweep.interval,revealed:'123459000'}
+    const tiles=[]
+    brush.drawImage=(image,x,y,w)=>{if(w===100)tiles.push([image,x,y])}
+    draw(sample,{...empty,blocks:[{i:36,w:6,h:2,type:6}],motions:[group]},0,0,false)
+    if(tiles.length!==6||tiles.some(([image,x,y],i)=>x!==i*100||y!==0||
+      image!==tileArt(+'954321'[i],0,sample.width/6.2)))throw Error('Incorrect sweep direction or retained layer')
     const motion=window.LANcadeMotion,original=motion.matches
     try{
       const timing=popTiming(3,1)
@@ -357,9 +367,12 @@ async function run(){
   await host.keyboard.up('ShiftLeft')
   await waitState(s=>!s.players[0].raising)
   assert.equal(state.players[0].raising,false)
-  const stopped=state.players[0].rise
-  await host.waitForTimeout(140)
-  assert.equal(state.players[0].rise,stopped)
+  // A normal release finishes the row. Training must then stay still.
+  await waitState(s=>s.players[0].rise===0)
+  const stopped=state.players[0].rowSeq
+  await host.waitForTimeout(420)
+  assert.equal(state.players[0].rise,0)
+  assert.equal(state.players[0].rowSeq,stopped)
   await host.click('#gameKeys')
   await host.locator('[data-bind=panic][aria-pressed=true]').waitFor()
   await host.click('#keyGamepad')
@@ -651,20 +664,24 @@ async function run(){
   await h.locator('#skipReport').waitFor({timeout:12000})
   assert.ok(state.awards.length>=2)
   await h.locator('#skipReport').click()
+  await g.locator('.lc-featured-bonuses .lc-medal').first().waitFor()
   await g.locator('#nextAward:enabled').click()
+  await h.locator('#allAwards').click()
   await h.locator('#medals span').first().waitFor()
   await snap(host,'award');await snap(guest,'phone-award')
+  await h.locator('#reportAwards button').click()
   await guest.reload()
+  await g.locator('#allAwards').click()
   await g.locator('#medals span').first().waitFor()
+  assert.equal(await g.locator('#medals span').count(),state.awards.length)
+  await g.locator('#reportAwards button').click()
   await g.locator('#details').click()
   assert.equal(await g.locator('#statTable thead th').count(),13)
   for(const name of ['Kettenkönig','Comeback Kid','Abrissbirne','Überraschungsgast','Präzisionsarbeit','Blitzableiter'])
     assert.equal(await g.locator('#statTable').getByText(name,{exact:true}).count(),1)
   await snap(guest,'phone-statistics')
   await g.locator('#statistics button').click()
-  for(let i=0;i<state.awards.length;i++)await h.locator('#nextAward:enabled').click()
   await h.locator('#again').waitFor()
-  assert.equal(await g.locator('#medals span').count(),state.awards.length)
   await snap(host,'end');await snap(guest,'phone-end')
   for(const frame of [h,g]){
     assert(await frame.locator('#results').evaluate(el=>el.scrollWidth<=el.clientWidth+1))

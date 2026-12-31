@@ -38,7 +38,12 @@ export function take(s,p,cell,viaMagnet=false){
     const key=item.power
     if(key==='firewall')p.firewall=true
     else if(key==='clock'){
-      for(const q of s.players)if(q!==p&&!q.dnf)q.clock=s.time+5000
+      // The collector sees the same countdown, but only the other cables speed up.
+      const until=s.time+5000
+      for(const q of s.players)if(q!==p&&!q.dnf){
+        q.clock=until
+        p.boostOthersUntil=until
+      }
     }else p[key]=s.time+(key==='ghost'?4000:5000)
     s.events.push({kind:'power',slot:p.slot,cell,power:key})
   }else{

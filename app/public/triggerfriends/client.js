@@ -1,11 +1,11 @@
 import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
-import {aim,pointerTarget,moveTarget,cameraWheel,cameraStep,cameraPitch} from './camera.js'
+import {aim,pointerTarget,moveTarget,cameraWheel,cameraStep,cameraPitch,wheelSlot} from './camera.js'
 import {mouseDirection} from './aim.js'
 import {modes,teams,colors,elapsed,startProblem,standings,modeRules,livesOptions,waveDurations,zombieStrengths,zombieCounts,survivalRules} from './modes.js'
 import {compare,arenas,levels,weapons,playerDamage,RATE,durations,goals,clamp} from './rules.js'
 import {icon} from './field.js'
-import {options,operation,missions,equipment,available,calls,shotPattern,rifle,utilities} from './operations.js'
+import {options,operation,missions,equipment,available,calls,shotPattern,rifle,utilities,shopOpen} from './operations.js'
 import {assignment,starterOffers,repeatOrder} from './first-order.js'
 import {tacticalRenderer,tacticalPreview} from './squad.js'
 import {preview,renderer,face,ready,rack} from './board.js'
@@ -122,11 +122,14 @@ function clearReplacement(){
   if(replaceButton)replaceButton.removeAttribute('data-confirm')
   replaceButton=null
 }
+function equipped(p,k){
+  return equipment[k].mag?p.guns[1]?.k===k:k===6?p.armor>=100:k===7?p.kit:p.utility.includes(k)
+}
 function inspectOffer(button){
   if(!button||button.hidden)return
   if(button!==replaceButton)clearReplacement()
   const p=own(),k=Number(button.dataset.order.slice(3)),w=equipment[k]
-  const owned=w.mag?p.guns[1]?.k===k:k===6?p.armor>=100:k===7?p.kit:p.utility.includes(k)
+  const owned=equipped(p,k)
   const left=p.cash-w.price
   const name=document.createElement('strong'),stats=document.createElement('span'),cost=document.createElement('b')
   name.textContent=w.name
@@ -165,7 +168,7 @@ function briefing(){
   if(state.phase==='lobby'){
     const role=p.team?'T':'CT'
     setText('briefing',role+'   /   '+assignment(state,p,prefs.useKey))
-  }else if(state.stage==='buy'&&p.alive)showPackages(state,p)
+  }else if(shopOpen(state,p))showPackages(state,p)
 }
 function showPackages(s,p){
   $('starter').hidden=false
@@ -220,17 +223,21 @@ function squadHud(s,was){
   const p=own()
   if(s.stage!=='live'||!p?.alive)throwing=false
   if(s.stage==='buy'&&was?.round!==s.round){releaseMouse();reset();angle=p?.a||0}
-  if(!p?.alive||s.stage!=='buy')shopping(false)
+  if(!shopOpen(s,p))shopping(false)
   else{
-    if(was?.round!==s.round||was.seed!==s.seed)shopping(true)
-    setText('wallet',(p.role?'T':'CT')+'   $'+p.cash+'   ·   '+Math.ceil((s.until-s.t)/60)+' s')
-    const update=was?.round!==s.round||was.seed!==s.seed||was.players.find(q=>q.id===id)?.cash!==p.cash
+    const before=was?.players.find(q=>q.id===id),live=s.stage==='live'
+    if(was?.round!==s.round||was.seed!==s.seed||was.stage!==s.stage)shopping(!live)
+    const deadline=live?p.buyUntil:s.until
+    setText('wallet',(p.role?'T':'CT')+'   $'+p.cash+'   ·   '+Math.ceil((deadline-s.t)/RATE)+' s')
+    const update=was?.round!==s.round||was.seed!==s.seed||was.stage!==s.stage||before?.cash!==p.cash||
+      before?.buyUntil!==p.buyUntil||before?.guns?.[1]?.k!==p.guns[1]?.k||before?.utility?.[0]!==p.utility[0]||before?.armor!==p.armor
     if(update){clearReplacement();showPackages(s,p)}
     $('teamKits').textContent=p.teamKits==null?'':'Kits im Team · '+p.teamKits
     for(const btn of offers){
       const k=+btn.dataset.order.slice(3)
       btn.hidden=k===7&&(s.mode!==3||p.role===1)||(k===4||k===14)&&k!==rifle(p.role)
       btn.disabled=!available(s,p,k,true)
+      btn.querySelector('b').classList.toggle('short',p.cash<equipment[k].price&&!equipped(p,k))
     }
     if(update||!offer)inspectOffer(offer&&!offer.hidden?offer:[...offers].find(btn=>!btn.disabled)||offers[0])
   }
@@ -320,7 +327,7 @@ function controls(){
       ['reload','Nachladen'],['quiet','Schleichen'],['crouch','Ducken'],['ranks','Wertung'],['map','Karte']]
     $('bindings').textContent=[prefs.useKey+' Interaktion',...actions.map(([id,label])=>key(id)+' '+label),
       key('slide')+' ebenfalls schleichen','Rechtsklick Visier'].join(' · ')
-    $('controls').textContent+=' '+prefs.useKey+' halten für Missionsaktionen. '+key('shop')+' öffnet den Shop, '+key('map')+' die Karte.'
+    $('controls').textContent+=' '+prefs.useKey+' halten für Missionsaktionen. '+key('shop')+' öffnet den Shop, auch in den ersten 10 Sekunden in der eigenen Startzone. '+key('map')+' öffnet die Karte.'
     return
   }
   $('bindings').textContent='Kombi '+key('combo')+' kurz zum Wechseln, mit Laufrichtung zum Rutschen. Wechsel '+key('swap')+', Rutschen '+key('slide')+', Nachladen '+key('reload')+', Ziel fixieren '+key('lock')+'. Schleichen '+key('quiet')+', Granate werfen '+key('bomb')+', Direktwahl '+['slot0','slot1','slot2'].map(key).join(' / ')+'. F2 ändert die Belegung.'
@@ -411,7 +418,7 @@ function results(){
   show.present({rows,report:state.report,host:host(),session:state.session,canAdvance:!party.watching,send,
     columns:coop?['Sekunden','Zombies','Schaden']:[unit,'Abschüsse','Tode'],unit,meta:modes[state.mode]+' · '+mapName()+(coop?' · '+state.waveSeconds+' s · '+state.zombiePower+' % · '+(state.growHorde?'ab ':'')+state.firstWave+(state.firstWave===1?' Zombie':' Zombies'):''),
     again:host()&&(()=>send({type:'start',seed:state.seed})),againLabel:'Revanche',
-    back:host()?()=>send({type:'lobby'}):()=>party.back(),backLabel:host()?'Einsatzraum':'Zur Lobby',
+    back:host()?()=>send({type:'lobby'}):()=>party.back(),
     summary:()=>tactical()?{label:'Match',name:state.verdict,info:state.reason}:coop?{name:'Welle '+state.wave,label:'Gemeinsam überlebt',info:state.verdict}:
       team?{label:'Teamwertung',name:state.verdict.split(' · ')[0],info:sides.map(v=>teams[v.team]+' '+(last?v.lives:v.score)).join(' · ')}:{info:state.verdict},
     description:tactical()?'Rundensiege zählen für das gesamte Team.':coop?'Die Zeit des letzten Überlebenden zählt für alle.':last?'Wer zuletzt ausscheidet, steht weiter oben.':(team?'Es zählt die Summe im Team. ':'')+'Abschüsse minus tödliche Selbsttreffer. Bei Gleichstand gewinnen weniger Tode.',
@@ -626,7 +633,10 @@ function snapshot(s){
 const keys=new Map()
 let throwing=false,angle=0,locked=false,cursor=null,held=new Set(),axes={},combo=false,last='',sent=0
 function modal(){return document.querySelector('dialog[open]')||parent.document.querySelector('dialog[open]')}
-function value(key){return Math.max(axes[key]||0,[...keys.values()].includes(key)?1:0)}
+function value(key){
+  if(tactical()&&state.stage==='live'&&!$('shop').hidden)return 0
+  return Math.max(axes[key]||0,[...keys.values()].includes(key)?1:0)
+}
 function command(action='',force=false){
   if(!active()||!ws)return
   let x=value('right')-value('left'),y=value('down')-value('up')
@@ -658,13 +668,14 @@ function press(key){
   unlock()
   if(key==='ranks')return toggle()
   if(tactical()){
-    if(key==='shop'&&state.stage==='buy')return shopping($('shop').hidden)
+    if(key==='shop'&&shopOpen(state,own()))return shopping($('shop').hidden)
+    if(state.stage==='live'&&!$('shop').hidden&&key!=='quick')return
     if(key==='throw'){
       throwing=state.stage==='live'&&!!own()?.utility?.length
       return
     }
     if(key==='bomb')key='drop'
-    if(key==='quick'&&state.stage==='buy'){
+    if(key==='quick'&&shopOpen(state,own())){
       if(!$('shop').hidden)$('shop').querySelector('[data-order=quick]').click()
       return
     }
@@ -689,6 +700,7 @@ function down(code,e){
   const missionKeys={Mouse2:'zoom'}
   const key=tactical()&&missionKeys[code]||party.keys.action(game,code)
   if(!key)return
+  if(tactical()&&state.stage==='live'&&!$('shop').hidden&&key!=='shop'&&key!=='quick')return
   e.preventDefault()
   if(keys.has(code)||e.repeat)return
   keys.set(code,key);press(key)
@@ -728,8 +740,14 @@ function mouse(e){
 }
 const canvas=$('board')
 canvas.addEventListener('wheel',e=>{
-  if(modal()||$('play').hidden||e.ctrlKey||e.metaKey)return
+  if(modal()||$('play').hidden||!$('shop').hidden||e.metaKey)return
   e.preventDefault()
+  if(!e.shiftKey&&!e.ctrlKey){
+    if(!active()||tactical()&&state.stage!=='live')return
+    const slot=wheelSlot(own(),e.deltaY)
+    if(slot)command(slot,true)
+    return
+  }
   cameraWheel(camera,e,canvas.clientHeight)
   note(e.shiftKey?'Kameraneigung · '+Math.round(camera.targetPitch)+'°':'Kamera · '+Math.round(camera.scale*100)+' %',850)
   command('',true)

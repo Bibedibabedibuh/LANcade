@@ -20,7 +20,11 @@ export function camera(canvas){
   }
   function home(){mode='track';width=normal;zoomed=false;instant=true}
   function respawn(){if(mode==='manual')mode='track';instant=true}
-  function fit(){if(mode==='all')home();else{mode='all';instant=true}}
+  function fit(){
+    if(mode==='tanks')return home()
+    mode=mode==='all'?'tanks':'all'
+    instant=true
+  }
   function tanks(){mode=mode==='tanks'?'track':'tanks';instant=true}
   function zoom(delta){
     if(!delta)return

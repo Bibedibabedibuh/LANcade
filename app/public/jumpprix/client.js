@@ -192,7 +192,7 @@ function results(){
         })))
       },
       again:host&&(()=>send({type:'start'})),againLabel:'Revanche',
-      back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startfeld':'Zur Lobby',
+      back:host?()=>send({type:'lobby'}):()=>party.back(),
       description:'Gebietspunkte und Eroberungen zählen zusammen. Pro Auszeichnung gibt es fünf zusätzliche Punkte.'})
   }
   if(state.match){
@@ -205,7 +205,7 @@ function results(){
         values:[i+1,goals[entry.goal].title,entry.winners.map(uid=>state.players.find(p=>p.id===uid)?.name).join(' & ')]
       })))),
       again:host&&(()=>send({type:'start'})),againLabel:'Revanche',
-      back:host?()=>send({type:'lobby'}):()=>party.back(),backLabel:host?'Startfeld':'Zur Lobby',
+      back:host?()=>send({type:'lobby'}):()=>party.back(),
       description:'Für jedes zuerst erreichte Ziel gibt es einen Punkt. Bei gleicher Punktzahl teilen sich Spieler den Platz.'})
   }
 }

@@ -4,7 +4,7 @@ In der Party-Lobby **VECTOR FALL** öffnen. Allein beginnt das freie Spiel mit *
 
 ## Die erste Fahrt
 
-Der Gleiter beschleunigt selbst. Ein Kreuz sperrt eine Spur, ein leeres Quadrat zeigt einen Durchlass. Gelbe Dreiecke verlangen einen Sprung, cyanfarbene Dreiecke nach unten das Absenken. Warte beim Springen auf **JETZT**. Der zweite Hinweis **Danach** kündigt bei dichten Folgen bereits das nächste Manöver an.
+Der Gleiter beschleunigt selbst. Ein Kreuz sperrt eine Spur, ein leeres Quadrat zeigt einen Durchlass. Gelbe Dreiecke verlangen einen Sprung, cyanfarbene Dreiecke nach unten das Absenken. Warte beim Springen auf **JETZT**. Vor Schluchten erscheint der Hinweis früher und Magnetic Lift trägt dich länger. Der Gleiter fängt die Landung sanft ab. Der zweite Hinweis **Danach** kündigt bei dichten Folgen bereits das nächste Manöver an.
 
 | Aktion | Tastatur | Gamepad |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Die Quadrate und Kreuze zeigen die erste Durchfahrt beider Wege. An der Trennlin
 | A · Galerie, cyan | Zwei freie Spuren auf 14,5 m Breite | 2 oder 5 | Ohne Tempofeld |
 | B · Außenring, orange | Eine freie Spur auf 12 m Breite | 5 oder 10 | Grünes Boostfeld auf der freien Spur |
 
-Die Breiten gelten nach vollständiger Trennung. Bei gestapelten Items erreichst du die obere Zelle mit einem Sprung. Dabei verpasst du das Tempofeld am Boden. In Pure Skill und Hardcore bleiben die zusätzlichen Boostfelder auf B verfügbar. Die Wahl gilt nur für deinen Gleiter. Beim Zuschauen steuerst du weiterhin die Kamerawahl.
+Die Breiten gelten nach vollständiger Trennung. An jeder Itemposition erscheint nur eine Zelle. Eine hoch schwebende Zelle erreichst du ausschließlich mit einem Sprung. Bleibst du unten, kannst du stattdessen das Tempofeld mitnehmen. In Pure Skill und Hardcore bleiben die zusätzlichen Boostfelder auf B verfügbar. Die Wahl gilt nur für deinen Gleiter. Beim Zuschauen steuerst du weiterhin die Kamerawahl.
 
 Im Mehrspieler zeigen farbige Punkte die Routenwahl der Piloten an derselben Gabelung. Die eigene Markierung ist hervorgehoben. Nach der Zusammenführung erscheinen kurz der Platz und die Veränderung seit Beginn der Wahl. Gleichstände teilen sich einen Platz. Diese Anzeige hat keinen Einfluss auf die Wertung.
 
@@ -41,9 +41,22 @@ Im Mehrspieler zeigen farbige Punkte die Routenwahl der Piloten an derselben Gab
 
 ### Finale verfolgen
 
-Sind noch mindestens zwei Piloten unterwegs, wechselt die Kamera nach gut einer Sekunde zu ihnen. Beim Wechsel nach deinem Absturz und bei jedem weiteren Pilotenwechsel blendet das Bild kurz aus und wieder ein. Die Anzeigen und die Kamerasteuerung bleiben sichtbar. Mit der Sprungtaste oder **Finale verfolgen** kannst du sofort umschalten. Links und rechts wählen einen Piloten und fixieren die Kamera. **Q** oder **Y** wechselt zwischen Fixierung und Automatik. Die Automatik wechselt alle sechs Sekunden, im Finalduell alle acht Sekunden. Scheidet dein Pilot aus, folgt die Kamera einem verbliebenen Fahrer.
+Sind noch mindestens zwei Piloten unterwegs, beginnt nach deinem Absturz automatisch die Übertragung. Mit der Sprungtaste oder **Finale verfolgen** kannst du sofort umschalten. Auch wer direkt zum Zuschauen beitritt, erhält die Bildregie. Die Wahl der Kamera gilt nur für den eigenen Bildschirm.
 
-Das Finalduell zeigt beide Namen, Startnummern, Profilfarben und Schilde. Der markierte Name gehört zum aktuellen Kamerabild. Dein eigener Platz, die Unfallursache und der Tipp bleiben beim Zuschauen sichtbar.
+| Eingabe beim Zuschauen | Funktion |
+| --- | --- |
+| Links / rechts oder ◀ / ▶ | Vorherigen oder nächsten Piloten verfolgen und fixieren |
+| Hoch / runter oder ▲ / ▼ | Perspektive wechseln und fixieren |
+| Q / Y oder Automatik | Zwischen Fixierung und automatischer Regie wechseln |
+| Leertaste / A oder ★ | Zum aktuellen Highlight springen und die Regie wieder einschalten |
+
+Sobald nur noch Bots fliegen, kann die Raumleitung **Bot-Finale überspringen** drücken oder die Taste für „Fähigkeit einsetzen“ nutzen (standardmäßig E oder X). Der Server berechnet das Rennen mit denselben Regeln zu Ende und zeigt allen direkt die Siegerehrung.
+
+Die Regie wählt zwischen Verfolgerkamera, tiefer Heckansicht, Seitenfahrt, Frontansicht, Streckenposten, Luftaufnahme, Cockpit und Orbit. Metroplex bietet hohe Blickwinkel, Foundry tiefe Einstellungen über der Fahrbahn und Meltdown Kamerabögen entlang der Reaktoren. Bei eingeschränkter Sicht weicht die Kamera aus. Mit reduzierter Bewegung entfallen schnelle Vorbeischwenks, Kameraerschütterungen und Kreisfahrten.
+
+Eine Einstellung dauert normalerweise vier bis sieben Sekunden. Engstellen, Überholmanöver, Boosts, Sprünge, Gabelungen, Gefahren und Unfälle können frühere Wechsel auslösen. Bei einem Sprung hält die Automatik den Piloten bis zur Landung im Bild. Beim Wechsel blenden die Ansichten kurz aus und ein. Die Anzeige oben links nennt die aktive Kamera.
+
+Das Finalduell zeigt beide Namen, Startnummern, Profilfarben, Schilde und den aktuellen Meterabstand. Bei einem eindeutigen Sieg bleiben nach dem letzten Crash insgesamt 2,4 Sekunden für die Schlussbilder einschließlich der Siegeraufnahme. Rennzeit, Platzierung und Meterstand sind dabei schon festgeschrieben. Bei gleichzeitigem Ausscheiden und im Solomodus bleibt die bisherige Schlusszeit von 0,9 Sekunden.
 
 ### Revanche und Statistik
 
@@ -221,6 +234,8 @@ node tests/ceremony-browser.cjs ./runtime/LANcade.exe
 node tests/desktop.cjs ./runtime/LANcade.exe
 node --test tests/vectorfall-fork.test.mjs
 node tests/vectorfall-fork-browser.cjs
+node tests/vectorfall-broadcast.cjs
+node tests/vectorfall-broadcast-perf.cjs
 node tests/vectorfall-browser.cjs ./runtime/LANcade.exe
 node tests/vectorfall-browser.cjs ./runtime/LANcade.exe --party
 node tests/vectorfall-browser.cjs ./runtime/LANcade.exe --finale

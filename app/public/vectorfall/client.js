@@ -1,9 +1,11 @@
 import {rosterBots,botSeat} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
+import {descent,crashHold} from './descent.js'
+import {span,glide,impact} from './magnetic.js'
 import {frameGate} from './pacing.js'
 import {scene} from './scene.js'
 import {shelter} from './atmosphere.js'
-import {FORK_LOCK,updateFork,courseTime,fall,fallProgress,indicatedSpeed,sideGate,course,move,step,flight,clamp,action as obstacleAction,VERSION,BLOCK} from './rules.js'
+import {JUMP,FORK_LOCK,updateFork,courseTime,fall,indicatedSpeed,sideGate,course,move,step,flight,clamp,action as obstacleAction,VERSION,BLOCK} from './rules.js'
 import {director,cameraFade,tip} from './broadcast.js'
 import {recordRun,progressView} from './progress.js'
 import {warningTicks} from './sfx.js'
@@ -17,10 +19,10 @@ const podium=gameReport('VECTOR FALL'),sound=audio(),fields=['mode','sector','te
 let view,lastShot,lastCue,renderTick,warned,pass
 try{view=scene($('race'))}catch(error){console.warn(error)}
 let ws,id,visitor=false,s,track,received=0,stopped=false,retry,seq=0,pending=[],skipCrash=false,personalResult
-const camera=director(),fade=cameraFade($('race')),drawDue=frameGate()
+const descend=descent(),camera=director(),fade=cameraFade($('race')),drawDue=frameGate()
 const extra=document.querySelector('#results .lc-extra')
 let previewTrack,previewKey
-let soundedFall,pad=new Set(),pressed=new Map(),sample=-1,trace=[],ghost,preview,previewFrame,padUsed=false
+let pad=new Set(),pressed=new Map(),sample=-1,trace=[],ghost,preview,previewFrame,padUsed=false
 const prefs=()=>window.lcPersonal??{}
 const own=()=>s?.players.find(p=>p.id===id)
 const host=()=>s?.hostId===id&&!visitor
@@ -133,7 +135,6 @@ function report(){
     meta:(solo?'Endless Solo · '+tr('Rekord ','Record ')+Math.floor(best()?.d||0)+' m · ':'')+'Seed '+s.seed,
     columns:[tr('Flugzeit','Time'),tr('Distanz','Distance'),tr('Fehlerfrei','Clean')],
     again:host()&&start,againLabel:tr('Revanche','Rematch'),back:host()?()=>send({type:'lobby'}):()=>party.back(),
-    backLabel:host()?tr('Aufstellung','Setup'):tr('Zur Lobby','Lobby'),
     summary:leaders=>({label:solo?tr('Distanz','Distance'):leaders.length>1?tr('Geteilter Sieg','Shared win'):tr('Sieg','Win'),name:leaders.map(p=>p.name).join(' & '),info:leaders[0]?.values[1]}),
     onCue:()=>sound.beep(580),
     onStep:({done})=>{
@@ -146,11 +147,18 @@ function report(){
         tr('Angriffe','Attacks'),tr('Abwehr','Defence'),tr('Perfekt','Perfect')],rows.map(p=>({values:[p.rank,p.name,cause(p),p.moves,p.total,p.attacks,p.blocks,p.perfect]}))))
     }})
 }
+function skipBots(){
+  if(host()&&s.phase==='running'&&s.botFinish==='available'&&!$('skipBots').disabled){
+    send({type:'skipBots',round:s.round})
+  }
+}
+$('skipBots').onclick=skipBots
 function watchControl(k){
   if(s?.phase!=='running'||s.closing!=null)return
   const p=own()
   if(!visitor&&p&&p.exit==null)return
-  const entering=!visitor&&p&&!skipCrash&&nowTick()-p.exit<=64
+  if(k==='use')return skipBots()
+  const entering=!visitor&&p&&!skipCrash&&nowTick()-p.exit<=crashHold(p)
   skipCrash=true
   if(k==='angleNext'||k==='anglePrev')camera.angle(nowTick(),k==='angleNext'?1:-1)
   if(!entering&&(k==='jump'||k==='lift'||k==='highlight'))camera.highlight()
@@ -164,20 +172,27 @@ $('followNow').onclick=()=>watchControl('jump')
 for(const k of ['anglePrev','angleNext','highlight'])$(k).onclick=()=>watchControl(k)
 function raceCues(p,prev){
   if(!p||!prev||prev.exit!=null)return
-  if(p.exit!=null){if(!fall(p.cause))sound.effect('blast');return}
-  if(p.flash>0&&prev.flash!==p.flash)sound.effect('hit')
+  if(p.exit!=null){if(!fall(p.cause)&&p.contact?.level!=='fatal')sound.effect('blast');return}
+  if(p.flash>0&&prev.flash!==p.flash&&p.contact?.at!==p.flash-20)sound.effect('hit')
   if(p.pad&&prev.padAt!==p.padAt)sound.effect(p.pad>0?'boost':'brake')
   const value=pickupValue(p,prev)
   if(value)sound.effect('pickup',value)
   else if(p.perfect>prev.perfect)sound.effect('perfect')
   if(p.blocks>prev.blocks||p.shield>prev.shield)sound.effect('shield')
   else if(p.scan>prev.scan||p.attacks>prev.attacks)sound.effect('activate')
-  else if(p.near>prev.near&&!value)sound.beep(630,.085,750)
+  else if(p.near>prev.near&&!value&&p.contact?.level!=='near')sound.beep(630,.085,750)
 }
 function receive(next){
   const old=s,changed=old?.round!==next.round||old?.phase!==next.phase,prev=own()
   s=next;received=performance.now()
   const p=own()
+  const skip=$('skipBots')
+  skip.hidden=!host()||!s.botFinish||s.phase!=='running'
+  if(!skip.hidden){
+    skip.disabled=s.botFinish==='pending'
+    text('skipBots',skip.disabled?tr('Rennen wird gewertet …','Finishing race…'):
+      tr('Bot-Finale überspringen','Skip bot finale')+'  ·  '+key('use'))
+  }
   if(changed){
     fade.reset();lastShot=null
     personalResult=null;extra.replaceChildren()
@@ -188,7 +203,7 @@ function receive(next){
     if(s.phase!=='finished')podium.stop()
     sound.set(s.phase==='running')
     if(s.phase==='running'){
-      track=course(s.seed,s.settings);lastCue=null;renderTick=null;warned=pass=null;camera.reset();skipCrash=false;soundedFall=null;sample=-1;trace=[];ghost=null
+      track=course(s.seed,s.settings);lastCue=null;renderTick=null;warned=pass=null;camera.reset();skipCrash=false;sample=-1;trace=[];ghost=null
       if(s.settings.mode==='solo')try{
         const saved=JSON.parse(localStorage.getItem(profile()+'.ghost'))
         if(saved?.seed===s.seed&&saved.forks===1)ghost=saved.trace
@@ -201,7 +216,7 @@ function receive(next){
   if(s.phase==='finished')return report()
   pending=pending.filter(m=>m.seq>(p?.seq??0))
   if(p&&s.settings.mode==='solo'&&s.tick>=0&&Math.floor(s.tick/6)>sample){
-    sample=Math.floor(s.tick/6);trace[sample]=[Math.round(p.x*100),p.air,+p.low,p.branch,Math.round((flight(p,s.tick,s.settings).time-s.tick)*100)]
+    sample=Math.floor(s.tick/6);trace[sample]=[Math.round(p.x*100),p.air,+p.low,p.branch,Math.round((flight(p,s.tick,s.settings).time-s.tick)*100),p.jumpTicks||0]
   }
   if(!changed){
     raceCues(p,prev)
@@ -295,7 +310,7 @@ function draw(now){
   const self=own()
   const live=s.players.filter(q=>q.exit==null)
   const victory=s.closing>=64&&live.length===1
-  const following=visitor||!self||victory||self.exit!=null&&(skipCrash||t-self.exit>64)
+  const following=visitor||!self||victory||self.exit!=null&&(skipCrash||t-self.exit>crashHold(self))
   const next=following?camera.program(s,track,live,t,tvTarget):null
   const target=(following?s.players.find(p=>p.id===next?.id):self)||s.players.find(q=>q.rank===1)||s.players[0]
   const reduced=!!window.LANcadeMotion?.matches
@@ -306,7 +321,8 @@ function draw(now){
   const shot=lastShot
   const watch=following&&(visitor||active.id!==id||shot?.kind==='hero')
   const p={...active}
-  const {v,d,time}=flight(p,p.exit??t,s.settings)
+  const run=flight(p,p.exit??t,s.settings)
+  const {v,d,time}=run
   const block=track(Math.floor(Math.max(0,time)/BLOCK))
   if(s.closing==null&&p.exit==null){
     // Predict the selection immediately, but never replay a pending route
@@ -321,22 +337,24 @@ function draw(now){
       move(p,m.cmd,p.n,s.tick)
     }
     if(block.fork)updateFork(p,block,time)
-    for(let j=s.tick+1;j<=t;j++)step(p,j,p.n,v)
+    for(let j=s.tick+1;j<=t;j++)step(p,j,p.n,v,block)
   }
-  if(fallProgress(p,t)===1&&soundedFall!==p.id){
-    soundedFall=p.id
-    sound.effect('blast')
-  }
+  const loss=descend(p,t,block,run)
+  sound.descent(loss,p)
+  if(!loss)sound.collision(p,t,shelter(d),reduced)
   if(lastCue?.id!==p.id){
     warned=pass=null
-    if(shot?.kind==='crash'&&!fall(p.cause)&&t-p.exit<25)sound.effect('blast')
+    if(shot?.kind==='crash'&&!fall(p.cause)&&p.contact?.level!=='fatal'&&t-p.exit<25)sound.effect('blast')
   }
   if(lastCue?.id===p.id){
     if(p.exit==null){
       if(p.choice&&p.choice!==lastCue.choice)sound.route(p.choice,false)
       if(p.branch&&p.branch!==lastCue.branch)sound.route(p.branch,true)
-      if(p.air&&!lastCue.air)sound.effect('jump')
-      if(!p.air&&lastCue.air&&!p.low)sound.effect('land')
+      if(p.air&&!lastCue.air)sound.effect(span(p,t,block)>JUMP?'jumpGap':'jump')
+      if(!p.air&&lastCue.air){
+        const n=lastCue.jumpTicks||JUMP,hard=!!(p.low||lastCue.low)
+        sound.effect(hard?'landHard':n>JUMP?'landGap':'land',impact(n,hard))
+      }
       if(p.low!==lastCue.low)sound.effect(p.low?'low':'up')
     }
     if(watch&&p.id!==id)raceCues(p,lastCue)
@@ -345,19 +363,20 @@ function draw(now){
   const options=prefs(),max=shot?1:[1,3,0][options.ghosts??0]
   const others=max?live.filter(q=>q.id!==p.id).map(q=>{
     const f=flight(q,t,s.settings),echo={...q,ahead:f.d-d}
-    if(s.closing==null)for(let j=s.tick+1;j<=t;j++)step(echo,j,q.n,f.v)
+    if(s.closing==null)for(let j=s.tick+1;j<=t;j++)step(echo,j,q.n,f.v,echo.air===1?track(Math.floor(f.time/BLOCK)):null)
     return echo
   }).sort((a,b)=>Math.abs(a.ahead)-Math.abs(b.ahead)||a.slot-b.slot):[]
   const sample=ghost?.[Math.floor(t/6)]
   if(sample&&max){
     const shift=(sample[4]||0)/100
     others.push({id:'replay',slot:p.slot,ship:p.ship,x:sample[0]/100,to:sample[0]/100,
-      air:sample[1],low:sample[2],branch:sample[3],profileColor:'#6dd2f1',
+      air:sample[1],jumpTicks:sample[5],low:sample[2],branch:sample[3],profileColor:'#6dd2f1',
       ahead:flight({shift},t,s.settings).d-d})
   }
-  view.render({t,r:s.settings,track,me:p,others,prefs:options,reduced,shot,finishTick:s.closing!=null?s.tick:null})
+  view.render({t,r:s.settings,track,me:p,others,prefs:options,reduced,shot,loss,finishTick:s.closing!=null?s.tick:null})
   $('instruments').classList.toggle('still',reduced)
-  hud(s,t,p,track,watch,key,camera.manual,visitor?null:self,shot)
+  $('instruments').classList.toggle('vf-falling',!!loss&&!watch)
+  hud(s,t,p,track,watch,key,camera.manual,visitor?null:self,shot,loss)
   const gate=sideGate(block.gates.find(g=>g.tick>time),p.branch||p.choice)
   if(gate&&p.exit==null&&t>=0&&s.closing==null){
     const dt=gate.tick-t-(p.shift||0)
@@ -373,8 +392,8 @@ function draw(now){
   }
   const steer=p.x===p.to||p.merge?0:Math.sign(p.to-p.from)*Math.sin(Math.PI*(p.sweep||0))
   const dt=pass?pass.tick-time:-90
-  sound.speed(indicatedSpeed(p,t,v),drivePulse(p,t),steer,shelter(d),d,dt,
-    pass?Math.sign(pass.closed[0]-p.x):0,p.branch,shot)
+  sound.speed(loss?loss.speed*(1-loss.quiet):indicatedSpeed(p,t,v),drivePulse(p,t),steer,shelter(d),d,dt,
+    pass?Math.sign(pass.closed[0]-p.x):0,p.branch,shot,glide(p,t,block))
 }
 function connect(){
   if(stopped||!party)return

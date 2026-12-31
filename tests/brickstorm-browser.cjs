@@ -27,6 +27,11 @@ async function checkRendering(page,player){
       const sheet=spritesFor(size)
       check(sheet===spritesFor(size)&&sheet.length===15,'reuse all tile materials')
       check(sheet.slice(1).every(t=>t.width===size&&t.height===size),'native sprite resolution')
+      const designs=Array.from({length:6},(_,style)=>spritesFor(size,style))
+      for(let id=1;id<=11;id++){
+        check(new Set(designs.map(s=>s[id].toDataURL())).size===6,'distinct styles for piece '+id+' at '+size)
+      }
+      check(designs.every(s=>s.slice(12).every((t,i)=>t===sheet[12+i])),'preserve boulder, debris and floor')
     }
     const preview=document.createElement('canvas')
     preview.width=600;preview.height=168
@@ -71,6 +76,15 @@ async function checkRendering(page,player){
     }
     const old=window.lcPersonal
     try{
+      const next=document.createElement('canvas'),queues=new Set(),fields=new Set()
+      for(let blockStyle=0;blockStyle<6;blockStyle++){
+        window.lcPersonal={blockStyle}
+        queue(next,[3,11])
+        queues.add(next.toDataURL())
+        draw(c,player)
+        fields.add(c.toDataURL())
+      }
+      check(queues.size===6&&fields.size===6,'rival and queue cache must follow block style')
       window.lcPersonal={...old,ghost:false}
       draw(c,player,true)
       const pixel=()=>g.getImageData((player.x+1)*36+18,player.ghost*36+18,1,1).data[2]
@@ -155,6 +169,9 @@ async function preview(url){
   })
   await page.goto(url+'brickstorm/')
   await page.locator('#field').waitFor()
+  const framesOfSlots=()=>page.locator('#slots button').evaluateAll(buttons=>buttons.map(b=>getComputedStyle(b).borderTopColor))
+  const greenFrame='rgb(69, 237, 148)',redFrame='rgb(255, 83, 105)'
+  assert.deepEqual(await framesOfSlots(),[greenFrame,greenFrame,redFrame])
   await checkRendering(page,m.view().players[0])
   await page.locator('nav .sound').click()
   assert.equal(await page.locator('#track').inputValue(),'-4')
@@ -208,6 +225,7 @@ async function preview(url){
   assert.ok(await page.evaluate(()=>window.fxNotes>=5))
   await page.keyboard.press('Numpad3')
   await page.locator('#slots button').last().filter({hasText:'—'}).waitFor()
+  assert.ok(![greenFrame,redFrame].includes((await framesOfSlots())[2]),'empty slot is neutral')
   assert.ok(a.board.effects.Zeitlupe)
   await page.keyboard.press('1')
   await page.locator('#field.shield').waitFor()
@@ -410,6 +428,7 @@ async function preview(url){
   await page.setViewportSize({width:1366,height:768})
   for(const reduced of [false,true]){
     await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+    await page.waitForFunction(value=>window.LANcadeMotion.matches===value,reduced)
     const game=new Match(Array.from({length:8},(_,i)=>({id:'p'+i,name:'Test '+i})),defaults)
     game.round=reduced?3:2
     game.elapsed=0
@@ -458,6 +477,79 @@ async function preview(url){
     assert.deepEqual(await page.locator('#field').boundingBox(),bounds)
   }
   console.log('BRICKSTORM eight simultaneous attacks, partial counter, shield and reduced effects OK')
+  for(const [width,height,reduced=false] of [...screens,[1280,760,true]]){
+    await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+    await page.setViewportSize({width,height})
+    // Let resize and motion preference events finish before the elimination.
+    await page.waitForFunction(value=>window.LANcadeMotion.matches===value,reduced)
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+    const game=new Match(['Ada','Mika','Bo'].map((name,i)=>({name,id:'p'+i})),defaults)
+    game.elapsed=1600
+    game.round=width+(reduced?1:0)
+    send(game)
+    await page.locator('#arena:not(.finale) #field').waitFor()
+    const field=await page.locator('#field').elementHandle()
+    const before=await field.boundingBox()
+    game.players[2].board.out=true
+    game.step(40)
+    send(game)
+    await page.locator('#arena.finale').waitFor()
+    const [start,mid,end]=await field.evaluate(canvas=>{
+      const arena=canvas.closest('#arena')
+      const animations=arena.getAnimations({subtree:true}).filter(a=>a.constructor===Animation)
+      const frames=[0,270,540].map(ms=>{
+        for(const a of animations){a.pause();a.currentTime=ms}
+        const {x,y,width,height}=canvas.getBoundingClientRect()
+        return {x,y,width,height,opacity:Number(getComputedStyle(document.getElementById('east')).opacity)}
+      })
+      for(const a of animations)a.finish()
+      return frames
+    })
+    if(reduced)assert.deepEqual(start,end)
+    else{
+      for(const key of ['x','y','width','height']){
+        assert.ok(Math.abs(start[key]-before[key])<.1,'continuous duel entry '+key+' at '+width)
+        assert.ok(mid[key]>=Math.min(start[key],end[key])-.1&&mid[key]<=Math.max(start[key],end[key])+.1)
+      }
+      assert.ok(mid.width<start.width&&mid.width>end.width&&start.opacity===0&&mid.opacity>0&&mid.opacity<1&&end.opacity===1,
+        JSON.stringify({width,start,mid,end}))
+    }
+  }
+  console.log('BRICKSTORM continuous three-to-two duel entry OK')
+  // An ordinary elimination keeps the well stationary. After the local
+  // player loses, the live duel keeps the same surviving canvas and side.
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.waitForFunction(()=>!window.LANcadeMotion.matches)
+  const liveGame=new Match(Array.from({length:5},(_,i)=>({id:'p'+i,name:'Live '+i})),{...defaults,goal:'score'})
+  liveGame.elapsed=2400
+  liveGame.round=9
+  send(liveGame)
+  await page.locator('.rival').nth(3).waitFor()
+  const originalField=await page.locator('#field').boundingBox()
+  const eliminate=id=>{
+    liveGame.players.find(p=>p.id===id).board.out=true
+    liveGame.step(40)
+    send(liveGame)
+  }
+  eliminate('p4')
+  await page.locator('.rival.out').waitFor()
+  assert.deepEqual(await page.locator('#field').boundingBox(),originalField)
+  assert.equal(await page.locator('.rival.out').evaluate(b=>getComputedStyle(b).transitionProperty),'opacity')
+  eliminate('p0')
+  await page.locator('#watch').waitFor()
+  await page.waitForTimeout(1100)
+  send(liveGame)
+  const pair=page.locator('#pair canvas')
+  await pair.nth(1).waitFor()
+  const survivor=await pair.nth(1).elementHandle()
+  eliminate(await pair.first().getAttribute('data-id'))
+  await page.locator('#duel h2').filter({hasText:'Finale'}).waitFor()
+  assert.ok(await survivor.evaluate(c=>document.querySelectorAll('#pair canvas')[1]===c))
+  eliminate(await pair.first().getAttribute('data-id'))
+  await page.locator('#duel h2').filter({hasText:'Letztes Feld'}).waitFor()
+  assert.ok(await survivor.evaluate(c=>document.querySelector('#pair canvas')===c&&c.parentElement.getAnimations().length>0))
+  await page.waitForFunction(()=>!document.querySelector('#play > canvas[data-id]'))
+  console.log('BRICKSTORM stable multiplayer well, live pair replacement and last field OK')
   // Score Attack continues after the last opponent falls. Seek the actual
   // CSS transitions so the assertions do not depend on screenshot timing.
   let round=10,decisionGame
@@ -747,8 +839,8 @@ async function run(){
   },[button,pressed])
   const tapPad=async i=>{await pad(i);await pad(i,false)}
   // The shared lobby exposes bot settings on each seat.
-  async function seatField(label){
-    const select=h.getByLabel(label,{exact:true})
+  async function seatField(label,frame=h){
+    const select=frame.getByLabel(label,{exact:true})
     if(!await select.isVisible())await select.locator('..').locator('.room-seat-toggle').click()
     return select
   }
@@ -763,6 +855,12 @@ async function run(){
   await tapPad(3)
   await h.locator('.room-lobby-count').filter({hasText:'2/12'}).waitFor()
   const botName=i=>h.locator('#roster .room-bot-name').nth(i).textContent()
+  async function removeFirstBot(){
+    const remove=h.getByLabel((await botName(0))+' entfernen',{exact:true})
+    await remove.click()
+    // Wait for the updated roster before reading the next bot's name.
+    await remove.waitFor({state:'detached'})
+  }
   const firstBot=await botName(0)
   const botLevel=await seatField('Stufe '+firstBot)
   await botLevel.focus()
@@ -816,7 +914,7 @@ async function run(){
   await h.locator('#abort').click()
   await h.locator('#stop').click()
   await tab(h,2)
-  for(let i=1;i<=2;i++)await h.getByLabel((await botName(0))+' entfernen',{exact:true}).click()
+  for(let i=1;i<=2;i++)await removeFirstBot()
   await tab(h,0)
   await h.locator('[value=storm]').click()
   await tab(h,1)
@@ -854,6 +952,7 @@ async function run(){
   await tab(g,2)
   await seat('Handicap von Host','3')
   assert.ok(await g.getByLabel('Handicap von Mika').isDisabled())
+  await seatField('Handicap von Host',g)
   await g.locator('.handicap:has(option[value="3"]:checked)').waitFor()
   await g.locator('#start').waitFor({state:'hidden'})
   await snap(guest,'phone-menu')
@@ -962,7 +1061,7 @@ async function run(){
   await tab(h,2)
   await seat('Handicap von Host','0')
   await seat('Handicap von Mika','0')
-  for(let i=1;i<=10;i++)await h.getByLabel((await botName(0))+' entfernen',{exact:true}).click()
+  for(let i=1;i<=10;i++)await removeFirstBot()
   await tab(h,0)
   await h.locator('[value=last]').click()
   await h.locator('[value=classic]').click()

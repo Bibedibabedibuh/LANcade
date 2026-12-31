@@ -20,13 +20,23 @@ export function nextPaceChange(p,now){
 // Extrapolate only known effects, never future inputs or rival attacks.
 export function distanceAfter(p,now,ms){
   let distance=p.distance
-  const end=now+ms
+  // For a line just passed, integrate the same speed segments in time
+  // order and subtract their lengths, including a boost that just ended.
+  const end=now+Math.max(0,ms),direction=ms<0?-1:1
+  now+=Math.min(0,ms)
   do {
     const to=Math.min(end,nextPaceChange(p,now))
-    distance=Math.max(0,distance+(to-now)*pace(p,now)/1000)
+    distance=Math.max(0,distance+direction*(to-now)*pace(p,now)/1000)
     now=to
   }while(now<end)
   return distance
+}
+
+// A beat is a time on the music clock. Its stripe belongs at the metre
+// the rider will reach at that time. The gate holds the track until GO.
+export function beatPosition(p,startAt,elapsed,beat){
+  const moving=Math.max(0,elapsed)
+  return distanceAfter(p,startAt+moving,beat-moving)
 }
 
 export function timeToFence(p,now,fence){

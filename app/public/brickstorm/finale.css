@@ -63,6 +63,8 @@ body.lc-pre #menu #setup #options label{font-size:clamp(12px,1.1vw,16px)}
 #play #arena.finale{--duel-gap:16px;--duel-width:min(34vw,calc(49cqh - 16px));display:grid;grid-template-columns:min(12vw,128px) auto auto min(12vw,128px);justify-content:center;align-content:stretch;gap:var(--duel-gap)}
 #play #arena.finale:has(#playingRanks:not([hidden])){--duel-width:min(21vw,calc(49cqh - 16px));grid-template-columns:min(23vw,245px) min(12vw,128px) auto auto min(12vw,128px)}
 #arena.finale #west{display:none}
+html:not([data-reduced-effects]) :is(.rival,#liveRows button,#scoreRows>div).out{transition:opacity 360ms ease-out}
+#arena.finale #center{z-index:1}
 #arena.finale #preview{order:1}
 #arena.finale #center,#arena.finale #east{position:relative;align-self:center;margin-top:30px;width:var(--duel-width);aspect-ratio:1/2}
 #arena.finale:has(#playingRanks:not([hidden])) :is(#center,#east){width:var(--duel-width)}

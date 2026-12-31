@@ -48,7 +48,7 @@ for(const [k,max,interval,hits,air] of [
  close(hp-u.hp,3*(hits[l-1]+bonus))
 })
 
-test('Monolith charges anew after a freeze and Rage only boosts the flat hit',()=>{
+test('Monolith charges anew after a freeze and ignores troop Rage',()=>{
  const {gun,add,until}=rangeTest(15,1)
  const u=add(5),v=add(5.1)
  u.stats={max:5000};u.n=1;u.hp=3000
@@ -58,7 +58,7 @@ test('Monolith charges anew after a freeze and Rage only boosts the flat hit',()
  until(1.5)
  assert.equal(u.hp,3000)
  until(1.75)
- close(u.hp,3000-225*1.5-550)
+ close(u.hp,3000-225-550)
  assert.equal(u.ice,60)
  assert.equal(v.hp,4500)
 })
