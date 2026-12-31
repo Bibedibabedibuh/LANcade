@@ -379,6 +379,9 @@ class Socket extends EventEmitter{
   close(){this.readyState=3;this.emit('close')}
 }
 test('closing clock keeps the standings frozen through the winner camera and reports once',async t=>{
+  // Seed 1 starts with a blocked centre lane and a safe right lane.
+  // Other courses can eliminate the chosen winner or delay the first crash.
+  t.mock.method(Math,'random',()=>1/2**32)
   let time=0,count=0
   const [host,guest]=users(2),a=new Socket(),b=new Socket()
   const room=createGame({host,clock:()=>time,onResult:()=>count++})

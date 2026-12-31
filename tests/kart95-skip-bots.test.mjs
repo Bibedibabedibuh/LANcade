@@ -8,8 +8,8 @@ import {cupBoardMs} from '../app/public/kart95/track.js'
 
 installPacks(process.env.LANCADE_KART95_PACKS||'app/kart95-packs',new Map())
 
-function room(t,options={},humans=1){
-  t.mock.timers.enable({apis:['setInterval','setTimeout']})
+function room(t,options={},humans=1,enableTimers=true){
+  if(enableTimers)t.mock.timers.enable({apis:['setInterval','setTimeout']})
   const host={id:'host',name:'Host'},reports=[],sockets=[]
   let now=0,state
   const game=createGame({host,clock:()=>now,onResult:r=>reports.push(r),broadcastView:raw=>{state=JSON.parse(raw).state}})
@@ -60,18 +60,31 @@ test('Last Kart Driving lets an eliminated guest skip once only after the final 
 })
 
 for(const mode of ['race','series','cup'])test(mode+' finishes bots with regular simulation and never skips the next heat',t=>{
-  const g=room(t,{mode,seriesPick:'random',seriesCount:2})
-  g.advance(8000)
-  const r=g.race,p=r.players[0]
-  Object.assign(p,{finish:1100,finishTick:r.tick,lap:1,rank:1})
-  r.end=r.tick+1200
-  g.advance(100)
-  assert.equal(g.state.botFinish,'available')
-  const {road,...checkpoint}=r
-  const control={...structuredClone(checkpoint),road}
+  // Keep the track draw reproducible and replay the same random choices
+  // on both sides of the comparison, including draws outside race state.
+  let seed
+  t.mock.method(Math,'random',()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32))
+  // The collision map is mutable. A shared road lets the reference run
+  // remove coins and panels from the fast-forward run.
+  function checkpoint(enableTimers){
+    seed=95
+    const g=room(t,{mode,seriesPick:'random',seriesCount:2},1,enableTimers)
+    g.advance(8000)
+    const r=g.race,p=r.players[0]
+    Object.assign(p,{finish:1100,finishTick:r.tick,lap:1,rank:1})
+    r.end=r.tick+1200
+    g.advance(100)
+    assert.equal(g.state.botFinish,'available')
+    return g
+  }
+  const reference=checkpoint(true),control=reference.race
   const inputs=new Map()
   while(!control.done&&control.tick<=control.end)step(control,inputs)
+  reference.game.close()
+  const g=checkpoint(false),r=g.race
   assert.ok(control.done&&control.tick>r.tick)
+  assert.notEqual(r.road,control.road)
+  assert.equal(r.settings.track,control.settings.track)
   g.skip()
   assert.equal(g.state.botFinish,'running')
   g.advance(3000)
