@@ -35,7 +35,6 @@ export const raceOptions = {
       'Weather','Choose an outdoor effect. Variable weather changes during the round. Controls stay the same.'],
     ['#daylight','Tageszeit','Der Tagesverlauf folgt der Rundenzeit oder den Missionszielen. Innenräume behalten ihr eigenes Licht. Das Grafikprofil Original blendet die Effekte aus.',
       'Time of day','The cycle follows round time or mission progress. Interiors keep their own lighting. Original graphics disable these effects.'],
-    ['#track','Rennstrecke','Wähle die Strecke für alle Fahrer.','Race course','Choose the course for all racers.'],
     ['#contest','Spielmodus','Erobert Gebiete mit wechselnden Disziplinen oder Bestzeiten. In der Missionsrunde zählen gemeinsame Ziele.',
       'Game mode','Capture stages with challenges or fast times, or play shared missions.'],
     ['#minutes','Spielzeit','In den letzten zwei Minuten beginnt der Final Rush.',
@@ -121,6 +120,14 @@ export const raceOptions = {
     ['#obstacles .active', 'Hindernisse', 'Poller lenken Bälle ab, Flipper lassen Bälle und Spieler stärker abprallen.',
       'Obstacles', 'Posts deflect balls, while bumpers send balls and players bouncing back harder.']
   ],
+  vectorfall: [
+    ['#mode','Spielmodus','Alleine auf Rekordjagd oder gemeinsam bis zum letzten Piloten.','Mode','Go for a solo record or compete to be the last pilot.'],
+    ['#sector','Startsektor','Nach vier Abschnitten wechselt die Umgebung.','First sector','The environment changes every four sections.'],
+    ['#tempo','Tempo','Bestimmt das Starttempo und die Beschleunigung.','Speed','Sets initial speed and acceleration.'],
+    ['#protect','Startschutz','In dieser Lernphase kannst du nicht ausscheiden.','Start protection','Mistakes are harmless during the warm-up.'],
+    ['#events','Ereignisse','Kündigt besondere Hindernisfolgen und Energiezonen an.','Events','Adds special obstacle sequences and energy zones.'],
+    ['#repeat','Seed wiederholen','Fahre solo auf derselben Strecke wie beim letzten Lauf.','Repeat seed','Fly the previous course again in solo mode.']
+  ],
   funtracks: [
     ['#raceMode','Rennmodus','Einzelrennen, Cup, Ausscheiden oder im freien Spiel Sprints auf Zeit.','Race mode','Single race, cup, elimination or timed sprints in free play.'],
     ['#teamMode','Teammodus','Bei Sprints fährt jeder für sich. Bots füllen freie Teamplätze.','Team mode','Sprints are individual races. Bots fill vacant team seats.'],
@@ -130,7 +137,6 @@ export const raceOptions = {
     ['#daylight','Tageszeit','Streckenvorgabe, Tag, Nacht oder ein gemeinsamer Sonnenuntergang über alle gewählten Runden.','Time of day','Track default, day, night or one shared sunset over all selected laps.'],
     ['#mirror','Strecke spiegeln','Links- und Rechtskurven tauschen für alle Fahrer die Seiten.','Mirror track','All drivers see left and right turns swapped.'],
     ['#weather','Wettereffekte','Regen, Schneefall oder Wüstenstaub je nach Strecke. Die Haftung bleibt gleich.','Weather effects','Rain, snow or desert dust depending on the circuit. Grip stays the same.'],
-    ['#level','Bot-Stärke','Die gewählte Klasse gilt für alle Computerfahrer.','Bot difficulty','The selected class applies to all computer drivers.'],
     ['#obstacles','Hindernisse','Aktiviere die zusätzlichen Hindernisse der Strecke.','Obstacles','Enable the extra hazards on the course.'],
     ['#car','Fahrzeug','Fahrzeuge dürfen mehrfach gewählt werden. Die Startnummer unterscheidet die Fahrer.','Car','Drivers can share a model. Each has a unique starting number.']
   ],

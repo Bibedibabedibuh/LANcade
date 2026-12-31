@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><script src="/language.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Chaos &amp; Conquer</title>
+<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="style.css">
+<script defer src="/ui.js"></script><script type="module" src="client.js"></script></head>
+<body class="lc-ui" data-ui="chaosconquer">
+<header hidden><button id="audio">Effekte</button></header>
+<main id="setup" class="lc-setup" hidden>
+<label id="modeRow">Spielmodus<select id="battleMode"><option value="ffa">Jeder gegen jeden</option><option value="teams">Teamspiel</option></select></label>
+<div id="alliance"><label>Teams<select id="teamCount"></select></label><button id="balance">Neu verteilen</button><small id="distribution"></small></div>
+<label id="rotateRow"><input type="checkbox" id="rotate"> Startbuchten wechseln</label>
+<div id="format"><b id="teams">Stahlhafen</b><div id="size">Eigene Armee pro Spieler</div></div>
+<label id="duration">Dauer<select id="minutes"><option value="4">4 min</option><option value="8">8 min</option><option value="12">12 min</option></select></label>
+<label id="landscapeRow">Kartentyp<select id="landscape"><option value="desert">Wüste</option><option value="forest">Wald und Wiesen</option><option value="snow">Schneelandschaft</option></select></label>
+<label id="dayNightRow"><input type="checkbox" id="dayNight"> Tag-Nacht-Wechsel</label>
+<label id="weatherRow"><input type="checkbox" id="weather"> Wetter <span id="forecast"></span></label>
+<canvas id="preview" width="520" height="300" aria-label="Stahlhafen · Startbuchten"></canvas>
+<p id="pilot">Mausrad zoomt, Strg + Mausrad kippt die Kamera. Auf dem Touchscreen erst den Trupp und dann das Ziel antippen.</p>
+<b id="count" class="lc-count"></b><div id="roster"></div>
+<div id="bots"><button id="add">+ Bot</button><button id="fill">Auffüllen</button><button id="clear">Alle Bots entfernen</button></div>
+<div id="waiting"></div><button id="start" class="lc-start" disabled>Runde starten</button></main>
+<section id="play" hidden translate="no">
+<canvas id="harbor"></canvas><canvas id="orders" tabindex="0"></canvas>
+<div id="score"><strong id="west"></strong><time id="clock"></time><strong id="east"></strong></div>
+<div id="crew"></div><details id="ranking"><summary>Rangliste</summary><div id="ranks"></div></details><button id="confirm" hidden></button>
+<button hidden id="front" title="Zum Einsatzort springen · Leertaste"></button>
+<div id="tools"><button id="soundFx" aria-pressed="true" title="Spielgeräusche umschalten">Ton an</button><button id="overview" title="Übersicht · M">Karte</button><button id="home" title="Hauptquartier">⌂</button><button id="plus">+</button><button id="minus">−</button><button id="help">?</button></div>
+<div id="sector"><canvas width="240" height="144" id="mini"></canvas><small>STAHLHAFEN</small></div>
+<div id="bar"><button id="all" title="Eigene Verbände · G">Meine</button><button id="stop">Halt</button><button id="assist">Hilfe</button><button id="zone" title="Einsatzbereich markieren">Bereich</button><button id="ping">Ping</button></div>
+<div id="panel"><b id="title"></b><div id="current"></div><progress id="progress" max="1"></progress><div id="actions"></div></div>
+<div id="countdown"></div><div id="notice"></div>
+<aside id="manual" hidden>
+<b>STAHLHAFEN · EINSATZ</b>
+<p>Das Hauptquartier (HQ) bildet Schützentrupps aus, die Kaserne zusätzlich Flammenwerfer. Die Fahrzeugfabrik baut MG-Buggys und Reparaturwagen. Kampfpanzer kommen aus der Panzerfabrik in der Kartenmitte.</p>
+<p>Markiere eigene Trupps mit Linksklick oder Auswahlrahmen. Rechtsklick schickt sie zu einem Ziel. Rechtsklick auf Feinde verfolgt sie. Ziele auf das Gebäude zum Beschuss, auf den Mast zum Erobern. Umschalt hängt Befehle an.</p>
+<p>Auf Touch erst auswählen, dann Ziel antippen. Ziehen bewegt die Kamera. Am PC gehen auch WASD, mittlere Maustaste und Minikarte. Mausrad zoomt, Strg + Mausrad kippt die Kamera. M zeigt die ganze Karte. Klicke eine Warnung an oder drücke die Leertaste, um zur Front zu springen.</p>
+<p>G wählt deine Trupps, H dein Hauptquartier. Verbündete können dich verteidigen und reparieren. P markiert Angriff, Umschalt Gefahr, Rechtsklick Hilfe und die Minikarte Verteidigung. Im Einzelspiel bleiben Markierungen privat. F ruft Hilfe am eigenen Tor. Mit Bereich zeigst du an, welchen Ort du sicherst.</p>
+<p>Im Duell führen zwei schmale Holzstege für Fußtrupps zur Panzerfabrik. Fahrzeuge nutzen die Straßenbrücken. Halte einen Flaggenkreis 1,5 Sekunden allein. Klicke die Fabrik für Bauaufträge an. Umschalt merkt bis zu zwei Einheiten vor. Ein Transportkran setzt Infanterie über. Bei verbündeten Transportkränen bestätigt der Besitzer die Überfahrt. Schützentrupps können mit Rechtsklick einen freien MG-Buggy besetzen.</p>
+<p>Besetze das gegnerische Tor fünf Sekunden mit Infanterie oder zerstöre das Hauptquartier. Bei Zeitablauf zählen Sektoren, HQ-Zustand und Sektorsekunden.</p>
+<button id="resume">Weiter</button></aside>
+<span id="padCursor" hidden>✛</span>
+</section>
+</body></html>

@@ -22,7 +22,6 @@ async function capture(cup){
     })
     const h=seats[0]
     if(cup)h.command('raceMode',{value:'cup'})
-    h.command('difficulty',{value:1})
     h.command('track',{value:Number(process.env.LC_FT_TRACK??1)})
     h.command('start')
     await promise

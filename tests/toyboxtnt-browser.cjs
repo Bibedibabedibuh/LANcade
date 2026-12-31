@@ -194,6 +194,88 @@ async function test(){
   assert.equal(await host.locator('[data-bind=toyboxtnt]').textContent(),'Toybox TNT')
   assert.equal(await card.locator('.end').getAttribute('aria-label'),'Toybox TNT schließen')
   assert.equal(await card.locator('#toyboxtntArt').count(),1)
+  if(process.env.TOYBOXTNT_LOOKS){
+    await host.click(enter)
+    guest=await page(local+'?spiel=toyboxtnt','Mira')
+    const g=frame(guest)
+    await g.locator('#players .line').nth(1).waitFor({state:'attached'})
+    const change=async(f,bomb,blast)=>{
+      await f.locator('[data-personal=bomb]').selectOption(String(bomb))
+      await f.locator('[data-personal=blast]').selectOption(String(blast))
+    }
+    const figure=async i=>{
+      await h.locator('#characters button[data-avatar="'+i+'"]').click()
+      await h.locator('canvas.personal-preview[data-avatar="'+i+'"]').waitFor({state:'attached'})
+    }
+    const chosen=async f=>f.locator('body').evaluate(()=>[window.lcPersonal.bomb,window.lcPersonal.blast])
+    await figure(6)
+    await change(h,1,1)
+    await g.locator('#characters button[data-avatar="4"]').click()
+    await g.locator('canvas.personal-preview[data-avatar="4"]').waitFor({state:'attached'})
+    await change(g,2,2)
+    const loaded=()=>state.players[0].bombStyle===1&&state.players[0].blastStyle===1&&
+      state.players[1].bombStyle===2&&state.players[1].blastStyle===2
+    await wait(loaded)
+    await figure(7)
+    assert.deepEqual(await chosen(h),[0,0])
+    await change(h,2,1)
+    await figure(6)
+    assert.deepEqual(await chosen(h),[1,1])
+    await figure(7)
+    assert.deepEqual(await chosen(h),[2,1])
+    await h.locator('.personal-reset').click()
+    assert.deepEqual(await chosen(h),[0,0])
+    await figure(6)
+    assert.deepEqual(await chosen(h),[1,1])
+    assert.deepEqual(await chosen(g),[2,2])
+    await wait(loaded)
+    await guest.reload()
+    await g.locator('canvas.personal-preview[data-avatar="4"]').waitFor({state:'attached'})
+    assert.deepEqual(await chosen(g),[2,2])
+    await wait(loaded)
+    await h.locator('#mode').selectOption('classic')
+    await readyAll(browser)
+    await h.locator('#start').click()
+    await wait(()=>state.phase==='play'&&state.t>=0)
+    assert(loaded())
+    await Promise.all([h.locator('#board').press('Space'),g.locator('#board').press('Space')])
+    await wait(()=>state.bombs.length===2)
+    // Draw the same instant without moving characters obscuring their bombs.
+    async function sample(f,s,swap=false){
+      return f.locator('#board').evaluate(async(el,{s,swap})=>{
+        const {renderer,ready}=await import('./board.js')
+        await ready
+        const root=document.createElement('div')
+        document.body.append(root)
+        const field=document.createElement('div'),c=document.createElement('canvas')
+        root.attachShadow({mode:'open'}).append(field)
+        field.id='field';field.style.cssText='width:990px;height:630px'
+        field.append(c)
+        try{
+          for(const p of s.players)p.alive=false
+          if(swap)for(const p of s.players){
+            p.bombStyle=3-p.bombStyle;p.blastStyle=3-p.blastStyle
+          }
+          const r=renderer(c)
+          r.resize(s);r.draw(s,'watch',0,{fx:false,gore:false},-1)
+          return c.toDataURL()
+        }finally{root.remove()}
+      },{s,swap})
+    }
+    const compare=async(s,name)=>{
+      const picture=await sample(h,s)
+      assert(picture===await sample(g,s),name+' depends on viewer')
+      assert(picture!==await sample(h,s,true),name+' ignores owner')
+      fs.writeFileSync(path.join(shots,name+'.png'),Buffer.from(picture.split(',')[1],'base64'))
+    }
+    await compare(state,'Bombendesigns')
+    await wait(()=>state.events.filter(e=>e.kind==='blast').length===2)
+    assert.deepEqual(state.events.filter(e=>e.kind==='blast').map(e=>e.owner).sort(),[0,1])
+    await compare(state,'Explosionsfarben')
+    assert.deepEqual(errors,[])
+    console.log('PASS per-character selection, reset, host/guest matching bombs and blasts, swapped ownership')
+    return
+  }
   if(process.env.TOYBOXTNT_FAST){
     await host.click(enter)
     guest=await page(local+'?spiel=toyboxtnt','Mira')
@@ -362,7 +444,7 @@ async function test(){
     }
     await h.locator('#balanceBots button').nth(2).click()
     await wait(()=>state.players.length===4&&!state.friendly)
-    await g.locator('#teamBars').filter({hasText:'Sprengmeister'}).waitFor()
+    await g.locator('#teamBars').filter({hasText:'Schwer'}).waitFor()
     assert.deepEqual(state.players.map(p=>p.team),[0,1,0,1])
     await h.locator('#switches').uncheck()
     await h.locator('#gateDemo').waitFor({state:'hidden'})

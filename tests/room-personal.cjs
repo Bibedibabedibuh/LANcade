@@ -42,7 +42,7 @@ async function run(){
  await guest.fill('#nick','Mika')
  await guest.click('#saveName')
  const games=await host.locator('.card[data-game]').evaluateAll(cs=>cs.map(c=>c.dataset.game))
- assert.equal(games.length,23)
+ assert.equal(games.length,25)
  for(const id of games){
   if(process.env.LC_ONLY&&!process.env.LC_ONLY.split(',').includes(id))continue
   console.log('Checking',id)
@@ -107,6 +107,14 @@ async function run(){
     }
     const gallery=h.locator('.personal-gallery')
     if(await gallery.count())await gallery.locator(':scope > summary').click()
+    if(id==='jumpprix'){
+      const free=h.locator('.room-choice #cast button:enabled[aria-pressed=false]').first()
+      const name=await free.innerText()
+      await free.click()
+      await gallery.locator('summary b').filter({hasText:name.trim()}).waitFor()
+      assert.equal(await gallery.evaluate(el=>el.open),false)
+      assert.equal(await h.locator('#room-page-help #cast').count(),0)
+    }
     if(id==='galopp'){
       const cards=h.locator('.personal-gallery>.personal-cards .personal-card')
       const names=["Adriana Chechik","Dillion Harper","Elsa Jean","Emily Willis","Janice Griffith","Jenna Haze","Lana Rhoades","Madison Ivy","Mia Khalifa","Nicole Aniston","Riley Reid","Sasha Grey"]

@@ -1,3 +1,5 @@
+import {validBotLevel} from '../../public/bot-levels.js'
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation, honors} from '../../presentation.mjs'
 import {CAPACITY, COUNTDOWN, GRACE, drawTeams, changeBots, lobby, startRound, advance, connection, tap, result} from './rules.mjs'
 
@@ -7,15 +9,17 @@ const send = (ws, msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg
 export function createGame({host, session = false, beforeStart, beforePractice, onStart, onChange, onResult,
   onPause, broadcastView, clock = () => performance.now(), random = Math.random}) {
   const seats = new Map([[host.id, profile(host)]])
+  const botName = createBotNames(() => seats.values())
   const viewers = new Set()
   const show = new Presentation(session)
   let game, round = 0, reported = 0, closed = false, paused = false, bots = 0
-  let waiting = draw()
+  let waiting = []
+  waiting = draw()
 
   function draw() {
     // People take priority over manual bots. A balancing bot only fills the last odd seat.
     bots = Math.min(bots, CAPACITY - seats.size)
-    return drawTeams([...seats.values()].map(p => ({...profile(p), online: p.ws?.readyState === 1})), random, bots)
+    return drawTeams([...seats.values()].map(p => ({...profile(p), online: p.ws?.readyState === 1})), random, bots, botName, waiting)
   }
   const rows = () => game?.state.players ?? waiting
   const player = id => rows().find(p => !p.bot && p.id === id)
@@ -29,6 +33,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
   }
   function broadcast(frame = false) {
     if (closed) return
+    if (!game) for (const p of waiting) if (p.bot) p.name = botName(p.id)
     const state = {...(game?.state ?? lobby(waiting, round)), hostId: host.id, session, report: show.snapshot()}
     const payload = JSON.stringify({type: 'state', state})
     // The ticker stops at the result. A skipped last frame has no successor.
@@ -69,7 +74,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
       for (const q of seats.values()) if (!online.includes(q)) seats.delete(q.id)
       waiting = draw()
     }
-    game = startRound(waiting, ++round, clock(), random)
+    game = startRound(waiting, ++round, clock(), random, botName)
     for (const q of online) q.seq = -1
     if (!practice()) onStart?.(online.map(q => q.id), COUNTDOWN)
     publish()
@@ -80,12 +85,22 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     if (!game) {
       if (!owner || msg.round !== round) return
       if (msg.type === 'bot') {
+        if (msg.action === 'level') {
+          const bot = waiting.find(q => q.bot && !q.balance && q.id === msg.id)
+          if (!bot || !validBotLevel(msg.level)) return
+          bot.botLevel = msg.level
+          return publish()
+        }
         const limit = CAPACITY - seats.size
         if (msg.action === 'add' && bots < limit) bots++
-        else if (msg.action === 'remove' && bots > 0) bots--
+        else if (msg.action === 'clear') bots = 0
+        else if (msg.action === 'remove' && bots > 0) {
+          if (msg.id !== undefined && !waiting.some(q => q.bot && !q.balance && q.id === msg.id)) return
+          bots--
+        }
         else if (msg.action === 'fill' && bots < limit) bots = limit
         else return
-        waiting = changeBots(waiting, bots)
+        waiting = changeBots(waiting, bots, msg.action === 'remove' ? msg.id : undefined, botName)
         return publish()
       }
       if (msg.type !== 'start') return
@@ -206,5 +221,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     seats.clear()
     viewers.clear()
   }
-  return {connect, watch, status, beforeLeave, leave, updateUser, close, presentationDone: show.finished}
+  return {
+    debugState:()=>game,
+    connect, watch, status, beforeLeave, leave, updateUser, close, presentationDone: show.finished}
 }

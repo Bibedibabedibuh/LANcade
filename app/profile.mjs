@@ -48,10 +48,13 @@ export async function servePortrait(image,req,res){
 // collisions without changing the account, seat, score or original nickname.
 export function uniqueName(nickname,taken,limit=64){
   const base=nickname.normalize('NFC').replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,'').trim()||'Spieler'
-  let name=base.slice(0,limit).toWellFormed()
+  // Node 18 on Android lacks toWellFormed. In Unicode mode a surrogate
+  // matches only on its own, including when slicing split an emoji.
+  const cut=end=>base.slice(0,end).replace(/[\uD800-\uDFFF]/gu,'\uFFFD')
+  let name=cut(limit)
   for(let n=2;taken(name);n++){
     const suffix=limit===14?' '+n:' ('+n+')'
-    name=base.slice(0,limit-suffix.length).toWellFormed().trimEnd()+suffix
+    name=cut(limit-suffix.length).trimEnd()+suffix
   }
   return name
 }

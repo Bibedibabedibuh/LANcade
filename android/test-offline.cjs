@@ -19,10 +19,12 @@ async function test(dir, lan) {
       LANCADE_TEST_RALLY:path.resolve(__dirname,'../resources/turbo-rally/windows-x64/fun_tracks_recomp.exe')}})
   let browser
   try {
-    for(let i=0;i<300&&!fs.existsSync(marker);i++) {
+    for(let i=0;i<1200&&!fs.existsSync(marker);i++) {
+      if(server.exitCode!==null)throw Error('Android test server exited before startup: '+server.exitCode)
       if(fs.existsSync(failed)) throw Error(fs.readFileSync(failed,'utf8'))
       await delay(50)
     }
+    assert(fs.existsSync(marker),'Android test server did not start in 60 seconds')
     const [port,key] = fs.readFileSync(marker,'utf8').split(' ')
     const url = 'http://127.0.0.1:'+port+'/'
     assert.equal((await fetch(url)).status,403)
@@ -36,11 +38,14 @@ async function test(dir, lan) {
     await page.goto(url)
     await page.waitForSelector('.enter:enabled')
     const cards = await page.locator('#gameCards article:not([data-incompatible])').evaluateAll(nodes=>nodes.map(el=>el.dataset.game))
-    assert.equal(cards.length,23)
+    assert.equal(cards.length,25)
+    assert(cards.includes('vectorfall'))
     assert(cards.includes('jetoni'))
     assert(cards.includes('funtracks'))
     assert.equal(await page.locator('#hostingActions').isVisible(),false)
     assert.equal(await page.locator('#handheldAddress').isVisible(),!!lan)
+    assert.equal(await page.locator('#handheldTV').isVisible(),!!lan)
+    assert.equal((await page.request.get(url+'tv')).status(),403)
     const reader=fs.readFileSync(path.join(dir,'../companion.js'),'utf8').trim()
     const snapshot=(action='')=>page.evaluate(reader+'('+JSON.stringify(action)+')')
     const panel=await browser.newPage({viewport:{width:538,height:468}})
@@ -67,6 +72,18 @@ async function test(dir, lan) {
       const address=await page.locator('#handheldAddress b').textContent()
       assert.equal(address.split(':')[0],lan)
       const guestUrl='http://'+address+'/'
+      await page.tap('#handheldTV')
+      assert.equal(await page.locator('#tvLink b').textContent(),guestUrl+'tv')
+      const tv=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:832,height:468},
+        userAgent:'Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36 Chrome/130 Safari/537.36 LANcadeTV/1'})
+      tv.setDefaultTimeout(10000)
+      tv.on('pageerror',err=>errors.push(err.message))
+      await tv.goto(guestUrl+'tv')
+      await tv.waitForSelector('#broadcast[data-phase=lobby]')
+      assert.equal(await tv.locator('#tvFull').count(),0)
+      await page.locator('#tvCount').filter({hasText:'1 verbunden'}).waitFor()
+      assert.equal(await page.locator('#total').textContent(),'1 online')
+      await page.locator('#invite .x').click()
       await page.tap('#handheldAddress')
       assert.equal(await page.locator('#copyLink b').textContent(),guestUrl)
       await page.locator('#invite .x').click()
@@ -79,6 +96,7 @@ async function test(dir, lan) {
       await guest.locator('#who').waitFor({state:'hidden'})
       assert.equal(await guest.evaluate(()=>PARTY.host),false)
       assert.equal(await guest.locator('#handheldAddress').isVisible(),false)
+      assert.equal(await guest.locator('#handheldTV').isVisible(),false)
       assert.equal(await guest.locator('[data-incompatible] .enter:disabled').count(),0)
       const enter='[data-game=brickstorm] .enter'
       await snapshot('game-brickstorm')
@@ -95,6 +113,10 @@ async function test(dir, lan) {
       await require('../tests/ready-all.cjs')(page,guest)
       await page.frameLocator('#game iframe').locator('#start').click()
       for (const player of [page,guest]) await player.frameLocator('#game iframe').locator('#play').waitFor()
+      await tv.waitForSelector('#broadcast[data-phase=play]')
+      await tv.locator('#tvPlayer').filter({hasText:/\S/}).waitFor()
+      assert.equal(await tv.evaluate(()=>PARTY.watching&&!PARTY.host),true)
+      console.log('OK Android LAN · LANcade TV folgt ohne Spielerplatz')
       assert.equal((await refresh()).canReady,false)
       await panel.getByRole('button',{name:'Tasten'}).click()
       assert(await panel.locator('.line').count()>0)
@@ -105,6 +127,12 @@ async function test(dir, lan) {
       const frame = page.frameLocator('#game iframe')
       await frame.locator('body[data-ui="'+game+'"]').waitFor({state:'attached'})
       await frame.locator('.lc-start:visible, .room-lobby:visible, .lc-setup:visible').first().waitFor()
+      if(game==='vectorfall'){
+        await require('../tests/ready-all.cjs')(page)
+        await frame.locator('#start').click()
+        await frame.locator('#flight').waitFor()
+        await frame.locator('#clock').filter({hasText:/0:0[1-8]/}).waitFor({timeout:20000})
+      }
       if(game==='funtracks'){
         await require('../tests/ready-all.cjs')(page)
         await frame.locator('#start').click()
@@ -122,7 +150,7 @@ async function test(dir, lan) {
             if(Number(canvas.dataset.frame)>value+5)return
             await new Promise(resolve=>requestAnimationFrame(resolve))
           }
-          throw Error('Jump Mania: Kein Bildfortschritt')
+          throw Error('Jump Prix: Kein Bildfortschritt')
         })
       }
       console.log('OK',game)

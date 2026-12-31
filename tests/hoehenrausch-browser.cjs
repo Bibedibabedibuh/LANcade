@@ -176,7 +176,7 @@ async function run(){
     const frame=host.frames().find(f=>f.url().includes('/hoehenrausch/'))
     await until(()=>state?.players.length===1)
     assert.equal(await h.locator('#timeTrial').isVisible(),false)
-    assert.match(await h.locator('#scoreExample').innerText(),/4 s × 125 = 4\.200 Punkte/)
+    assert.match(await h.locator('#room-page-help #scoreExample').textContent(),/4 s × 125 = 4\.200 Punkte/)
     assert.match(await h.locator('#bonusGuide').textContent(),/125 Punkte/)
     const same={},lower={best:19999},extra={best:19500,uranium:23}
     const fixtures=[
@@ -281,14 +281,14 @@ async function run(){
         await snap('zeitversuch')
       }else{
         assert.equal(await h.locator('#timeRate').isVisible(),false)
-        const example=h.locator('#scoreExample')
-        assert.match(await example.innerText(),/100 m × 35 .*3\.600 Punkte/)
+        const example=h.locator('#room-page-help #scoreExample')
+        assert.match(await example.textContent(),/100 m × 35 .*3\.600 Punkte/)
         await h.locator('#powers').selectOption('0')
         await until(()=>state.settings.powers===0)
-        assert.match(await example.innerText(),/100 m × 40 .*4\.100 Punkte/)
+        assert.match(await example.textContent(),/100 m × 40 .*4\.100 Punkte/)
         await h.locator('#assist').selectOption('2')
         await until(()=>state.settings.assist===2)
-        assert.match(await example.innerText(),/100 m × 35 .*3\.600 Punkte/)
+        assert.match(await example.textContent(),/100 m × 35 .*3\.600 Punkte/)
         await h.locator('#assist').selectOption('1')
         await until(()=>state.settings.assist===1)
         await h.locator('#powers').selectOption('1')

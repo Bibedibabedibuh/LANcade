@@ -1,5 +1,6 @@
-import {main,position,radius,snowLine,rampRise,branches,count} from '../../public/funtracks/alpine.js'
+import {main,position,radius,snowLine,rampRise,branches,count,guardRail,trailEdge} from '../../public/funtracks/alpine.js'
 import {groundSampler,trailHeight,landscape,valleyRandom,grassReach} from '../../public/funtracks/alpine-land.js'
+import {inBog} from '../../public/funtracks/alpine-traps.js'
 
 let valley
 export function prepareValley(){
@@ -7,6 +8,23 @@ export function prepareValley(){
 }
 export function grassHeight(x,z){
   return prepareValley()(x,z)
+}
+
+// Five nearby sections on the nearer side of the car. Use exactly the
+// endpoints drawn by alpine-art, including the missing waterfall railing.
+export const inputStride=14+5*4
+export function writeBarriers(p,input,offset){
+  if(Math.abs(p.side)<30)return 0
+  const side=Math.sign(p.side),node=Math.floor(p.index)
+  let n=0
+  for(let j=node-2;j<=node+2;j++){
+    const i=(j%count+count)%count
+    if(!guardRail(i,side,p.short))continue
+    const a=p.short?trailEdge(i,side):position(main[i],side*radius)
+    const b=p.short?trailEdge(i+1,side):position(main[(i+1)%count],side*radius)
+    input.set([a[0],a[2],b[0],b[2]],offset+4*n++)
+  }
+  return n
 }
 
 // Keep the diagonal and vertex order of the road quad in alpine-art.js.
@@ -42,7 +60,7 @@ function tilt(last,target){
 
 // The native car uses the model's four body corners, widening its probes
 // with speed. If a probe misses the deck, retry the set at half spread.
-export function wheelContacts(p,x,z,y){
+export function wheelContacts(p,x,z,y,obstacles){
   const {corners,lastContact}=p
   if(lastContact&&(p.flight||p.lift||p.leap||p.drop))return lastContact
   const at=(p.index%count+count)%count
@@ -55,12 +73,14 @@ export function wheelContacts(p,x,z,y){
   for(;scale>=.5;scale-=.5){
     for(let j=0;j<4;j++){
       const a=corners[2*j]*spread*scale,b=corners[2*j+1]*spread*scale
-      const hit=contact(x+a*u-b*v,z+a*v+b*u,branch,meadow)
+      const wx=x+a*u-b*v,wz=z+a*v+b*u
+      const hit=contact(wx,wz,branch,meadow)
       if(!hit&&scale===1)break
       // The jump lip and the open bridge edge may have no triangle below
       // a tyre. Leave takeoff and falling to the track's ballistic rules.
       heights[j]=hit?.y??y
       codes[j]=hit?.code??lastContact?.codes[j]??(y>snowLine?4:p.short?1:0)
+      if(obstacles&&p.short&&inBog(wx,wz))codes[j]=2
     }
     if(heights.length===4)break
   }

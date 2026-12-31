@@ -7,6 +7,8 @@ const {setTimeout:sleep}=require('node:timers/promises')
 const token='a'.repeat(32)+'.'+'b'.repeat(64)
 const source=`
   import {mock} from 'node:test'
+  // Match Android's Node 18 runtime for login and profile refresh.
+  delete String.prototype.toWellFormed
   import {Dashboard,postDashboard,profileColor} from './app/dashboard.mjs'
   class LocalDashboard extends Dashboard {
     constructor(opts){super({...opts,request:postDashboard})}
@@ -103,6 +105,13 @@ async function mobileLogin(url,errors){
   await phone.locator('#username').filter({hasText:'Alex'}).waitFor()
   assert(await phone.isHidden('#who'))
   assert.equal(await phone.evaluate(()=>openings.length),2)
+  await phone.waitForFunction(()=>document.querySelector('#icon img')?.naturalWidth>0)
+  await phone.click('#profile')
+  await phone.click('#profileRefresh')
+  await phone.locator('#username').filter({hasText:'Alex der Flinke #77'}).waitFor()
+  await phone.waitForFunction(()=>document.querySelector('#icon img')?.naturalWidth>0)
+  assert.equal(await phone.textContent('#dashboardFeedback'),'')
+  await phone.click('#dashboardDialog .x')
   await phone.reload()
   await phone.locator('#username').filter({hasText:'Alex'}).waitFor()
   assert.equal(await phone.evaluate(()=>PARTY.linked),true)
@@ -292,8 +301,16 @@ async function run(){
   const flightGuest=await openOptions(guest)
   for(const frame of [h,flightGuest])await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
   await h.locator('#start:enabled').waitFor()
-  await h.locator('#pilots .lc-portrait').nth(1).waitFor()
-  await guest.frameLocator('iframe').locator('#pilots .lc-portrait').nth(1).waitFor()
+  // Compact rosters hide the inline portrait. Check both images actually
+  // decode and verify the profile shown in the game bar on both devices.
+  for(const [page,frame] of [[host,h],[guest,flightGuest]]){
+    for(const i of [0,1]){
+      const img=frame.locator('#pilots .lc-portrait').nth(i)
+      await img.waitFor({state:'attached'})
+      await img.evaluate(el=>el.decode())
+    }
+    await page.locator('#gameProfile img.dashboardAvatar').waitFor()
+  }
   for(const frame of [h,guest.frameLocator('iframe')]){
     const paint=name=>frame.locator('#pilots .person').filter({hasText:name}).locator(':scope > i').evaluate(el=>el.style.backgroundColor)
     assert.equal(await paint('Alex'),'rgb(102, 238, 204)')

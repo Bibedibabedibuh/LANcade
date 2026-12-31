@@ -19,7 +19,7 @@ final class Updates {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final File apk;
     private TextView message;
-    private boolean settings;
+    private boolean settings, manual, canReturn;
 
     Updates(MainActivity activity) {
         app = activity;
@@ -30,21 +30,53 @@ final class Updates {
         } catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
     }
 
+    String version() { return current.versionName; }
+
+    boolean backToMenu() {
+        if (!canReturn) return false;
+        canReturn=false;
+        app.home("");
+        return true;
+    }
+
+    private Button button(String title, Runnable next) {
+        Button button = new Button(app);
+        button.setText(title);
+        button.setAllCaps(false);
+        button.setTextColor(0xff090c18);
+        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff50f5c6));
+        button.setOnClickListener(v -> {
+            if (!v.isEnabled() || !v.isAttachedToWindow()) return;
+            v.setEnabled(false);
+            next.run();
+        });
+        return button;
+    }
+
     private void screen(String text, String action, Runnable next) {
+        canReturn=false;
         LinearLayout box = new LinearLayout(app);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(android.view.Gravity.CENTER);
         box.setBackgroundColor(0xff090c18);
+        int space = Math.round(app.getResources().getDisplayMetrics().density * 16);
+        box.setPadding(space,space,space,space);
+        TextView heading = new TextView(app);
+        heading.setText("LANcade  ·  Version " + version());
+        heading.setTextColor(0xffbbc1dc);
+        heading.setTextSize(15);
+        heading.setGravity(android.view.Gravity.CENTER);
+        box.addView(heading);
         message = new TextView(app);
         message.setTextSize(19);
+        message.setTextColor(0xffffffff);
+        message.setPadding(0,space,0,space);
         message.setGravity(android.view.Gravity.CENTER);
-        message.setText("LANcade " + current.versionName + "\n\n" + text);
+        message.setText(text);
         box.addView(message);
         if (next != null) {
-            Button button = new Button(app);
-            button.setText(action);
-            button.setOnClickListener(v -> next.run());
-            box.addView(button);
+            Button button = button(action,next);
+            box.addView(button,space*15,Math.round(space*3.5f));
             button.requestFocus();
         }
         app.setContentView(box);
@@ -76,7 +108,8 @@ final class Updates {
         throw new IOException("Zu viele Weiterleitungen");
     }
 
-    void check() {
+    void check(boolean manual) {
+        this.manual=manual;
         screen("Prüfe GitHub auf Updates …",null,null);
         worker.execute(() -> {
             boolean required = prefs.getInt("minimum",0)>current.getLongVersionCode();
@@ -92,10 +125,14 @@ final class Updates {
                 JSONObject json=new JSONObject(data.toString("UTF-8"));
                 if(json.getBoolean("draft") || json.getBoolean("prerelease")) throw new IOException();
                 Release release=new Release(json.getString("tag_name"));
-                if(release.code<prefs.getInt("minimum",0)) throw new IOException();
-                if(release.code<=current.getLongVersionCode()){
+                Release.Action action=release.check(current.getLongVersionCode(),prefs.getInt("minimum",0),manual);
+                if(action==Release.Action.CURRENT){
                     apk.delete();
-                    ui(() -> app.home(""));
+                    ui(() -> {
+                        if(!manual) { app.home(""); return; }
+                        screen("LANcade ist auf dem neuesten Stand.","Zurück zum Startmenü",this::backToMenu);
+                        canReturn=true;
+                    });
                     return;
                 }
                 required=true;
@@ -111,23 +148,48 @@ final class Updates {
                 if(file==null) throw new IOException();
                 long size=file.getLong("size");
                 String digest=file.getString("digest");
-                ui(() -> screen("Pflichtupdate "+release.version+" wird geladen …",null,null));
+                Release.validateMetadata(size,digest);
+                ui(() -> {
+                    if(action==Release.Action.OFFER_DOWNLOAD)
+                        screen("Pflichtupdate "+release.version+" verfügbar · "+Math.round(size/1_000_000.0)+" MB",
+                            "Herunterladen",()->download(release,size,digest));
+                    else download(release,size,digest);
+                });
+            } catch(Exception error) {
+                apk.delete();
+                if(required) ui(()->screen("Pflichtupdate konnte nicht geprüft werden.","Erneut prüfen",this::recheck));
+                else if(manual) ui(()->app.home("Updateprüfung fehlgeschlagen. Prüfe deine Internetverbindung und versuche es erneut."));
+                else ui(()->app.home("GitHub nicht erreichbar · Updateprüfung beim nächsten Start"));
+            }
+        });
+    }
+
+    private void recheck(){ check(manual); }
+
+    private void download(Release release, long size, String digest) {
+        String title="Pflichtupdate "+release.version;
+        screen(title+" wird geladen …",null,null);
+        worker.execute(()->{
+            try {
                 try(InputStream in=open(release.download(),true); OutputStream out=new FileOutputStream(apk)){
-                    Release.copy(in,out,size,digest,pct->ui(()->message.setText("LANcade "+release.version+" · "+pct+" %")));
+                    Release.copy(in,out,size,digest,pct->ui(()->message.setText(title+" · "+pct+" %")));
                 }
+                ui(()->message.setText("Prüfe Version und Signatur …"));
                 PackageInfo next=app.getPackageManager().getPackageArchiveInfo(apk.getPath(),PackageManager.GET_SIGNING_CERTIFICATES);
                 if(next==null || !current.packageName.equals(next.packageName) ||
                    !release.version.equals(next.versionName) || next.getLongVersionCode()!=release.code ||
                    next.signingInfo==null || !Arrays.equals(current.signingInfo.getApkContentsSigners(),next.signingInfo.getApkContentsSigners())){
                     apk.delete();
-                    ui(()->screen("APK oder Signatur passt nicht. Prüfe, ob noch die Testversion installiert ist.","Erneut prüfen",this::check));
+                    ui(()->screen("APK oder Signatur passt nicht. Prüfe, ob noch die Testversion installiert ist.","Erneut prüfen",this::recheck));
                     return;
                 }
-                ui(this::install);
+                ui(()->{
+                    if(manual) screen(title+" ist geprüft und bereit.","Installieren",this::install);
+                    else install();
+                });
             } catch(Exception error) {
                 apk.delete();
-                if(required) ui(()->screen("Pflichtupdate konnte nicht geladen oder geprüft werden.","Erneut versuchen",this::check));
-                else ui(()->app.home("GitHub nicht erreichbar · Updateprüfung beim nächsten Start"));
+                ui(()->screen("Download oder Prüfung der APK fehlgeschlagen.","Erneut prüfen",this::recheck));
             }
         });
     }
@@ -143,14 +205,14 @@ final class Updates {
                 });
                 return;
             }
-            if(!apk.isFile()){check();return;}
+            if(!apk.isFile()){recheck();return;}
             screen("Bitte bestätige das Update in Android.","Installation erneut öffnen",this::install);
             app.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(UpdateProvider.URI,UpdateProvider.TYPE)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         } catch(ActivityNotFoundException|SecurityException e){ retry(); }
     }
 
-    private void retry(){screen("Installation nicht verfügbar. Prüfe die Android-Einstellungen.","Erneut prüfen",this::check);}
+    private void retry(){screen("Installation nicht verfügbar. Prüfe die Android-Einstellungen.","Erneut prüfen",this::recheck);}
     void resume(){if(settings){settings=false;install();}}
     void close(){worker.shutdownNow();}
 }

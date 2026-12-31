@@ -3,7 +3,7 @@ import {roomThemes} from './room-themes.js'
 
 // Native scores keep their own instruments and timing. null hands playback
 // back to the game, false silences just the lobby score (never the FX bus).
-export const nativeRoomMusic=new Set(['aimgott','brickstorm','castle','galaxy','jetoni','funtracks','kart95','thronewars'])
+export const nativeRoomMusic=new Set(['chaosconquer','aimgott','brickstorm','castle','galaxy','jetoni','funtracks','kart95'])
 export function roomMusic(id,button,t){
   const key='lancade.roomMusic.'+id
   let enabled=true,visible=false,context,score

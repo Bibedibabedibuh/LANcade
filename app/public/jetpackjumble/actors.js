@@ -1,3 +1,4 @@
+import {chassis} from './fleet.js'
 import {frames} from './sprites.js'
 import {ease} from './motion.js'
 import {TOP} from './rules.js'
@@ -79,7 +80,9 @@ export function actors(c,atlas,sprite,fx,time,reduced){
         fx.line(-21-21*u,-8-3*u,-25-21*u,-8-4*u,2*(1-u),'#ffbc5b')
       }
     }
-    pose(p.avatar%12,me,1,-11+compression,24,21)
+    if(!reduced&&airborne)c.rotate(-Math.max(0,p.vy)*.003)
+    if(!reduced&&!airborne){c.translate(0,compression);c.scale(1,1-compression/18)}
+    pose(p.avatar%12,me,1,-11,24,21)
     sprite(24,0,1,47,30.55)
     if(!reduced){wheel(-12.2,7.3,8.05);wheel(12.4,8.5,6.65)}
   }
@@ -115,7 +118,7 @@ export function actors(c,atlas,sprite,fx,time,reduced){
       fx.glow(18,3,7,'#63ffef')
     }
     pose(p.avatar%12,me,0,-8+lift,24,21)
-    const id=26+4*flap
+    const id=26+4*(p.glide?0:flap)
     sprite(id,0,2+lift,51)
   }
   function board(p,m,me){
@@ -129,9 +132,10 @@ export function actors(c,atlas,sprite,fx,time,reduced){
     if(flip>.5)c.scale(-1,1)
     if(!reduced)c.translate(0,-1+Math.sin(time*.23))
     if(!reduced)for(const x of [-14,12]){
-      fx.glow(x,13,7,'#ed5ffc')
+      fx.glow(x,13,7,p.invert?'#ed5ffc':'#4afffa')
       fx.line(x,12,x-4,17+2*Math.sin(time*.63),1.25,'#ffc6ff')
     }
+    fx.line(-15,12,15,12,2,p.invert?'#ff88fa':'#6fffea')
     pose(p.avatar%12,me,0,-8,25,22)
     sprite(27+(reduced?0:4*Math.floor(time/5%3)),0,5,48)
   }
@@ -160,7 +164,11 @@ export function actors(c,atlas,sprite,fx,time,reduced){
       case 2:spring(p,m,me,bounce);break
       case 3:manta(p,m,me);break
       case 4:board(p,m,me);break
+      case 5:case 6:case 7:
+        chassis(c,fx,p.ride,time,reduced,p,(x,y)=>pose(p.avatar%12,me,x,y,24,21),me)
+        break
       default:
+        if(!reduced&&p.roof&&time-p.contactAt<10)c.scale(1.05,.89+.011*(time-p.contactAt))
         courier(p,m,me,bounce,localThrust,stale)
         // The small core confirms input, even during the separate recoil pose.
         // It has no attack animation and a server acknowledgement cannot replay it.

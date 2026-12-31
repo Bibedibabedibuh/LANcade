@@ -1,3 +1,5 @@
+import {createBotNames} from '../../bot-names.mjs'
+
 export const CAPACITY = 12
 export const COUNTDOWN = 3000
 export const GRACE = 15000
@@ -5,34 +7,38 @@ export const LEAD = 18
 export const COOLDOWN = 50
 const TRAVEL = 160
 const other = team => team === 'left' ? 'right' : 'left'
-const botNames = ['Rocco', 'Mika', 'Pixel', 'Kira', 'Benny', 'Luna', 'Zora', 'Milo', 'Fritz', 'Pia', 'Theo']
 
 // Keep the draw visible and stable while people get ready. On an odd roster
 // the last vacancy is filled by a virtual puller, never a new lobby identity.
-export function drawTeams(roster, random = Math.random, bots = 0) {
+export function drawTeams(roster, random = Math.random, bots = 0, botName = createBotNames(() => roster), previous = []) {
   const all = roster.slice()
   for (let i = all.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[all[i], all[j]] = [all[j], all[i]]
   }
-  return lineUp(all, bots, random() < .5 ? 'left' : 'right')
+  return lineUp(all, bots, random() < .5 ? 'left' : 'right', botName, previous.filter(p => p.bot && !p.balance))
 }
 
 // Keep the draw (including the first side) when the host only edits bots.
-export function changeBots(players, bots) {
+export function changeBots(players, bots, removed, botName = createBotNames(() => players)) {
   const people = players.filter(p => !p.bot)
-  return lineUp(people, bots, people[0].team)
+  const keep = players.filter(p => p.bot && !p.balance && p.id !== removed)
+  return lineUp(people, bots, people[0].team, botName, keep)
 }
 
-function lineUp(roster, bots, first) {
+function lineUp(roster, bots, first, botName, keep = []) {
   const all = roster.slice()
   // Alternate people first, then bots so the human players are evenly split.
   const avatars = Array.from({length: CAPACITY}, (_, i) => i).filter(i => !roster.some(p => p.avatar === i))
   for (let i = 0; i < bots && all.length < CAPACITY; i++) {
-    all.push({id: 'tauziehen-bot-' + i, name: botNames[i], avatar: avatars.shift(), bot: true, online: true})
+    let n = 0
+    while (all.some(p => p.id === 'tauziehen-bot-' + n)) n++
+    const id = keep[i]?.id ?? 'tauziehen-bot-' + n
+    const botLevel = keep[i]?.botLevel ?? keep.at(-1)?.botLevel ?? 1
+    all.push({id, name: keep[i]?.name ?? botName(id), botLevel, avatar: avatars.shift(), bot: true, online: true})
   }
   if (all.length > 1 && all.length % 2) {
-    all.push({id: 'tauziehen-bot', name: 'Bot', avatar: avatars.shift(), bot: true, balance: true, online: true})
+    all.push({id: 'tauziehen-bot', name: botName('tauziehen-bot'), avatar: avatars.shift(), bot: true, balance: true, online: true})
   }
   return all.map((p, i) => ({
     ...p, team: i % 2 ? other(first) : first, hits: 0, bot: !!p.bot, online: p.online !== false, dnf: false,
@@ -45,15 +51,17 @@ export function lobby(players, round) {
 }
 
 function scheduleBot(player, elapsed, random) {
-  return {player, next: elapsed + 120 + Math.floor(random() * 170)}
+  const level = player.botLevel ?? 1
+  const delay = level === 0 ? 330 + random() * 240 : level === 2 ? 80 + random() * 55 : 120 + random() * 170
+  return {player, next: elapsed + Math.floor(delay)}
 }
 
-export function startRound(players, round, now, random = Math.random) {
+export function startRound(players, round, now, random = Math.random, botName = createBotNames(() => players)) {
   const rows = players.map(p => ({...p}))
   return {
     state: {...lobby(rows, round), phase: 'running', countdown: COUNTDOWN},
     bots: rows.filter(p => p.bot && !p.balance).map(player => scheduleBot(player, 0, random)),
-    random,
+    random, botName,
     clock: now, from: 0, target: 0, changed: 0, nextTap: new Map(), expires: new Map(),
   }
 }
@@ -92,7 +100,13 @@ export function advance(game, now) {
     travel(game, bot.next)
     if (s.phase !== 'running') return
     pull(game, bot.player)
-    bot.next += 175 + Math.floor(game.random() * 90)
+    // Fatigue follows active play time, never wall time or the server tick rate.
+    const fatigue = Math.min(1, bot.next / 45000)
+    const jitter = game.random(), level = bot.player.botLevel ?? 1
+    const interval = level === 0 ? 225 + jitter * 105 + fatigue * 53
+      : level === 2 ? 143 + jitter * 18 + fatigue * 9
+      : 175 + jitter * 90 + fatigue * 25
+    bot.next += Math.floor(interval)
   }
   travel(game, until)
 }
@@ -122,8 +136,8 @@ export function connection(game, id, online, now, quit = false) {
     p.dnf = true
     if (!s.players.some(q => !q.bot && !q.dnf)) return finish(game, null, true)
     const slot = s.players.indexOf(p)
-    p.replacement = {id: 'tauziehen-sub-' + slot, name: 'BOT ' + (slot + 1), team: p.team,
-      avatar: p.avatar, online: true, bot: true, hits: 0}
+    p.replacement = {id: 'tauziehen-sub-' + slot, name: game.botName('tauziehen-sub-' + slot), team: p.team,
+      avatar: p.avatar, online: true, bot: true, botLevel: 1, hits: 0}
     game.bots.push(scheduleBot(p.replacement, s.elapsed, game.random))
   }
   s.paused = game.expires.size > 0
@@ -142,7 +156,7 @@ export function tap(game, id, now) {
   return true
 }
 
-function pull(game, p) {
+export function pull(game, p) {
   const s = game.state
   p.hits++
   s.totals[p.team]++

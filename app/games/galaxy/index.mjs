@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {existsSync} from 'node:fs'
 import {getAssetKeys,isSea} from 'node:sea'
@@ -52,6 +53,7 @@ export function view(p){
 }
 export function createGame({broadcastView,beforeStart,onStart,host,session=false,onChange,onResult,clock=()=>performance.now()}){
   const clients=new Map(),settings={...defaults},bots=[]
+  const botName = createBotNames(() => clients.values(), () => bots)
   const podium=new Presentation(session,clock)
   let game=null,closed=false,stamp=0,serial=0
   const running=()=>game&&!game.final
@@ -89,9 +91,9 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     const report=podium.snapshot()
     if(report&&(podium.done||!report.awards.length))report.history=game.history
     const phase=status().phase,marks=game?.players.map(a=>a.deaths.slice(-48))
-    function frame(id,specialResults){
+    function frame(id,specialResults,subject){
       const owner=pilot(id)
-      let p=owner||game?.players[0]
+      let p=owner||subject||game?.players[0]
       const watching=running()&&p.outAt!=null
       if(watching){
         const selected=pilot(owner?.watch)
@@ -106,7 +108,11 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
       return JSON.stringify({id,host:id===host.id,session,settings,rows,phase,localAudio,specialResults,
         time:game?.time,freeze:game?.freeze,report,world,marks})
     }
-    broadcastView?.(()=>frame('viewer'))
+    broadcastView?.(()=>frame('viewer'),false,null,()=>{
+      const live=rows.filter(p=>p.outAt==null&&!p.dead)
+      const target=live[Math.floor(Math.max(0,game?.time||0)/10)%live.length]
+      return frame('viewer',null,pilot(target?.id))
+    })
     for(const c of clients.values()){
       if(c.ws?.readyState!==1||running()&&c.ws.bufferedAmount>65536)continue
       // Private receipts stay queued across skipped broadcasts, never in the spectator view.
@@ -191,9 +197,10 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
       do {
         const previous=bots.at(-1)
         const team=previous&&settings.mode==='team'?previous.team:roster().length%2
-        bots.push({id:'bot'+(++serial),name:'Bot '+serial,ship:previous?.ship??serial%3,bot:previous?.bot??1,team})
+        bots.push({id:'bot'+(++serial),get name(){return botName(this.id)},ship:previous?.ship??serial%3,bot:previous?.bot??1,team})
       } while(m.fill===true&&roster().length<12)
-    }else if(m.type==='remove'&&b)bots.splice(bots.indexOf(b),1)
+    }else if(m.type==='clearBots')bots.length=0
+    else if(m.type==='remove'&&b)bots.splice(bots.indexOf(b),1)
     else if(m.type==='ai'&&b&&safeInt(m.value,2))b.bot=m.value
     else if(m.type==='team'&&safeInt(m.value,1)){
       const a=roster().find(p=>p.id===m.id)
@@ -266,7 +273,9 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     change()
   }
   const timer=setInterval(advance,1000/30).unref()
-  return {presentationDone:podium.finished,leaderChanged:broadcast,watch:broadcast,connect,status,leave,updateUser({id,name,profileColor}){
+  return {
+    debugState:()=>game,
+    presentationDone:podium.finished,leaderChanged:broadcast,watch:broadcast,connect,status,leave,updateUser({id,name,profileColor}){
     if(!clients.has(id))return
     updateProfile(clients.get(id),name,profileColor)
     change()

@@ -1,5 +1,5 @@
 import {trafficLights} from './alpine-traffic.js'
-import {prepareTerrain,puddle,flagCloth} from './terrain.js'
+import {prepareTerrain,puddle,flagCloth,finishFlag} from './terrain.js'
 import {alpineArt} from './alpine-art.js'
 import {uniformFloats,tunnelLights,tunnelLightOffset} from './alpine-tunnel.js'
 import {createRenderer} from './gpu.js'
@@ -268,6 +268,7 @@ function expandPages(world,bytes,logo){
         page.set([116,103,92,wire?244:0],j)
       }
     }
+    if(track===0&&key===2119731660)finishFlag(page)
     pack?.register(indices,page)
     if(track===2&&key===203700876)flagCloth(page,logo)
     if(track===0&&key===2991984871&&keys.includes(238537056)){

@@ -18,6 +18,14 @@ public final class ReleaseTest {
     }
     public static void main(String[] args) throws Exception {
         Release release=new Release("desktop-1.30.0");
+        Release update=new Release("desktop-1.31.0");
+        if(update.check(release.code,0,true)!=Release.Action.OFFER_DOWNLOAD ||
+           update.check(release.code,0,false)!=Release.Action.DOWNLOAD ||
+           update.check(release.code,update.code,true)!=Release.Action.OFFER_DOWNLOAD ||
+           update.check(update.code,update.code,true)!=Release.Action.CURRENT ||
+           release.check(update.code,0,false)!=Release.Action.CURRENT) throw new AssertionError("Update selection");
+        reject(()->release.check(release.code,update.code,true));
+        reject(()->release.check(release.code,update.code,false));
         if(release.code!=1030000 || release.code<=new Release("desktop-1.29.99").code ||
           !release.download().toString().equals("https://github.com/Bibedibabedibuh/LANcade/releases/download/desktop-1.30.0/LANcade-1.30.0-Android.apk"))
             throw new AssertionError();
@@ -31,6 +39,6 @@ public final class ReleaseTest {
         reject(()->download("abc",3,""));
         reject(()->download("",0,digest));
         reject(()->download("abc",536870913,digest));
-        System.out.println("PASS Android release versions, GitHub URL, size limits and SHA-256");
+        System.out.println("PASS manual and automatic Android updates, mandatory minimum, GitHub URL, size limits and SHA-256");
     }
 }

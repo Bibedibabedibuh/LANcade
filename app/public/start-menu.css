@@ -64,11 +64,11 @@ select:not(:has(option:enabled:is(:hover,:focus))) option:enabled:checked {
   border-radius:var(--lc-control);font:600 15px/1.2 var(--lc-body);
   padding-inline:8px
 }
-.lc-ui[data-ui] .lc-setup :is(#settings,#visionSettings,#botTools,#botSetup,#botControls,.settings,.cash-setting,#playSettings,#bots) select,
+.lc-ui[data-ui] .lc-setup :is(#settings,#botTools,#botSetup,#botControls,.settings,.cash-setting,#playSettings,#bots) select,
 .lc-ui[data-ui] .lc-setup :is(#addBot,#add,#fillBots,#fill,#bot,#invite,#listen,#manage,#practice.full) {
   min-height:var(--lc-field-height);font-size:15px
 }
-.lc-ui[data-ui] .lc-setup :is(#players .line,#pilots .person,#roster .who,#riders li,#seats .seat) {
+.lc-ui[data-ui] .lc-setup :is(#players .line,#pilots .person,#roster .who,#riders li) {
   border-radius:var(--lc-control);background-color:#1d2943;
   box-shadow:inset 0 0 0 1px #ffffff12;font:600 15px/1.2 var(--lc-body)
 }
@@ -103,16 +103,6 @@ select:not(:has(option:enabled:is(:hover,:focus))) option:enabled:checked {
   font:600 14px/1.25 var(--lc-body);letter-spacing:0;color:var(--lc-muted)
 }
 
-/* The board and artwork remain game-specific, including Throne Wars during play. */
-.lc-ui[data-ui=thronewars].setup main>aside {
-  background:var(--lc-panel);border:1px solid var(--lc-edge);border-radius:var(--lc-radius);box-shadow:var(--lc-shadow)
-}
-.lc-ui[data-ui=thronewars] .lc-setup button:not(.lc-start) {
-  border:1px solid var(--lc-edge);border-radius:var(--lc-control);background:var(--lc-raised);
-  color:var(--lc-ink);font:700 15px var(--lc-body);text-shadow:none
-}
-.lc-ui[data-ui=thronewars] .lc-setup button:is(.on,[aria-pressed=true]) {border-color:var(--lc-mint);color:var(--lc-mint)}
-.lc-ui[data-ui=thronewars] .lc-setup small {color:var(--lc-muted)}
 .lc-ui[data-ui=castle] #setup.lc-setup .frame {outline:none;min-width:0}
 .lc-ui[data-ui=castle] #setup.lc-setup .grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 .lc-ui[data-ui=castle] #setup.lc-setup .grid>* {min-width:0}
@@ -122,7 +112,6 @@ select:not(:has(option:enabled:is(:hover,:focus))) option:enabled:checked {
 .lc-ui[data-ui=dagebaem] .lc-setup .setup-title {padding-bottom:10px;margin-bottom:12px}
 .lc-ui[data-ui=dagebaem] .lc-setup :is(.index-number,.tiny-octagon) {display:none}
 .lc-ui[data-ui=galopp] .lc-setup .eyebrow::after {display:none}
-.lc-ui[data-ui=thronewars] .lc-setup .lc-start {width:100%}
 .lc-ui[data-ui=jetoni] #body.lc-setup:has(.join-logo)>h2 {padding:0;border:0;text-align:center}
 
 @media(max-height:780px),(max-width:680px){

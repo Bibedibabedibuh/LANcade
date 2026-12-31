@@ -1,4 +1,4 @@
-# Jump Mania · World Domination
+# Jump Prix · World Domination
 
 Wer bei Ablauf der Uhr nach den Auszeichnungen die meisten Punkte hat, gewinnt. Jedes Level ist ein Gebiet. Wer den Schlüssel findet und wer durchs Zielband läuft, kämpft um dasselbe Gebiet.
 
@@ -10,6 +10,7 @@ Der Host stellt 3 bis 90 Minuten ein. Für einen ersten Versuch eignen sich 15 M
 
 ## Unterwegs
 
+- Bei einer Zonenauswahl führen Wege, Röhren und Sterne nur in die ausgewählten Zonen. Das gilt auch für das automatische Weiterlaufen nach einem Abschluss.
 - Die Karte startet mit allen spielbaren Wegen. Die Top Secret Area bleibt gesperrt. Der Geheimausgang im Donut Ghost House zählt für die Wertung, öffnet aber keinen Weg dorthin. Das Steuerkreuz folgt den Originalwegen. Benutze B für Röhren, Sterne und Leveleingänge. Schlösser und Festungen kannst du erneut betreten. Nach einem Abschluss geht es ohne Speicherdialog weiter.
 - Die vier Schalterpaläste und die Wege dorthin entfallen. Die farbigen Schalterblöcke sind von Anfang an aktiv. Ausgänge, die zuvor zu einem Palast führten, zählen weiterhin für die Wertung.
 - Auf der Karte laufen die kleinen Spielfiguren 50 % schneller als im Original. Die normalen Farben und Gegner bleiben auch nach Abschluss der Special Zone erhalten.
@@ -45,7 +46,7 @@ Bei Sammelaufgaben oder Punkten entscheidet zuerst das höhere Ergebnis. Bei gle
 | --- | --- |
 | Speed Run | Kürzeste Zeit bis zum Ausgang |
 | Boss Rush | Kürzeste Abschlusszeit in Schloss oder Festung |
-| Yoshi Run | Kürzeste Zeit mit Yoshi am Ausgang |
+| Yoshi Run | Auch zu Fuß kannst du ein freies Gebiet erobern. Wer auf Yoshi ins Ziel kommt, schlägt jeden Lauf zu Fuß. Bei gleicher Kategorie zählt die kürzere gewertete Zeit. |
 | Coin Rush | Meiste im Versuch eingesammelte Münzen |
 | Dragon Hunt | Meiste Drachenmünzen, höchstens fünf |
 | High Score | Größter Zuwachs des Spielpunktestands bis zum Ausgang |

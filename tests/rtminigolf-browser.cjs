@@ -583,7 +583,10 @@ async function run(){
     const {courses,tours}=await import('../app/public/rtminigolf/courses.js')
     assert.equal(state.tour,0)
     for(const page of [host,guest]){
-      assert(await el(page,'#golfLegend').isVisible())
+      await el(page,'[aria-controls="room-page-help"]').click()
+      await el(page,'details[data-topic=extra]>summary').click()
+      assert(await el(page,'#room-page-help #golfLegend').isVisible())
+      await el(page,'[aria-controls="room-page-0"]').click()
       assert.match(await el(page,'#golfLegend').textContent(),/2 weitere Bälle/)
       assert.deepEqual(await el(page,'#tour option').allTextContents(),[
         'Dust & Docks · 14 Löcher','Road to Empire · 14 Löcher','Runes of Dusk · 14 Löcher','Mayhem Marathon · 42 Löcher'
@@ -721,7 +724,7 @@ async function run(){
     for(const page of [host,guest,spectator]){
       await el(page,'#bestLegend').waitFor()
       assert.equal(await el(page,'#midRanks .golfBest').count(),1)
-      assert.match(await el(page,'#midRanks>div:has(.golfBest) strong').textContent(),/Bot 1/)
+      assert.match(await el(page,'#midRanks>div:has(.golfBest) strong').textContent(),/^BOT [A-Za-z]/)
     }
     await el(guest,'#midRanks .rankInfo').first().click()
     assert.match(await el(guest,'#rankNote').textContent(),/80 s · 11 Schläge/)

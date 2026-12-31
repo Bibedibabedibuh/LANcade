@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stahlhafen · Kartenatlas | Chaos &amp; Conquer</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f4f3e8;--gold:#ffbf55;--line:#33404b;--steel:#98afbc;--ice:#83dadd}
+body{margin:0;background:#0b141c;color:var(--ink);font:16px/1.45 'Segoe UI',sans-serif}
+main{width:min(97%,2000px);margin:auto;padding:20px 14px}
+h1,h2,p{margin:0}h1,h2{font-family:'Bahnschrift','Segoe UI',sans-serif;line-height:1.07}
+h1{font-size:clamp(23px,2.4vw,40px);letter-spacing:-.03em}
+h2{font-size:clamp(21px,2vw,34px)}
+b.num{color:var(--gold);font:700 .8em Consolas,monospace;margin-right:12px}
+header,.line,.legend,.bar,nav,footer,.title{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.line,footer{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:16px}
+.logo{display:flex;align-items:center;gap:14px}
+small,.tag,.bar,figcaption,.eyebrow{font:700 12px/1.4 Consolas,monospace;letter-spacing:1.4px;text-transform:uppercase}
+small,.eyebrow{color:var(--steel)}
+.logo small{color:var(--gold)}
+.icon{width:46px;color:var(--gold)}
+button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+button{border:1px solid var(--line);background:#12202b;border-radius:4px;padding:8px 14px;font-weight:600}
+button:hover,a:hover{color:var(--gold);border-color:var(--gold)}
+button[aria-pressed=true]{color:#111d25;background:var(--gold);border-color:var(--gold)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
+nav,.bar{gap:6px}
+nav small{margin-right:6px}
+nav button{min-width:50px}
+.catalog{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 24px}
+.catalog button{padding:0;overflow:hidden;text-align:left;background:#111f2a;color:var(--ink);transition:border-color .15s}
+.catalog img{display:block;width:100%;aspect-ratio:3.1;object-fit:contain;background:#0b141c;opacity:.72}
+.catalog span{display:block;font-size:clamp(12px,1vw,17px);padding:9px 7px;white-space:nowrap}
+.catalog button[aria-pressed=true]{box-shadow:inset 0 -3px var(--gold);background:#26303a}
+.catalog button[aria-pressed=true] img,.catalog button:hover img{opacity:1}
+em{font:600 .94em Consolas,monospace;color:var(--gold);margin-right:.45em;font-style:normal}
+.line{margin-bottom:13px}
+.bar button{letter-spacing:.03em;text-transform:none;font:600 14px 'Segoe UI',sans-serif}
+.maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+figure{margin:0;min-width:0;position:relative}
+figure img,.mix img{display:block;width:100%;aspect-ratio:2000/1120}
+figure img{cursor:zoom-in}
+figcaption{background:#162632;padding:7px 12px;display:flex;align-items:center;justify-content:space-between;color:var(--ice)}
+figure:nth-child(2) figcaption{color:var(--gold)}
+figcaption a{color:var(--steel)}
+.legend{gap:10px 24px;color:#cad9df;font-size:13px;padding:14px 0;border-bottom:1px solid var(--line)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{font:900 13px Arial;border:2px solid #ffebc1;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal}
+.description{display:grid;grid-template-columns:1.25fr 1fr;gap:30px;padding:18px 0 24px}
+.description p{color:#d7e3e7;margin-top:6px;max-width:85ch}
+.description small{color:var(--ice)}
+.description div+div small{color:var(--gold)}
+footer{color:var(--steel);font-size:13px;border-top:1px solid var(--line);padding:12px 0}
+.mix{position:relative;margin:auto;width:min(100%,108vh);--split:50%;isolation:isolate}
+.mix img+img{clip-path:inset(0 0 0 var(--split));position:absolute;inset:0}
+.mix:before,.mix:after{content:'';position:absolute;z-index:2;left:var(--split);background:white;pointer-events:none}
+.mix:before{width:2px;top:0;bottom:0}
+.mix:after{content:'◂ ▸';top:50%;transform:translate(-50%,-50%);border-radius:100%;font:bold 20px/42px Arial;width:42px;text-align:center;color:#142532}
+.mix input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.mix:focus-within{outline:2px solid var(--gold)}
+dialog{padding:0;border:1px solid var(--line);max-width:98vw;max-height:98vh;background:#101b24}
+dialog::backdrop{background:#03080cee}
+dialog img{max-width:97vw;max-height:87vh;display:block}
+dialog div{display:flex;gap:12px;align-items:center;padding:7px 10px}
+dialog div span{flex:1}
+[hidden]{display:none!important}
+@media(max-width:1000px){.catalog{grid-template-columns:repeat(4,1fr)}.catalog img{display:none}.maps{grid-template-columns:1fr}.description{grid-template-columns:1fr}.description{gap:12px}.catalog{gap:5px}}
+@media(max-width:560px){.catalog{grid-template-columns:repeat(2,1fr)}main{padding:12px 5px}.logo{gap:5px}.catalog span{font-size:13px}.bar button{padding:8px}.description p{font-size:15px}dialog div{flex-wrap:wrap}}
+</style>
+<main>
+<header>
+<div class="logo">
+<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 42h40M12 42l4-16h10l4 16M14 32h14M4 25h24l14-11H6zM9 14l8-8 22 8M18 7v7M38 18v12l-3 3h7v-4"/></svg>
+<div><small>LANcade &nbsp;/&nbsp; Chaos &amp; Conquer</small><h1>Stahlhafen <span style="font-weight:300;color:#90a7b6">Kartenatlas</span></h1></div></div>
+<nav id="sizes" aria-label="Spielerzahl"><small>Spieler</small><button>2</button><button>6</button><button>12</button></nav>
+</header>
+<div id="catalog" class="catalog" role="group" aria-label="Kartenkonzept"></div>
+<div class="line"><h2 id="heading"></h2><div class="bar"><button id="pair">Nebeneinander</button><button id="slider">Überblenden</button><button id="all">Alle vier ↗</button></div></div>
+<div class="maps" id="maps">
+<figure><figcaption>Strategieplan <a id="a0" target="_blank">Original ↗</a></figcaption><img id="p0" tabindex="0" role="button"></figure>
+<figure><figcaption>Kantenschrott · 3D <a id="a1" target="_blank">Original ↗</a></figcaption><img id="p1" tabindex="0" role="button"></figure>
+</div>
+<div class="mix" id="mix" hidden><img alt=""><img alt=""><input type="range" min="0" max="100" value="50" aria-label="Trennlinie zwischen Plan und Hafenstadt"></div>
+<div class="legend">
+<span><i style="border-color:#15e1da;border-radius:4px;width:25px">01</i> Hauptquartier</span>
+<span><i style="color:#ffebc1">工</i> Presse</span>
+<span><i style="color:#8ce9fb;border-color:#8ce9fb">⌂</i> Garage</span>
+<span><i style="border:0;background:#ffc44e;color:#12202b;border-radius:2px">G</i> Gießerei</span>
+<span><b style="color:#c9dddf">━━</b> Straße</span><span><b style="color:#ffb64f">━━</b> Brücke</span>
+</div>
+<div class="description"><div><small>Spielidee</small><p id="desc"></p></div><div><small>Prüffrage für den Spieltest</small><p id="risk"></p></div></div>
+<footer><span>Entwurfsstudie · Die vier Kartenentwürfe wurden noch nicht im Spiel getestet.</span><span>← → Konzept &nbsp;·&nbsp; Klick vergrößert &nbsp;·&nbsp; Esc schließt</span></footer>
+</main>
+<dialog id="large"><div><span></span><button id="flip">Ansicht wechseln</button><button id="close">Schließen ×</button></div><img alt=""></dialog>
+<script>
+const $=s=>document.querySelector(s), id=s=>document.getElementById(s)
+const sets={
+ 1:['Klassischer Ring','Ring','Ein umlaufender Straßenring verbindet die Werke. Die Gießerei liegt auf einer kleinen Insel im Zentrum.','Bleibt die Mitte übersichtlich, wenn mehrere Kolonnen gleichzeitig eintreffen?',['Zwei gegenüberliegende Werke können über den Ring ausweichen oder durch die Mitte vorstoßen.','Sechs direkte Zufahrten treffen im Zentrum zusammen.','Jedes der zwölf Werke hat einen eigenen Weg zur Gießerei.']],
+ 3:['Rechteckiges Sektorraster','Sektorraster','Kanäle trennen die rechteckigen Industrieblöcke. Brücken liegen an den Kreuzungen der großen Nord-Süd- und Ost-West-Achsen.','Können die Werke in der Mitte ihre zusätzlichen Zugänge verteidigen?',['Drei Brücken verbinden die beiden Werftblöcke.','Zwei Reihen mit je drei Werken teilen sich die Mittelachse.','Das Raster besteht aus vier Spalten und drei Reihen.']],
+ 4:['Wabenförmige Sektoren','Waben','Versetzte Hafenbecken bilden ein Netz aus sechseckigen Bezirken. Die schrägen Brücken eröffnen diagonale Flankenwege.','Sind die vielen benachbarten Übergänge im Gefecht noch schnell zu erfassen?',['Die beiden Waben treffen sich an drei Übergängen.','Die versetzten Dreierreihen schaffen ein gemeinsames Zentrum.','Zwölf Bezirke liegen in drei gegeneinander versetzten Reihen.']],
+ 6:['Zwei gegenüberliegende Hafenfronten','Hafenfronten','Auf beiden Ufern liegen durchgehende Versorgungsstraßen. Mehrere Brücken führen über vorgelagerte Umschlagplätze direkt auf die Gegenseite.','Bleiben die äußeren Übergänge attraktiv, wenn die stärksten Truppen an der Gießerei kämpfen?',['Die beiden Flanken erlauben einen weiten Umweg um die Mittelbrücke.','Drei Übergänge stehen sechs Werken gegenüber.','Fünf Brücken verbinden zwei Reihen mit je sechs Werken.']]
+}
+const variants=Object.keys(sets).map(Number)
+const url=(m,n,t)=>m+'-'+n+(t?'-stadt.jpg':'-plan.png')
+let m=variants[0],n=12,style=0,detail=0
+const pad=v=>String(v).padStart(2,'0')
+const cat=id('catalog'), dialog=id('large')
+variants.forEach(i=>{
+ const s=sets[i]
+ const b=document.createElement('button')
+ b.innerHTML='<img alt=""><span><em>'+pad(i)+'</em>'+s[1]+'</span>'
+ b.onclick=()=>{m=i;show()}
+ cat.append(b)
+})
+for(const b of id('sizes').children)if(b.tagName==='BUTTON')b.onclick=()=>{n=+b.textContent;show()}
+function pressed(b,y){b.setAttribute('aria-pressed',String(y))}
+function show(){
+ const a=sets[m]
+ id('heading').innerHTML='<b class="num">'+pad(m)+'</b>'+a[0]
+ id('desc').textContent=a[2]+' '+a[4][[2,6,12].indexOf(n)]
+ id('risk').textContent=n===2&&m===3?'Sind die Wege über die nördliche und südliche Brücke kurz genug für einen Überraschungsangriff?':a[3]
+ Array.from(cat.children).forEach((b,i)=>{pressed(b,variants[i]===m);b.firstChild.src=url(variants[i],n,1)})
+ for(const b of document.querySelectorAll('nav button'))pressed(b,+b.textContent===n)
+ for(const i of [0,1]){
+  const src=url(m,n,i),img=id('p'+i)
+  img.src=id('a'+i).href=src
+  img.alt=a[0]+' · '+n+' Spieler · '+(i?'Hafenstadt':'Strategieplan')
+  id('mix').children[i].src=src
+ }
+ pressed(id('pair'),!style);pressed(id('slider'),!!style)
+ id('maps').hidden=!!style;id('mix').hidden=!style
+ if(dialog.open)openView(detail)
+ history.replaceState(null,'','#'+m+'-'+n)
+}
+function openView(i){
+ detail=i
+ const img=$('dialog img')
+ img.src=url(m,n,i);img.alt=id('p'+i).alt
+ $('dialog span').textContent=img.alt
+ if(!dialog.open)dialog.showModal()
+}
+id('slider').onclick=()=>{style=1;show()}
+id('pair').onclick=()=>{style=0;show()}
+$('.mix input').oninput=e=>id('mix').style.setProperty('--split',e.target.value+'%')
+id('all').onclick=()=>window.open('Vergleich-'+n+'.jpg','_blank')
+for(const i of [0,1]){
+ id('p'+i).onclick=()=>openView(i)
+ id('p'+i).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openView(i)}}
+}
+id('close').onclick=()=>dialog.close()
+id('flip').onclick=()=>openView(1-detail)
+document.onkeydown=e=>{
+ if(e.target.type==='range')return
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const step=e.key==='ArrowRight'?1:-1
+  m=variants[(variants.indexOf(m)+variants.length+step)%variants.length];show()}
+}
+let hash=/^#([1-7])-(2|6|12)$/.exec(location.hash)
+if(hash){if(variants.includes(+hash[1]))m=+hash[1];n=+hash[2]}
+show()
+</script></html>

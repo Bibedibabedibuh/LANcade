@@ -19,6 +19,7 @@ class Player {
     public int holdUntil;
     public bool broke;
     public int bosses,bossAfter,botAttack;
+    public int botLevel=1,botDropAt,botShopAt;
     public int id,cash,lane=2,carry,turn,stamp,beg,inserted,until,lastDrop=-500;
     public int catchCount,netGifts;
     public bool bot,auto,ready,left;
@@ -31,7 +32,7 @@ class Player {
     public void Reset(int startCash=Game.DefaultStartCash){
         fx=new Effects();
         ready=left=broke=false;trayAnchor=7;holdUntil=0;
-        bosses=bossAfter=botAttack=0;
+        bosses=bossAfter=botAttack=botDropAt=botShopAt=0;
         catchCount=netGifts=0;
         cash=startCash;carry=turn=beg=inserted=until=0;lastDrop=-500;lane=2;auto=false;used.Clear();field.Clear();
         var r=new Random(911);
@@ -61,7 +62,7 @@ class Input {
     public int tray;
     public string cmd,key,name;
     public decimal? startCash;
-    public int since,lane,target=-1,sum,rate,id,minutes;
+    public int since,lane,target=-1,sum,rate,id,minutes,level=-1;
 }
 partial class Game {
     public const int DefaultStartCash=50;
@@ -102,9 +103,7 @@ partial class Game {
     }
     public void Demo(Player p){
         players.Clear();players.Add(p);
-        foreach(var name in new[]{"PixelPete","Mieze","Buggy"}){
-            players.Add(new Player(players.Count,name==p.name?name+"2":name,true));
-        }
+        for(int i=0;i<3;i++)players.Add(new Player(players.Count,"",true));
         duration=5;Reset("demo");
     }
     public int Debt(Player p){return notes.Where(n=>n.type=="debt"&&n.from==p.id).Sum(n=>n.due);}
@@ -210,7 +209,7 @@ partial class Game {
     }
     public void Drop(Player p,int lane){
         if(!Active||(end!=0&&time>=end)||p.cash<=0||lane<0||lane>4||Blocked(p)||MustSpin(p)||time-p.lastDrop<Delay(p)||FlightCount(p)>=Cap(p))return;
-        if(end==0){end=time+duration*60000;foreach(var b in players)if(b.bot)b.lastDrop=time-1300;}
+        if(end==0){end=time+duration*60000;foreach(var b in players)if(b.bot){b.lastDrop=time-1300;b.botDropAt=time+rng.Next(350,950);b.botShopAt=time+8000;}}
         int every=CatchEvery(p);
         p.lane=lane;p.cash--;p.inserted++;p.lastDrop=time;
         if(p.bossAfter>0&&p.inserted>=p.bossAfter){
@@ -347,6 +346,56 @@ partial class Game {
         foreach(var p in players){p.cash=final[p.id];p.auto=false;}
         notes.Clear();flights.Clear();raids.Clear();mode="done";Log("done");
     }
+    // Each decision uses only visible discs, the shared pusher and public scores.
+    // Always use the normal Drop, Buy and Boss actions, including their costs.
+    int BotLane(Player p){
+        if(p.botLevel==0 || (p.botLevel==1 && rng.Next(3)==0))return rng.Next(5);
+        int best=2;
+        double high=-1;
+        double tray=TrayX(p,time+900);
+        for(int lane=0;lane<5;lane++){
+            double center=7+(lane-2)*107.5/40, score=rng.NextDouble();
+            foreach(var d in p.field){
+                if(d.y<7)continue;
+                double near=Math.Max(0,1-Math.Abs(d.x-center)/2.8);
+                double value=1;
+                if(p.botLevel==2){
+                    value*=1+(d.y-7)*.55;
+                    if(d.k>0)value*=d.k==5?4:1+d.k;
+                    if(Math.Abs(d.x-tray)>Width(p)/2)value*=.4;
+                }
+                score+=near*value;
+            }
+            if(score>high){high=score;best=lane;}
+        }
+        return best;
+    }
+    void BotTurn(Player p){
+        if(time<p.botDropAt||time-p.lastDrop<Delay(p)||Blocked(p)||MustSpin(p)||FlightCount(p)>=Cap(p))return;
+        int level=p.botLevel;
+        // Allow time for the flight. Prefer the return stroke, when the rear opens up.
+        int phase=time%2300;
+        if(level>0&&p.inserted>0&&time-p.lastDrop<2550){
+            if(level==2&&(phase<150||phase>950))return;
+            if(level==1&&phase>1650)return;
+        }
+        int lane=BotLane(p);
+        if(p.inserted>0&&time>=p.botShopAt&&end-time>6500){
+            p.botShopAt=time+(level==0?40000:level==1?22000:10000);
+            string item=null;
+            if(Alcohol(p)>0)item="coffee";
+            else if(level==2&&p.fx.magnetUntil<=time&&p.field.Any(d=>d.k>0&&d.y>10&&Math.Abs(d.x-TrayX(p,time+900))>TrayWidth/2))item="magnet";
+            else if(level==2&&p.fx.shieldUntil<=time&&players.Any(q=>q!=p&&q.bosses>0))item="shield";
+            else if(level<2&&rng.Next(level==0?6:3)==0)item="shield";
+            int reserve=level==0?2:level==1?6:10;
+            if(item!=null&&p.cash>=reserve+Prices[item])Buy(p,new Input{cmd="buy",target=p.id,item=item});
+        }
+        Drop(p,lane);
+        int delay=level==0?rng.Next(1700,2900):level==1?rng.Next(1600,2100):1450;
+        // Save scarce coins for a more promising push.
+        if(level>0&&p.cash<=5&&end-time>15000)delay+=level*260;
+        p.botDropAt=time+delay+Delay(p)*2;
+    }
     public void Tick(int ms){
         time=ms;
         if(!Active||end==0)return;
@@ -379,8 +428,9 @@ partial class Game {
             }
         }
         foreach(var p in players){
-            if((p.bot||p.auto)&&p.cash>0&&ms-p.lastDrop>=(p.bot?1700+p.id*83:1850)+Delay(p)*2)
-                Drop(p,p.bot?rng.Next(5):p.lane);
+            if(p.cash<=0)continue;
+            if(p.bot)BotTurn(p);
+            else if(p.auto&&ms-p.lastDrop>=1850+Delay(p)*2)Drop(p,p.lane);
         }
     }
 }

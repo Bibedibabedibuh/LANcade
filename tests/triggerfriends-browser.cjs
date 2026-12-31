@@ -360,10 +360,15 @@ async function test(){
     await h.locator('#mode').selectOption(String(target))
     await wait(()=>state.mode===target)
     if(tactical){
+      for(const f of [h,g]){
+        await f.locator('[aria-controls="room-page-help"]').click()
+        await f.locator('details[data-topic=play]:not([open])>summary').click()
+      }
       await h.locator('#briefing').filter({hasText:target===3?'Sichere A und B':'EVAC'}).waitFor()
       await g.locator('#briefing').filter({hasText:target===3?'Bring die Bombe':'Bewache beide'}).waitFor()
       assert.match(await h.locator('#briefing').textContent(),/E \/ RB/)
-    }else await h.locator('#briefing').waitFor({state:'hidden'})
+      for(const f of [h,g])await f.locator('[aria-controls="room-page-0"]').click()
+    }else assert(await h.locator('#briefing').evaluate(e=>e.hidden))
     const change=async (key,value)=>{
       const el=h.locator('#'+key)
       if(!await el.isVisible())await h.locator('.room-tab').nth(1).click()

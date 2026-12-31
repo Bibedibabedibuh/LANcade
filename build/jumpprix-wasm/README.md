@@ -1,4 +1,4 @@
-# Jump Mania · WebAssembly bauen
+# Jump Prix · WebAssembly bauen
 
 Die Quellen und der Werkzeugcache liegen unter `out/jumpprix`. Zum Spielen mit der gebauten EXE wird nur die geprüfte US-Cartridge auf dem Host benötigt. Für einen Neubau aus den Quellen unter Windows x64 werden folgende Verzeichnisse benötigt.
 

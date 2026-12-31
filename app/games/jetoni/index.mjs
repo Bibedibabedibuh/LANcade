@@ -1,3 +1,4 @@
+import {shuffledBotNames} from '../../bot-names.mjs'
 import {Presentation,honors} from '../../presentation.mjs'
 // Keep the supplied Finale simulation private. Only the shared LANcade
 // HTTP/WebSocket server has a network endpoint. Every player uses the party
@@ -42,8 +43,8 @@ function launch(){
   }catch(err){cleanup();throw err}
 }
 
-const allowed=new Set(['idle','state','join','drop','auto','lane','tray','attack','spin','buy','beg','loan','give','ok','no','counter','demo','remove','regroup','lobby','configure','start','ready','restart','quit','addBot','removeBot','fillBots'])
-const numbers=['round','lane','tray','sum','rate','target','id','minutes','startCash']
+const allowed=new Set(['idle','state','join','drop','auto','lane','tray','attack','spin','buy','beg','loan','give','ok','no','counter','demo','remove','regroup','lobby','configure','start','ready','restart','quit','addBot','removeBot','fillBots','clearBots','botLevel'])
+const numbers=['round','lane','tray','sum','rate','target','id','level','minutes','startCash']
 function command(raw){
   if(raw.length>1024)return
   let msg
@@ -57,7 +58,7 @@ function command(raw){
     input[k]=msg[k]
   }
   if(msg.cmd==='buy'&&typeof msg.item==='string'&&/^[a-z]{1,14}$/.test(msg.item))input.item=msg.item
-  if(msg.cmd==='remove'&&typeof msg.name==='string'&&msg.name.length<=64)input.name=msg.name
+  if((msg.cmd==='remove'||msg.cmd==='removeBot'||msg.cmd==='botLevel')&&typeof msg.name==='string'&&msg.name.length<=64)input.name=msg.name
   const action={input,ack:Number.isSafeInteger(msg.idRequest)?msg.idRequest:null}
   if(input.cmd==='tray'&&msg.trayAck===true)action.trayAck=true
   return action
@@ -75,6 +76,15 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
     ]),publish)
   }
   const worker=launch()
+  const debugRequests=new Map()
+  function debugState(input){
+    return new Promise(resolve=>{
+      const channel=++serial
+      const timer=setTimeout(()=>{debugRequests.delete(channel);resolve(null)},1500).unref()
+      debugRequests.set(channel,data=>{clearTimeout(timer);debugRequests.delete(channel);resolve(data)})
+      post({op:'debug',channel,input})
+    })
+  }
   const channels=new Map(),clients=new Map()
   let serial=0,stopped=false,exited=false,received=false,reported=false,practice=false
   let status={phase:'lobby',count:1,names:[host.name],portraitKeys:[host.portraitKey],max:12,spectate:false,training:!session,needsBot:session}
@@ -82,6 +92,7 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
     podium.stop()
     if(stopped)return
     stopped=true
+    for(const done of debugRequests.values())done(null)
     clearTimeout(deadline)
     for(const ws of channels.values())ws.close(4001)
     clients.clear();channels.clear()
@@ -104,6 +115,12 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
     if(stopped)return
     if(line==='Q')return finish()
     const space=line.indexOf(' '), key=line.slice(0,space), payload=line.slice(space+1)
+    if(key==='D'){
+      let data
+      try{data=JSON.parse(payload)}catch{return fail()}
+      debugRequests.get(data.channel)?.(data)
+      return
+    }
     if(key==='B'){
       let ids
       try{ids=JSON.parse(payload)}catch{return fail()}
@@ -158,10 +175,10 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
     if(worker.stdin.writableLength>512*1024)return fail()
     worker.stdin.write(JSON.stringify(message)+'\n')
   }
-  post({op:'init',id:host.id,name:host.name,portraitKey:host.portraitKey,session})
+  post({op:'init',botNames:shuffledBotNames(),id:host.id,name:host.name,portraitKey:host.portraitKey,session})
   function watch(ws){
     if(stopped||channels.size>=64)return ws.close(4001)
-    const channel=++serial,id='viewer-'+channel
+    const channel=++serial,id=(ws.tv?'tv-':'viewer-')+channel
     channels.set(channel,ws)
     post({op:'watch',id,channel})
     ws.once('close',()=>{
@@ -217,6 +234,6 @@ export function createGame({beforeStart,beforePractice,onStart,onAbort,host,onEn
     post({op:'leave',id})
   }
   function updateUser({id,name}){post({op:'profile',id,name})}
-  return {leaderChanged:()=>post({op:"leader",id:host.id}),presentationDone:podium.finished,status:()=>status,watch,connect,leave,close,updateUser}
+  return {debugState,leaderChanged:()=>post({op:"leader",id:host.id}),presentationDone:podium.finished,status:()=>status,watch,connect,leave,close,updateUser}
 }
 

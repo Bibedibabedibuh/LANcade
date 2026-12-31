@@ -2,6 +2,19 @@
 
 Die Spielkarte **Turbo Rally** öffnet die gemeinsame Lobby. Windows x64 und Android ARM64 enthalten acht Strecken, elf wählbare Fahrzeuge und die Musik von der bereitgestellten CD. Beide Plattformen können Rennen hosten. Gäste fahren im Browser oder in der Android-App. Pro Raum gibt es bis zu zwölf Startplätze einschließlich Bots. Zuschauer belegen keinen Startplatz.
 
+## Bot-Stärke
+
+Die Raumleitung wählt für jeden Bot direkt unter **Spieler** zwischen **Leicht**, **Mittel** und **Schwer**. Der erste Bot fährt auf Mittel, weitere übernehmen die letzte Stufe. Die Zuordnung bleibt beim Partnerwechsel und über alle acht Cup-Rennen am Fahrer.
+
+Die Simulation erhält die Stufen in der Reihenfolge der Botplätze über `LANCADE_BOT_LEVELS`. Auf den sieben klassischen Strecken bestimmen sie Lenkkorrekturen, Gas und Kurvenverhalten. Auf Alpine Overdrive ändern sie Zieltempo, Einlenken und den Einsatz des Turbos. Die Auswahl ändert keine Fahrzeugdaten.
+
+Für den Vergleich über alle acht Strecken in PowerShell weise den drei Botfahrzeugen reihum jede Stufe einmal zu.
+
+```powershell
+$env:LC_FT_MIXED_GRID = '1'
+node --test --test-name-pattern="Turbo Rally mixed grid" tests/funtracks-room.test.mjs
+```
+
 ## Grafikpakete
 
 Die beiden Paketvorschauen zeigen dieselbe Rennszene auf Snakebyte Island mit sechs Fahrzeugen. Mit `node tools/funtracks/previews.mjs --covers` lassen sie sich bei vorhandenem lokalem Paket und Playwright unter `out/funtracks/previews/` neu aufnehmen. Beide Vorschauen sind Teil des Release-Pakets. Ältere Pakete verwenden die jeweilige Streckenvorschau.
@@ -22,6 +35,12 @@ Unter **Deine Einstellungen → Rennansicht → Grafikpaket** ist **Retro Mix** 
 | 7 | Eigenentwicklung | Alpine Overdrive | Alpenpass mit Serpentinen, Holzviadukt, Wasserfall, Tunnel und Bergbahn |
 
 ### Alpine Overdrive
+
+Auf 15 Wiesenabschnitten kannst du die Kurven über den Randstreifen schneiden. Dort folgen die vier Radkontakte dem sichtbaren Gelände. Gras kostet Grip. Auf der Wasserfallseite ist das Brückengeländer stellenweise offen, dort kannst du abstürzen.
+
+Mit **Hindernisse** hat jede Abkürzung eine eigene Falle. Auf der Holzbrücke brechen die morschen Bretter links kurz nach dem ersten Kontakt für gut zwei Sekunden ein. Die abgebrochenen Enden bleiben an den Trägern hängen. Rechts bleibt die Brücke befahrbar. Beim Aufstieg rollen zwei Baumstämme nacheinander quer über den Weg. Am Schneepass schiebt eine kleine Lawine das Auto zur Seite. Staub, Schneewolken und ein anschwellendes Rumpeln kündigen die Bewegung an. Auf der Talabfahrt zieht sich eine Schlammrinne quer über den gesamten Weg. Sie bremst das Auto und erschwert das Lenken. Je mehr Räder im Schlamm sind, desto stärker sinkt das Tempo. Die Seitenangaben gelten für die normale Fahrtrichtung ohne Spiegelung.
+
+Der Host übergibt der Simulation pro Fahrzeug die nahen Segmente der sichtbaren Leitplanken und Tunnelwände. Der [Adapter](../tools/funtracks/bridge.c) ruft in jedem Physikschritt dieselbe Kontaktberechnung wie auf den sieben anderen Kursen auf. Kontaktpunkt, Fahrzeugkontur, Drehung und Geschwindigkeit zur Bande bestimmen den Stoß. Das interne Eingabepaket für Alpine enthält 14 Grundwerte und Platz für fünf Segmente mit je vier Koordinaten. Beide Plattformen benötigen dazu die passende Simulation.
 
 Der [Streckenverlauf](../app/public/funtracks/alpine.js) führt aus dem grünen Tal über die Schlucht und mehrere Kehren zum verschneiten Gipfel und zurück ins Tal. Auf Schnee haben die Reifen weniger Grip. Vier Nebenwege verzweigen sich ohne eigene Schilder. Der erste beginnt links vor dem Viadukt. Ziele bei geradem Anlauf auf mindestens 136 km/h an der Absprungkante. Die Flugbahn entscheidet, ob du die Landefläche erreichst. Bei einem verfehlten Sprung setzt dich das Spiel auf der Hauptstrecke wieder ein. Bleibt der Platz besetzt, sucht es dahinter einen freien Punkt derselben Runde. Die drei anderen Wege sind schmaler und bremsen das Auto. Ihre Einmündungen folgen der Höhe und Richtung der Hauptstraße. Die Spiegelung tauscht die Seiten. Zwei Steinschläge, die querende Bergbahn und zwei entgegenkommende Lieferwagen lassen sich über **Hindernisse** ausschalten.
 

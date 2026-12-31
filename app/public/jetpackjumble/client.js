@@ -1,6 +1,7 @@
-import {rosterBots} from '../bot-controls.js'
+import {botLevels as levels} from '../bot-levels.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {displayTick,preview} from './motion.js'
-import {course,ranked,achievements,cm,modes,END,finishMs} from './rules.js'
+import {course,ranked,achievements,cm,modes,END,finishMs,rides,arcLength,arcEnergy} from './rules.js'
 import {draw as paint,color} from './paint.js'
 import {musicBox} from './audio.js'
 import {RaceGap,RocketFeedback,mainDuel,lessonText,distance} from './guidance.js'
@@ -11,7 +12,6 @@ if(!party)location.replace('/')
 const $=id=>document.getElementById(id)
 const display=(el,str)=>{if(el.textContent!==str)el.textContent=str}
 const element=(tag,str)=>{const el=document.createElement(tag);el.textContent=str;return el}
-const levels=['Leicht','Mittel','Schwer']
 const meters=(m,d=1)=>m.toFixed(d).replace('.',english()?'.':',')+' m'
 const podium=gameReport('Jetpack Jumble'),sound=musicBox()
 const board=document.querySelector('.board')
@@ -52,7 +52,16 @@ function helpText(){
   $('thrustHelp').textContent=en?
     `Hold ${key}, the left mouse button or ${pad} on your controller. Release to land. You run automatically on the ground.`:
     `Halte ${key}, die linke Maustaste oder ${pad} am Controller gedrückt. Lass los, um zu landen. Am Boden läufst du automatisch.`
+  $('vehicleHelp').textContent=en?
+    'Vehicles last 15 seconds or until impact. Hold to jump higher in the buggy. Charge the spring box and release to jump. Hold again to slam down. Tap for a wingbeat on the ray and hold to glide. Tap to reverse gravity on the board. Tap to teleport to the moving sight. Dive deep and release to launch the skimmer. The dragon rises automatically, dives on hold and burns nearby bars.':
+    'Fahrzeuge halten 15 Sekunden oder bis zum Treffer. Blitzkarren – für hohe Sprünge halten. Federbox – spannen, loslassen, zum Stampfen erneut halten. Luftrochen – tippen für Flügelschlag, halten zum Gleiten. Taktbrett – tippen zum Umdrehen. Phasenspringer – zum Fadenkreuz tippen. Tauchgleiter – tief tauchen und für hohe Sprünge loslassen. Dampfdrache – steigt selbst, sinkt beim Halten und verbrennt nahe Barrieren.'
+  $('dangerHelp').textContent=en?
+    'Dashed beams are charging. Follow the open lanes. A yellow missile sight tracks you until it turns red. Dodge after lock. A bent line marks a rebound.':
+    'Gestrichelte Laser laden auf. Folge der freien Spur. Bei gelbem Raketenvisier die Höhe halten und erst bei Rot ausweichen. Ein Knick markiert den Abpraller.'
   $('gapLabel').textContent=en?'Gap to next place from hall 2':'Ab Halle 2 Abstand zum nächsten Platz'
+  $('arcHelp').textContent=en?
+    `Gold arcs · Follow the sparkles from ring to ring. Collect all ${arcLength} coins for ${arcEnergy} % adrenaline. Magnets help. Coin Rush still counts each coin once towards the arc.`:
+    `Goldbögen · Folge den Sternen von Ring zu Ring. Alle ${arcLength} Münzen bringen dir ${arcEnergy} % Adrenalin. Magnete helfen dabei. Auch bei Coin Rush zählt jede Münze für den Bogen nur einmal.`
   $('gapHelp').textContent=en?
     'From hall 2, P7 −3.4 m means 3.4 m behind seventh place. A plus shows your lead. Turn this off in Options to track first place. The trail portrait shows whose slipstream you use.':
     'Ab Halle 2 bedeutet P7 −3,4 m, dass dir 3,4 m auf Platz sieben fehlen. Ein Plus zeigt deinen Vorsprung. Schalte die Option aus, um wieder den Abstand zur Spitze zu sehen.'
@@ -97,7 +106,7 @@ function menu(){
   $('count').textContent=all.length+' / 12'
   $('bots').hidden=$('start').hidden=!host
   rosterBots($('add'),{host,players:all,isBot:p=>p.bot!=null,
-    remove:id=>bot('remove',id),fill:$('fill')})
+    clearButton:$('clear'),remove:id=>bot('remove',id),fill:$('fill')})
   $('clear').disabled=!all.some(p=>p.bot!=null)
   $('start').disabled=!n
   $('mode').disabled=!host
@@ -122,7 +131,7 @@ function menu(){
         remove.setAttribute('aria-label',p.name+' entfernen')
         remove.onclick=()=>bot('remove',p.id)
         row.append(select,remove)
-      }else row.append(element('small',levels[p.bot]))
+      }else row.append(botLevelValue(levels[p.bot]))
     }else if(p.id===state.hostId)row.append(element('small','Host'))
     return row
   })
@@ -137,6 +146,12 @@ function finishText(list){
 }
 function flightStats(box,rows,duel){
   const en=english(),p=rows.find(q=>q.own&&!q.dnf)
+  if(p?.rideBest?.some(Boolean)){
+    const trips=p.rideBest.flatMap((best,i)=>best?[rides[i+1]+' '+meters(best/100,2)]:[])
+    const line=element('p',(en?'Your longest rides this race':'Deine längsten Fahrten dieser Runde')+' · '+trips.join(' · '))
+    line.translate=false
+    box.append(line)
+  }
   if(duel){
     const text=en?'Most frequent slipstream duel':'Häufigstes Windduell'
     const line=element('p',text+' · '+duel.name+' · '+(en?
@@ -150,9 +165,9 @@ function flightStats(box,rows,duel){
     tip.translate=false
     box.append(tip)
   }
-  box.append(statistics(['#','Name','Distanz','Münzen','Unfälle','Schub','Spuren',en?'Wind passes':'Windpässe','Fahrzeuge','Schrott','Unfallfrei','Knapp','Kombo','Items',...achievements.map(a=>a[0])],
+  box.append(statistics(['#','Name','Distanz','Münzen','Unfälle','Schub','Spuren',en?'Wind passes':'Windpässe','Fahrzeuge','Schrott','Unfallfrei','Knapp','Kombo','Items',en?'Gold arcs':'Goldbögen',...achievements.map(a=>a[0])],
     rows.map(p=>({values:[p.rank||'–',p.name,p.values[2],p.coins,p.hits,p.boosts,p.drafts,p.passes,p.rides,p.broken,p.best+' m',
-      p.near,p.maxCombo,p.used||0,...achievements.map(([,goal,key,min])=>!p.dnf&&p[key]>=min?'✓':'–')]}))))
+      p.near,p.maxCombo,p.used||0,p.arcs??0,...achievements.map(([,goal,key,min])=>!p.dnf&&p[key]>=min?'✓':'–')]}))))
 }
 function report(elapsed=0){
   const host=id===state.hostId
@@ -420,3 +435,5 @@ function connect(){
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);ws?.close();sound.close()})
 requestAnimationFrame(draw)
 connect()
+
+parent.PARTY?.tv?.(window,()=>state,p=>{follow=p.id})

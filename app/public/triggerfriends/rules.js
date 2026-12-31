@@ -11,7 +11,7 @@ export function roundRules(count,{duration=0,goal=0}={}){
   return {seconds,target}
 }
 export const animals=['Hoppel','Hedwig','Rosi','Piks','Minze','Schildi','Fips','Flocke','Kroko','Bibo','Flatter','Piep']
-export const levels=['Leicht','Mittel','Schwer']
+export {botLevels as levels} from '../bot-levels.js'
 export const playerDamage=amount=>Math.max(1,Math.round(amount*.72))
 export const weapons=[
   ['USP',20,.20,10,Infinity,.85,16,10,'Seitlich aus der Schusslinie laufen.'],

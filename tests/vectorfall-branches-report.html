@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTOR FALL · Y-Gabelung im Vergleich</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e4edf9;background:#07101b;font:15px/1.45 system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:2vw 3vw 5vw}header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1,h2{margin:0;font:italic 950 clamp(22px,3vw,34px)/1 Arial;letter-spacing:-.04em}h2{font-size:23px}
+h1 em{color:#74e7f8}small{color:#9eafbf;font-size:12px;letter-spacing:.13em;font-weight:700}
+nav,.buttons{display:flex;flex-wrap:wrap;gap:6px}nav{margin:20px 0 8px}button{color:#d9e7fa;font:inherit;font-weight:650;border:1px solid #344655;padding:.56em .89em;border-radius:4px;background:#102131;cursor:pointer}
+button:hover{border-color:white}button[aria-pressed=true]{color:#09101c;background:#7deafa;border-color:transparent}
+#views button[aria-pressed=true]{background:#ffbc5f}#views button{font-size:.92em}
+figure{margin:12px 0;position:relative;overflow:hidden;aspect-ratio:16/9;background:#0d1924}
+img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0}#new{clip-path:inset(0 0 0 var(--at))}
+#bar{position:absolute;top:0;bottom:0;left:var(--at);width:2px;box-shadow:0 0 3px #000;background:white;transform:translateX(-1px)}
+#bar:after{content:"◀  ▶";font-size:12px;color:#0b1523;padding:.84em .65em;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;border-radius:28px;background:#fffffff5}
+figure strong{background:#07101bf2;position:absolute;top:19%;left:1%;font-size:11px;letter-spacing:.08em;padding:.35em .72em;border-left:3px solid #9aabbb}
+figure strong:last-of-type{left:auto;right:1%;border-left-color:#61deef}input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+figure:focus-within{outline:2px solid #ffbc5f}p{color:#c3d1df;margin:0}footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}footer button{padding:.35em .8em;font-size:13px}
+section{margin-top:30px;border-top:1px solid #354455;padding-top:21px}section p{max-width:920px;margin:12px 0;line-height:1.55;font-size:14px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}td,th{padding:.62em;text-align:right;border-bottom:1px solid #314459}td:first-child,td:nth-child(2),th:first-child,th:nth-child(2){text-align:left}th{color:#7deafa;background:#132637}
+@media(max-width:650px){body{font-size:12px}main{padding:18px 10px}button{padding:.65em .56em}#views{gap:4px}figure strong{font-size:9px}small{font-size:10px}section p{font-size:13px}}
+</style>
+<main>
+<header><h1>VECTOR <em>FALL</em> &nbsp; / &nbsp; Y-Gabelung</h1><small>3 SEKTOREN &nbsp; / &nbsp; 12 BILDPAARE</small></header>
+<nav id="sectors" aria-label="Sektor"></nav>
+<div class="buttons" id="views" aria-label="Perspektive"></div>
+<figure id="stage"><img id="old" alt=""><img id="new" alt="">
+<strong id="was">VORHER</strong><strong id="is">NACHHER</strong><div id="bar"></div>
+<input type="range" min="0" max="100" value="50" aria-label="Vergleich verschieben">
+</figure>
+<footer><p id="caption" aria-live="polite"></p><div class="buttons" id="display">
+<button data-v="100">Vorher</button><button data-v="50">Vergleichen</button><button data-v="0">Nachher</button></div></footer>
+<section><h2>Fahrt durch die Gabelung</h2>
+<p>Vorher → Nachher. Die Bildzeit P95 gibt an, wie lange 95 % der Bilder höchstens brauchten. Die CPU-Spalte misst die Zeit im Renderaufruf einschließlich möglicher Wartezeiten auf den Grafiktreiber.</p>
+<div style="overflow:auto"><table><thead><tr><th>Profil</th><th>Sektor</th><th>FPS</th><th>Bildzeit P95 · ms</th><th>CPU P95 · ms</th><th>Draw Calls max.</th><th>Ø Dreiecke</th></tr></thead><tbody><!--ROWS--></tbody></table></div>
+<p>Chrome unter Windows mit RTX 4080 und Grafikprofil Hoch. Windows mit 1280 × 720, Android-Profil mit 800 × 450 und mobilem Renderpfad auf derselben GPU. Die Messung erlaubt keine Aussage zur tatsächlichen Bildrate eines Android-Geräts.</p>
+<p>Je Sektor und Stand wurden 538 Bildintervalle über zwei Anflüge bis in die Galerie und den Außenring gemessen. Die ersten Shaderkompilierungen und der Kamerasprung zwischen den Aufnahmen sind ausgenommen. Einzelne Messläufe können schwanken.</p>
+<p>Die Bilder zeigen den vierten Streckenblock bei Tempo 100 % mit identischem Seed 31415, gleicher Kamera, sechs synthetischen Piloten und deaktiviertem Retrofilter. Die Zeitmessung verwendet die 3D-Szene mit Retrofilter ohne HUD.</p></section></main>
+<script>
+const data=/*SOURCE*/
+const get=id=>document.getElementById(id)
+let sector=0,mode=0
+function group(id,list,set){
+  list.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>{set(i);update()};get(id).appendChild(b)})
+}
+group('sectors',data.names,i=>sector=i)
+group('views',data.views,i=>mode=i)
+const slider=document.querySelector('input')
+function split(){
+  const v=+slider.value
+  get('stage').style.setProperty('--at',v+'%')
+  get('was').hidden=v<18;get('is').hidden=v>82;get('bar').hidden=v===100||!v
+  for(const b of get('display').children)b.setAttribute('aria-pressed',+b.dataset.v===v)
+}
+function update(){
+  const prefix=sector+'-'+data.modes[mode]+'-'
+  for(const [i,id] of ['old','new'].entries()){
+    get(id).src=data.images[prefix+i]
+    get(id).alt=data.names[sector]+' · '+data.views[mode]+(i?' nachher':' vorher')
+  }
+  for(const [id,index] of [['sectors',sector],['views',mode]])Array.from(get(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+  get('caption').textContent=mode>1?data.features[sector][mode-2]:mode?'Zwei getrennte Einfahrten und ein Ghost auf der anderen Route.':'Neue Portale, Risiko, Belohnung und aktuelle Routenwahl der Gruppe.'
+  split()
+}
+slider.oninput=split
+for(const b of get('display').children)b.onclick=()=>{slider.value=b.dataset.v;split()}
+update()
+</script></html>

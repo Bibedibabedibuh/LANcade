@@ -1,4 +1,4 @@
-# Jump Mania · Gemeinsame Welt
+# Jump Prix · Gemeinsame Welt
 
 Der Standardmodus ist [World Domination](Jump-Mania.md). Die Beschreibungen der gemeinsamen Wegfreischaltung und der Zielabfolge auf dieser Seite gelten für die separate Missionsrunde.
 
@@ -6,7 +6,7 @@ Der Standardmodus ist [World Domination](Jump-Mania.md). Die Beschreibungen der 
 
 Breitbild ist vorerst deaktiviert. Alle Geräte verwenden das Originalformat mit 256 × 224 Bildpunkten. Die Schaltfläche ist ausgeblendet. Gespeicherte Einstellungen bleiben erhalten und haben derzeit keine Wirkung.
 
-Der Browser führt den aus der US-Cartridge generierten Spielcode von [SuperMarioWorldRecomp 0.15.17](https://github.com/mstan/SuperMarioWorldRecomp/tree/v0.15.17) mit [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp/tree/af3c34538dcd59c0c690fac1a7f97945c1d7915a) aus. Die Spiellogik, die Interpreterpfade und die Audioausgabe bleiben erhalten. Für die Bildausgabe nutzt Jump Mania einen [eigenen Renderer](../build/jumpprix-wasm/renderer.c). Ein [Adapter](../build/jumpprix-wasm/scene.c) liest während des Spielablaufs die Kacheln, Paletten, Sprite-Daten, Fenster und Scrollwerte aus dem Grafikzustand der Recompilation. Er berücksichtigt Änderungen innerhalb eines Bildes. Windows und Android laden Spielkern und vorbereiteten Startzustand aus dem privaten Verzeichnis `app/jumpprix-pack`. Die Builds prüfen Prüfsummen, Dekompression, WebAssembly und Weltkarte. Bei fehlenden Daten bricht der Paketbau ab. Der Startzustand enthält die vollständigen Cartridge-Bänke im Arbeitsspeicher der Engine. Die US-Cartridge wird separat nur zur Neuerzeugung benötigt.
+Der Browser führt den aus der US-Cartridge generierten Spielcode von [SuperMarioWorldRecomp 0.15.17](https://github.com/mstan/SuperMarioWorldRecomp/tree/v0.15.17) mit [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp/tree/af3c34538dcd59c0c690fac1a7f97945c1d7915a) aus. Die Spiellogik, die Interpreterpfade und die Audioausgabe bleiben erhalten. Für die Bildausgabe nutzt Jump Prix einen [eigenen Renderer](../build/jumpprix-wasm/renderer.c). Ein [Adapter](../build/jumpprix-wasm/scene.c) liest während des Spielablaufs die Kacheln, Paletten, Sprite-Daten, Fenster und Scrollwerte aus dem Grafikzustand der Recompilation. Er berücksichtigt Änderungen innerhalb eines Bildes. Windows und Android laden Spielkern und vorbereiteten Startzustand aus dem privaten Verzeichnis `app/jumpprix-pack`. Die Builds prüfen Prüfsummen, Dekompression, WebAssembly und Weltkarte. Bei fehlenden Daten bricht der Paketbau ab. Der Startzustand enthält die vollständigen Cartridge-Bänke im Arbeitsspeicher der Engine. Die US-Cartridge wird separat nur zur Neuerzeugung benötigt.
 
 Der Renderer ordnet die Ebenen nach Priorität, mischt die Farben und berechnet die Helligkeit. Im Browser werden die Besitzmarkierungen und Mitspieler mit der Maske der lokalen Sprites zusammengesetzt. Text und Bedienelemente bleiben in einer eigenen Ebene. Der Host prüft die Partie unabhängig von diesen lokalen Einblendungen.
 
@@ -14,7 +14,7 @@ Der [Szenenadapter](../build/jumpprix-wasm/appearance.h) hält die Namensgrafike
 
 Der abgeschaltete experimentelle Breitbildmodus hat 400 × 224 Bildpunkte. In der Levelmitte kommen auf jeder Seite 72 Spalten hinzu. An den Levelgrenzen wandert die zusätzliche Sichtfläche auf die freie Seite. Die Statusleiste und die Abschlussmeldung bleiben zentriert. Einzelbildräume, der automatische Hauseingang und spezielle Bossdarstellungen bleiben im Standardformat. Das Original bestimmt weiterhin die Kamera und den Zeitpunkt, zu dem Gegner erscheinen. Auf der Weltkarte und bei Zuschauern bleibt das Standardformat erhalten. Desktop-Menüs, Mods und der eingebaute Koop-Modus der Recompilation sind abgeschaltet. Die Mehrspielerregeln liegen bei LANcade.
 
-Als Referenz für Kameragrenzen und Blenden dienen [level_render.asm](https://github.com/VitorVilela7/wide-snes/blob/master/super-mario-world/asm/level_render.asm) und [windowing_effects.asm](https://github.com/VitorVilela7/wide-snes/blob/master/super-mario-world/asm/windowing_effects.asm) von wide-snes. Jump Mania erweitert die Darstellung direkt im WebAssembly-Renderer. Für die Spielerabbilder zählt derselbe horizontale Versatz wie für das Level. Die Berechnung der Kreisblende und des Schlüssellochs nutzt die Fensterdaten des laufenden Spiels.
+Als Referenz für Kameragrenzen und Blenden dienen [level_render.asm](https://github.com/VitorVilela7/wide-snes/blob/master/super-mario-world/asm/level_render.asm) und [windowing_effects.asm](https://github.com/VitorVilela7/wide-snes/blob/master/super-mario-world/asm/windowing_effects.asm) von wide-snes. Jump Prix erweitert die Darstellung direkt im WebAssembly-Renderer. Für die Spielerabbilder zählt derselbe horizontale Versatz wie für das Level. Die Berechnung der Kreisblende und des Schlüssellochs nutzt die Fensterdaten des laufenden Spiels.
 
 Beim Start spielt der Host die ersten 1.990 Bilder mit den Eingaben für ein neues Spiel ab. Die Teilnehmer erhalten über ihre Spielverbindung das komprimierte Modul und einen Speicherabzug zum Einstieg. Dieser enthält die Cartridge-Daten und darf wie die ROM selbst nur an entsprechend berechtigte Teilnehmer gehen. Die EXE enthält keine ROM-Datei. Zuschauer erhalten die Bild- und Tonausgabe der gewählten Perspektive.
 
@@ -129,7 +129,7 @@ Mario bleibt die Bildreferenz. Luigi verwendet die zweite Spielerpalette der US-
 
 Die Reihenfolge der bisherigen zwölf Figuren bleibt erhalten. Der zweite Wario heißt in der Auswahl **Wario Classic**. Pro Partie bleiben zwölf Plätze verfügbar. Die Namen in der schmalen Statuszeile sind teilweise gekürzt.
 
-| Auswahl | Direkt aus dem Bogen | Ergänzungen für Jump Mania |
+| Auswahl | Direkt aus dem Bogen | Ergänzungen für Jump Prix |
 | --- | --- | --- |
 | Kirby | Blau als kleine Form, Rosa als große Form, Rot mit Feuerblume. Kartenbilder und sechs Flugposen. | Die Höhe bleibt beim Wachsen gleich. Die Farbe zeigt die Form. Der lose rote Umhang sitzt weiter außen. Einzelne Handlungen teilen sich wie auf dem Bogen ein Bild. |
 | Captain Toad | Kleine und große Form, Feuer, sechs Flugphasen, Reiten, Schwimmen und Klettern. | Die Kartenfigur ist aus Vorder-, Seiten- und Rückansichten abgeleitet. |

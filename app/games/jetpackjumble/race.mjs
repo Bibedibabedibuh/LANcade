@@ -1,9 +1,11 @@
-import {HZ,END,course,runner,ranked,shape,touches,fly,eject,ventAt,activeEvent,random,radius,available,rearView,coinBoostTicks} from '../../public/jetpackjumble/rules.js'
+import {aimRocket,missile,flight} from '../../public/jetpackjumble/director.js'
+import {HZ,END,course,runner,ranked,contact,nearRadius,resetDrive,fireCooldown,rides,fly,eject,ventAt,activeEvent,random,radius,available,rearView,coinBoostTicks,arcLength,arcEnergy} from '../../public/jetpackjumble/rules.js'
 import {steer} from './bots.mjs'
-import {prepare,projectile,flash,special,closeCall,combo,draft,milestones,launch} from './specials.mjs'
+import {prepare,projectile,flash,special,closeCall,combo,energy,draft,milestones,launch} from './specials.mjs'
 
 export function race(roster,seed,mode='party'){
   return {seed,players:roster.map(runner),...course(seed,mode),tick:-3*HZ,done:false,
+    trips:roster.map(()=>({distance:0,best:Array(rides.length-1).fill(0)})),
     brains:roster.map((_,i)=>({rnd:random(seed^Math.imul(i+1,9019)),at:0}))}
 }
 export function collide(p,t){
@@ -21,6 +23,7 @@ export function collide(p,t){
     p.shieldPop={at:t,x:p.x,y:p.y}
     return 'shield'
   }
+  p.vy=p.y<5?9:p.y>18?-9:-p.vy*.45
   p.hit=t;p.hits++;p.boost=p.wind=p.queued=p.route=p.adrenaline=0
   p.immune=Math.max(p.immune,t+210)
   p.startX=p.x;p.startT=t
@@ -29,7 +32,9 @@ export function collide(p,t){
 export function collect(p,a,t){
   if(a.kind!=='coin'){p.extra=a.kind;p.extraAt=t}
   if(a.kind==='car'){
-    p.ride=a.ride;p.until=t+900;p.guard=Math.max(p.guard,t+75);p.rides++;p.invert=false;p.charge=0
+    resetDrive(p)
+    p.vy=Math.min(12,Math.max(-10,p.vy))
+    p.ride=a.ride;p.until=t+900;p.guard=Math.max(p.guard,t+75);p.rides++
     p.rideHelpUntil=t+120
   }else if(a.kind==='magnet')p.magnet=t+420
   else if(a.kind==='shield')p.shield=true
@@ -39,7 +44,17 @@ export function collect(p,a,t){
     p.streak=(t-p.coinAt<=22?p.streak:0)+count
     p.coinAt=t
     p.coins+=count
-    if(a.kind==='coin'){p.missed=0;combo(p,t,1)}
+    if(a.kind==='coin'){
+      p.missed=0;combo(p,t,1)
+      // One step per physical pickup, irrespective of Coin Rush or combo gifts.
+      if(a.arc){
+        p.arc=(a.arc===1||a.arc===p.arc+1)?a.arc:0
+        if(p.arc===arcLength){
+          p.arc=0;p.arcs++;p.arcAt=t
+          energy(p,t,arcEnergy)
+        }
+      }
+    }
     p.queued+=Math.floor(p.coins/10)-old
   }
 }
@@ -50,10 +65,26 @@ function solo(g,p,t,event){
     const a=near[p.passed++]
     if(p.brush===a.x&&p.lastHit!==a.x&&p.guard<=t)closeCall(p,a,t)
     else if(a.kind!=='vent')p.nearChain=0
-    if((a.kind==='rocket'||a.kind==='salvo')&&p.lastHit!==a.x)p.dodges++
+    if(missile(a)&&flight(a,g.mode)!=='dud'&&p.lastHit!==a.x)p.dodges++
+    if(p.aim?.x===a.x)delete p.aim
+    if(p.scrape?.id===a.x&&p.lastHit===a.x)delete p.scrape
   }
   const prev=p.x
   fly(p,t,ventAt(p,near))
+  // Count this vehicle's actual flight up to impact, excluding portal jumps.
+  if(p.ride){
+    const trip=g.trips[p.slot],i=p.ride-1
+    trip.distance+=p.x-prev
+    trip.best[i]=Math.max(trip.best[i],Math.round(trip.distance*100))
+  }
+  for(let i=p.passed;near[i]?.x<=p.x+48;i++){
+    const a=near[i]
+    if(missile(a))aimRocket(p,a,g.mode)
+    if(p.ride===7&&a.kind==='bar'&&a.x>p.x&&a.x-p.x<14&&
+       !(t-p.fireAt<fireCooldown)&&Math.abs(a.y-p.y)<6){
+      p.fireAt=t;p.fireY=a.y;p.burned=a.x
+    }
+  }
   const shot=p.shot
   const outcome=projectile(p,t,collide)
   // Resolve at impact, before pickups or other collisions on this tick.
@@ -67,7 +98,10 @@ function solo(g,p,t,event){
   // after a skipped snapshot, a reconnect or a spectator changing focus.
   while(g.items[p.next]?.x<=p.x){
     const a=g.items[p.next++]
-    if(a.x<p.x-1||!available(p,a,t))continue
+    if(a.x<p.x-1||!available(p,a,t)){
+      if(a.arc)p.arc=0
+      continue
+    }
     const dy=Math.abs(p.y-a.y)
     if(a.kind==='coin'){
       if(dy<=radius(p,t)){
@@ -76,11 +110,15 @@ function solo(g,p,t,event){
       }
       // Parallel paths share a column. Misses count only at actual coins,
       // never while crossing an empty stretch of track.
-      else if(p.coinAt!==t&&g.items[p.next]?.x!==a.x&&++p.missed>2){
-        if(p.combo>=5)p.lesson??={at:t,kind:'combo'}
-        p.combo=0
+      else{
+        if(a.arc)p.arc=0
+        if(p.coinAt!==t&&g.items[p.next]?.x!==a.x&&++p.missed>2){
+          if(p.combo>=5)p.lesson??={at:t,kind:'combo'}
+          p.combo=0
+        }
       }
     }else if(dy<=(p.catchup>=4&&a.kind==='sprint'?5:3)){
+      if(a.kind==='car')g.trips[p.slot].distance=0
       if(['bag','magnet','shield','car'].includes(a.kind))collect(p,a,t)
       else special(p,a,t)
     }
@@ -90,16 +128,17 @@ function solo(g,p,t,event){
   if(p.guard<=t)for(let i=p.passed;near[i]?.x<p.x+9;i++){
     const a=near[i]
     if(a.kind==='vent')continue
-    const s=shape(a,t)
-    if(!s.live)continue
-    const rocket=a.kind==='rocket'||a.kind==='salvo'
-    const position=rocket?{x:p.x+(p.x-a.x)*.4,y:p.y}:p
-    const hit=a.kind==='press'?Math.abs(p.x-a.x)<3&&(a.high?p.y<s.y2+1:p.y>s.y1-1):
-      touches(position,s,rocket?1.65:1.75)||s.twin&&touches(position,s.twin,1.75)
-    if(hit){p.lastHit=a.x;collide(p,t);break}
-    if(s.twin&&prev<a.x&&p.x>=a.x&&Math.abs(p.y-11.5)<=2.25){
+    const point=contact(p,a,t,g.mode)
+    if(!point)continue
+    if(point.hit){p.lastHit=a.x;collide(p,t);break}
+    if(a.kind==='gate'&&prev<a.x&&p.x>=a.x&&Math.abs(p.y-11.5)<=2.25){
       p.lastGate=a.x;p.brush=a.x
-    }else if(a.kind!=='press'&&(touches(position,s,2.85)||s.twin&&touches(position,s.twin,2.85)))p.brush=a.x
+    }else if(point.d<=nearRadius(p)){
+      p.brush=a.x
+      if(p.scrape?.id!==a.x||p.scrape.d>point.d){
+        p.scrape={id:a.x,x:point.x,y:point.y,d:point.d,at:t}
+      }
+    }
   }
   if(p.queued&&p.boost<=t&&t-p.hit>=60){
     p.queued--;p.boosts++;p.boost=t+coinBoostTicks
@@ -126,11 +165,12 @@ export function tick(g){
   }
   // All riders sample the same completed step. A wake is never consumed.
   for(const p of live){
-    if(p.launchAt===t)launch(live,p,t)
+    if(p.launchAt===t)launch(live,p,t,g.hazards)
     draft(live,p,t)
     milestones(live,p,t)
   }
   g.done=t>=END||!live.length
+  if(g.done)for(const p of g.players)if(p.rides)p.rideBest=g.trips[p.slot].best
 }
 export function result(players){
   const places=[],participants=[],dnfIds=[]

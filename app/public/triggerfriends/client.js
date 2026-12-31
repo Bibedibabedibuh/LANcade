@@ -1,4 +1,4 @@
-import {rosterBots} from '../bot-controls.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {aim,pointerTarget,moveTarget,cameraWheel,cameraStep,cameraPitch} from './camera.js'
 import {mouseDirection} from './aim.js'
@@ -336,7 +336,7 @@ function lobby(){
   $('count').textContent=n+' / 12'
   $('botSetup').hidden=!host()
   rosterBots($('add'),{host:host(),players:state.players,isBot:p=>p.level!=null,
-    remove:id=>send({type:'remove',id}),fill:$('fill')})
+    clear:()=>send({type:'clearBots'}),remove:id=>send({type:'remove',id}),fill:$('fill')})
   const map=operation(state.mode,state.arena,n)
   const w=map.W
   const [name,hint]=maps()[state.arena]
@@ -387,7 +387,7 @@ function lobby(){
       del.textContent='×';del.setAttribute('aria-label',name+' entfernen')
       del.onclick=()=>send({type:'remove',id:p.id})
       row.append(sel,del)
-    }else if(p.level!=null)row.append(levels[p.level])
+    }else if(p.level!=null)row.append(botLevelValue(levels[p.level]))
     $('players').append(row)
   }
   $('players').scrollTop=scroll
@@ -565,7 +565,7 @@ function teamRadio(s){
   lastBotCall=line.at
   const bot=s.players.find(p=>p.id===line.id)
   if(!bot||!botLines[line.key]){el.hidden=true;return}
-  el.textContent='◉  '+bot.name.replace(/ · Bot$/,'')+'  ·  '+botLines[line.key][1]
+  el.textContent='◉  '+bot.name+'  ·  '+botLines[line.key][1]
   if(s.t-line.at<25)sound('bot',line.key,{sound:prefs.sound,voiceIndex:bot.avatar})
 }
 let firstPlay=true
@@ -821,11 +821,12 @@ function frame(now){
       cameraStep(camera,now,reduced.matches)
       prefs.cameraScale=camera.scale
       prefs.tilt=camera.pitch*Math.PI/180
-      const next=board.prepare(state,id,now,camera.scale)
+      const view=tvTarget!=null?{...state,watching:tvTarget}:state
+      const next=board.prepare(view,id,now,camera.scale)
       if(modal()){if(!paused){releaseMouse();reset()}paused=true}
       else {paused=false;command()}
       prefs.throwing=throwing
-      board.draw(state,id,next,prefs,angle,locked,cursor,!!value('map'))
+      board.draw(view,id,next,prefs,angle,locked,cursor,!!value('map'))
     }
   }
   requestAnimationFrame(frame)
@@ -854,3 +855,6 @@ await ready
 controls()
 connect()
 requestAnimationFrame(frame)
+
+let tvTarget
+parent.PARTY?.tv?.(window,()=>state,p=>{tvTarget=p.id})

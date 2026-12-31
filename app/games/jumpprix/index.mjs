@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import { Presentation } from '../../presentation.mjs'
 import {characters} from '../../public/jumpprix/characters.js'
 import {weather,daylight} from '../../public/jumpprix/climate.js'
@@ -8,6 +9,7 @@ const profile=({id,name,avatar,profileColor})=>({id,name,avatar,profileColor})
 const valid=l=>Number.isInteger(l)&&l>=0&&l<=2
 export function createGame({host,session=false,onChange,beforeStart,onStart,onResult,onJoin,onEnd,worldCore,broadcastView}){
   const seats=new Map([[host.id,profile(host)]]),bots=[],report=new Presentation(session)
+  const botName = createBotNames(() => seats.values(), () => bots)
   let state,closed=false,round=0,zone='all',world,total=5,minutes=15,mode='mixed',events=true
   const climate={weather:'clear',daylight:'cycle'}
   let areaCount=1
@@ -108,13 +110,14 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
   }
   function configure(m){
     const index=bots.findIndex(b=>b.id===m.id)
-    if(m.action==='remove'&&index>=0)bots.splice(index,1)
+    if(m.action==='clear')bots.length=0
+    else if(m.action==='remove'&&index>=0)bots.splice(index,1)
     if(m.action==='level'&&index>=0&&valid(m.level))bots[index].level=m.level
     if(['add','fill'].includes(m.action)&&valid(m.level)){
       while(seats.size+bots.length<12){
         let n=1
         while(bots.some(b=>b.id==='jumpprix-ki-'+n))n++
-        bots.push({id:'jumpprix-ki-'+n,name:'Bot '+n,level:bots.at(-1)?.level??m.level})
+        bots.push({id:'jumpprix-ki-'+n,get name(){return botName(this.id)},level:bots.at(-1)?.level??m.level})
         if(m.action==='add')break
       }
     }
@@ -246,5 +249,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
     for(const c of seats.values()){clearTimeout(c.timer);clearTimeout(c.retry);c.ws?.close(4001)}
     seats.clear()
   }
-  return {connect,watch,leave,close,status,updateUser,leaderChanged:()=>broadcast(),presentationDone:report.finished}
+  return {
+    debugState:()=>world,
+    connect,watch,leave,close,status,updateUser,leaderChanged:()=>broadcast(),presentationDone:report.finished}
 }

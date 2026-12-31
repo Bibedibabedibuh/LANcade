@@ -37,12 +37,23 @@ export function tileDetail(c,p,x,y,s,id){
   c.restore()
 }
 export function personalPreview(id,p,node,local,party){
+  if(id==='kronenkrawall'){
+    const element=node('canvas','kk-preview')
+    return {element,draw(){window.dispatchEvent(new CustomEvent('crownpreview',{detail:element}))}}
+  }
+  if(id==='vectorfall'){
+    const element=node('canvas','vf-preview')
+    return {element,draw(){window.dispatchEvent(new CustomEvent('vectorpreview',{detail:element}))}}
+  }
   if(id==='funtracks'){
     const element=node('div','race-cover')
     const image=node('img',''),title=node('b','')
     image.alt=''
     element.append(image,title)
-    return {element,draw(){
+    const details=node('details','personal-gallery')
+    details.append(node('summary','',local('Grafikvorschau|Graphics preview')),element)
+    details.open=innerHeight>=1050
+    return {element:details,draw(){
       const classic=p.graphicsSet===1
       const src='/funtracks/cover/'+Number(classic)
       if(image.getAttribute('src')!==src)image.src=src

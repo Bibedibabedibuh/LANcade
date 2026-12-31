@@ -1,3 +1,4 @@
+import {shortLabel} from '../bot-label.js'
 import {heldItem} from './armament.js'
 import {casualties,infectedGlow} from './operators.js'
 import {bloodEffects} from './blood.js'
@@ -134,7 +135,7 @@ function figure(c,p,mine,t,scale,locked,mesh){
 }
 function label(c,p,mine,z,view,px,reserved){
   c.save()
-  const name=(p.team!=null?teams[p.team][0]+' · ':'')+(mine?'DU':p.name.replace(/ · Bot$/,'').slice(0,11))
+  const name=(p.team!=null?teams[p.team][0]+' · ':'')+(mine?'DU':shortLabel(p.name,p.level!=null,11))
   const f=Math.max(.31*z,12/px),w=Math.max(1.1*z,Math.min(3.1*z,f*(.63*name.length+.52)))
   const x=clamp(p.x,view.x+w/2,view.x+view.w-w/2),offset=.84*z+f*.65
   // Keep the muzzle and aim marker clear when the weapon points up.

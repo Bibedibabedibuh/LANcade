@@ -16,7 +16,7 @@ const jingles=['047b7c47059c9754','047c47cbcc77cccc']
 let combat=false,lastFlight=0,previousSecond=Infinity,lastLeader
 const musicLevel=.60,effectsLevel=1.20
 let musicBus,effectsBus,lastAlert=0
-let ctx,master,enabled=true,track=null,step=0,next=0,lastShot=0,fx=0,phase='',lastBoss=0
+let ctx,master,enabled=true,track=null,step=0,next=0,lastShot=0,fx=0,phase=''
 const hangarNotes=new Set()
 const tone=(...args)=>synth(effectsBus,...args)
 const musicTone=(...args)=>synth(musicBus,...args)
@@ -70,18 +70,6 @@ function music(){
     step++
   }
 }
-function say(text,priority=false){
-  if(globalThis.LANcadeAudio?.effects===false||!enabled||!ctx||!window.speechSynthesis)return
-  const local=speechSynthesis.getVoices().filter(v=>v.localService)
-  const voice=local.find(v=>v.lang.startsWith('en'))||local.find(v=>v.lang.startsWith('de'))
-  if(!voice)return
-  if(priority)speechSynthesis.cancel()
-  const german={'Final thirty seconds!':'Noch dreißig Sekunden!',Five:'Fünf',Four:'Vier',Three:'Drei',Two:'Zwei',One:'Eins',
-    'Mission complete':'Mission abgeschlossen','Warning!':'Warnung!','Stage clear':'Sektor abgeschlossen'}
-  const u=new SpeechSynthesisUtterance(voice.lang.startsWith('de')?german[text]??text:text)
-  u.voice=voice;u.rate=1.1;u.pitch=.74;u.volume=.54
-  speechSynthesis.speak(u)
-}
 export const sound={
   blocked(){
     if(enabled&&ctx?.state==='running'&&globalThis.LANcadeAudio?.effects!==false)
@@ -108,7 +96,6 @@ export const sound={
     enabled=on
     if(ctx)master.gain.value=on?.46:0
     if(on)syncLocal()
-    if(!on)window.speechSynthesis?.cancel()
   },
   update({phase:mode,world:w,time,settings,rows=[],localAudio}){
     // Missing world data during a transition is not a lobby invitation.
@@ -125,11 +112,9 @@ export const sound={
     syncLocal()
     if(remaining!==previousSecond){
       if(remaining===30){
-        say('Final thirty seconds!',true)
         if(enabled&&ctx?.state==='running')tone(392,.45,.12,'triangle',ctx.currentTime,784)
       }
       if(remaining>0&&remaining<=5){
-        say(['','One','Two','Three','Four','Five'][remaining],true)
         if(enabled&&ctx?.state==='running')tone(remaining===1?988:659,.18,.1,'triangle')
       }
       previousSecond=remaining
@@ -150,7 +135,7 @@ export const sound={
     }
     lastFlight=flight
     if(id!==track){track=id;next=step=0}
-    if(phase!==mode){fx=0;lastShot=0;lastBoss=0;phase=mode;if(mode==='finished')say('Mission complete')}
+    if(phase!==mode){fx=0;lastShot=0;phase=mode}
     const incoming=w?.alert?.id??0
     if(incoming&&incoming!==lastAlert&&enabled&&ctx?.state==='running')alarm()
     lastAlert=incoming
@@ -160,8 +145,6 @@ export const sound={
       lastShot=w.shots.at(-1)?.[0]??lastShot
       return
     }
-    if(remaining>5&&w.boss!==lastBoss)say(w.boss?'Warning!':'Stage clear')
-    lastBoss=w.boss
     const newest=w.shots.at(-1)?.[0]
     if(newest>lastShot){
       const powered=w.shots.some(s=>s[0]>lastShot&&s.length===6&&s[5]===4)
@@ -176,10 +159,7 @@ export const sound={
     }
     for(const f of w.fx)if(f.id>fx){
       fx=f.id
-      if(local?.event(f)){
-        if(f.type==='up'&&f.size===12&&!window.speechSynthesis?.speaking)say('Power up')
-        continue
-      }
+      if(local?.event(f))continue
       if(f.type==='installed'){
         if(!w.fx.some(a=>a.type==='maximum'&&a.t===f.t))tone(660,.25,.085,'triangle',ctx.currentTime,1568)
       }else if(f.type==='maximum'){
@@ -202,7 +182,6 @@ export const sound={
         tone(970,.034,.023,'triangle',ctx.currentTime,240)
       }else if(f.type==='up'){
         tone(450,.26,.12,'square',ctx.currentTime,1520)
-        if(f.size===12&&!window.speechSynthesis?.speaking)say('Power up')
       }
       else tone(128,.12+Math.min(.4,f.size*.006),.14,'sawtooth',ctx.currentTime,25)
     }

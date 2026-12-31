@@ -73,7 +73,7 @@ async function run(){
     const galaxySize=titles.find(t=>t.game==='galaxy').size
     // Both castle games have distinct title sizing in lobby.css.
     for(const {game,size} of titles){
-      if(game==='castle'||game==='thronewars')assert.ok(size>0&&size<=galaxySize)
+      if(game==='castle')assert.ok(size>0&&size<=galaxySize)
       else assert.ok(Math.abs(size-galaxySize)<.01,'Galaxy Brawl title size matches '+game)
     }
   }
@@ -178,8 +178,7 @@ async function run(){
   await h.locator('#room-page-0 #flightRules').waitFor()
   await h.locator('#flightRules').getByLabel('Aufholhilfe').selectOption('2')
   await h.locator('#room-page-2').scrollIntoViewIfNeeded()
-  await h.locator('.person:has([aria-label="Stufe Bot 1"])').locator('.room-seat-toggle').click()
-  await h.getByLabel('Stufe Bot 1').selectOption('2')
+  await h.getByLabel(/^Stufe BOT /).selectOption('2')
   await h.locator('#bot').click()
   await h.locator('#bot').click()
   await h.locator('.person').nth(4).waitFor()

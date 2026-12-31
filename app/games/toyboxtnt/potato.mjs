@@ -27,7 +27,7 @@ export function passPotato(s,active){
         s.players[hot.from].kills++
         s.events.push({kind:'cheer',slot:hot.from,t:s.t})
       }
-      s.events.push({kind:'blast',t:s.t,k:cell(s,p),paths:[]})
+      s.events.push({kind:'blast',owner:p.slot,t:s.t,k:cell(s,p),paths:[]})
     }
     return
   }

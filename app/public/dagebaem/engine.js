@@ -232,7 +232,7 @@ export function resolveFighterId(id) {
   return FIGHTERS.some((f) => f.id === canonical) ? canonical : "mcgregor";
 }
 
-export function normalizeRoster(players, { mode = "ffa", teamSize = 2 } = {}) {
+export function normalizeRoster(players, { mode = "ffa", teamSize = 2 } = {}, botName) {
   mode = mode === "teams" ? "teams" : "ffa";
   teamSize = [2, 3, 4].includes(Number(teamSize)) ? Number(teamSize) : 2;
   if (mode === "ffa")
@@ -258,7 +258,7 @@ export function normalizeRoster(players, { mode = "ffa", teamSize = 2 } = {}) {
     const fighter = FIGHTERS[result.length % FIGHTERS.length];
     result.push({
       id,
-      name: `${fighter.name} · BOT ${result.length - humans.length + 1}`,
+      name: botName ? botName(id) : "BOT " + fighter.name,
       fighterId: fighter.id,
       bot: true,
     });
@@ -336,6 +336,7 @@ export function createMatch(
         name: String(player.name || fighter.name).slice(0, 64),
         fighterId: fighter.id,
         bot: !!player.bot,
+        botLevel: player.bot ? (player.botLevel ?? 1) : undefined,
         teamId: player.teamId,
         x: Math.cos(angle) * spawnWidth * spawnRadius,
         y: Math.sin(angle) * arena.ry * spawnRadius,
@@ -388,7 +389,8 @@ function botControls(state, player, dt, random) {
   player.botThink -= dt;
   player.botAttackWait = Math.max(0, player.botAttackWait - dt);
   if (player.botThink > 0) return player.botInput;
-  player.botThink = 0.2 + random() * 0.18;
+  const easy = player.botLevel === 0, hard = player.botLevel === 2;
+  player.botThink = easy ? 0.45 + random() * 0.2 : hard ? 0.12 + random() * 0.08 : 0.2 + random() * 0.18;
   const targets = nearestEnemies(state, player);
   let target = targets[0];
   // Break equidistant bot choices in a consistent direction around the ring.
@@ -401,6 +403,12 @@ function botControls(state, player, dt, random) {
       if (turn(targets[i]) > turn(target)) target = targets[i];
   }
   if (!target) return {};
+  if (hard) {
+    // Stay in the local fight, but exploit openings and avoid a guarded opponent.
+    const cost = p => distance(player, p) + 32 * (p.hp / p.maxHp) +
+      (p.action === 'crouch' ? 28 : 0) - (p.stun > 0 ? 24 : 0);
+    for (const p of targets) if (cost(p) < cost(target)) target = p;
+  }
   const d = distance(player, target);
   const dx = (target.x - player.x) / (d || 1),
     dy = (target.y - player.y) / (d || 1);
@@ -415,18 +423,20 @@ function botControls(state, player, dt, random) {
     player.energy >= 60 &&
     player.cooldowns.special <= 0 &&
     !(special.groundOnly && target.z > 28) &&
-    random() < 0.18;
+    random() < (easy ? 0.08 : hard ? (target.stun > 0 || target.hp < target.maxHp * 0.4 ? 0.85 : 0.38) : 0.18);
   const wantsArea =
     ready &&
     !wantsSpecial &&
     d < 125 &&
-    (near >= 2 ? random() < 0.5 : random() < 0.14);
+    (!hard || player.cooldowns.area <= 0) &&
+    random() < (easy ? 0.12 : near >= 2 ? (hard ? 0.9 : 0.5) : (hard ? 0.04 : 0.14));
   const wantsNormal = ready && !wantsSpecial && !wantsArea && d < 95;
   if (wantsSpecial || wantsArea || wantsNormal)
-    player.botAttackWait = 1.6 + random() * 1.4;
-  const guarding =
-    d < 120 && player.botAttackWait > 0.5 && random() < 0.18;
-  const strafe = d < 100 && !ready ? 0.45 : 0;
+    player.botAttackWait = easy ? 2.2 + random() * 1.6 : hard ? 1.05 + random() * 0.9 : 1.6 + random() * 1.4;
+  const threatened = near >= 2 || target.cooldowns.normal <= 0 || target.action === 'special';
+  const guarding = d < 120 && player.botAttackWait > 0.5 &&
+    random() < (easy ? 0.04 : hard && threatened ? 0.58 : 0.18);
+  const strafe = d < 100 && !ready ? (easy ? 0.12 : hard ? 0.82 : 0.45) : 0;
   player.botInput = {
     x: (d > 70 ? dx : 0) - dy * strafe,
     y: (d > 70 ? dy : 0) + dx * strafe,

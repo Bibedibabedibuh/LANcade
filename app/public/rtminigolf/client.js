@@ -1,4 +1,4 @@
-import {rosterBots} from '../bot-controls.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {courses,tours,HZ,clamp,onMat} from './courses.js'
 import {deg} from './flight.js'
@@ -220,7 +220,7 @@ function setup(){
   $('botTools').hidden=$('seconds').disabled=$('start').hidden=!host()
   $('seconds').value=state.seconds
   rosterBots($('addBot'),{host:host(),players:all,isBot:p=>p.level!=null,
-    remove:id=>send({type:'bot',action:'remove',id}),fill:$('fillBots')})
+    clear:()=>send({type:'bot',action:'clear'}),remove:id=>send({type:'bot',action:'remove',id}),fill:$('fillBots')})
   $('count').textContent=all.length+' / 12'
   const solo=tour.solo&&!state.session&&all.filter(p=>p.online).length===1
   $('start').disabled=!solo&&all.filter(p=>p.online).length<2
@@ -241,7 +241,8 @@ function setup(){
       remove.setAttribute('aria-label',p.name+' entfernen')
       remove.onclick=()=>send({type:'bot',action:'remove',id:p.id})
       row.append(sel,remove)
-    }else row.append(node('span',!p.online?'Offline':p.level!=null?$('level').options[p.level].text:p.id===state.hostId?'Host':p.id===id?'Du':'Gast'))
+    }else if(p.level!=null)row.append(botLevelValue($('level').options[p.level].text))
+    else row.append(node('span',!p.online?'Offline':p.id===state.hostId?'Host':p.id===id?'Du':'Gast'))
     return row
   }))
 }
@@ -763,3 +764,7 @@ function render(now){
 addEventListener('pagehide',()=>{stopping=true;socket?.close()})
 connect()
 requestAnimationFrame(render)
+
+parent.PARTY?.tv?.(window,()=>({...state,players:state?.players.map(p=>({
+  ...p,rank:state.ranking?.find(q=>q.id===p.id)?.rank
+}))}),p=>{if(follow!==p.slot){follow=p.slot;replay=0;watchHud()}})

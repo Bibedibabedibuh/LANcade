@@ -73,9 +73,10 @@ async function run(){
     if(process.env.LC_INSPECT)await host.screenshot({path:'shots/bots-'+id+'.png'})
     await button('fill').click()
     await count(11)
+    assert.equal(await players.locator('.room-remove:visible').count(),11,id)
     assert.ok(await button('add').isDisabled())
     assert.ok(await button('fill').isDisabled())
-    await button('remove').click()
+    await players.locator('.room-remove:visible').first().click()
     await count(10)
     await readyAll(host)
     assert.equal(await host.frameLocator('#game iframe').locator('#readyCount').textContent(),'1 / 1')
@@ -87,8 +88,15 @@ async function run(){
     await host.click('#back')
     if(await host.isVisible('#accept'))await host.click('#accept')
     await host.waitForSelector('#home:visible')
-    await host.click(card+'.end')
-    await host.click('#accept')
+    // Leaving as the last human can already close the room.
+    const end=host.locator(card+'.end')
+    try{
+      await end.waitFor({state:'hidden',timeout:1000})
+    }catch(error){
+      if(error.name!=='TimeoutError')throw error
+      await end.click()
+      await host.click('#accept')
+    }
     await host.locator(card+'.end').waitFor({state:'hidden'})
   }
   assert.deepEqual(errors,[])

@@ -64,6 +64,18 @@ export const roomThemes={
     line:'6.4a.6.a b-6.42.. .31a.6.3 57..b-75 3.a5..31 46..a.64 7-5..232 1--..... '+
          'a6.3.6.a 7.3.5-7. a.64..1. 25.7.b.. 62.46-b. a.36.3.. 4.a.64.. 5---2.3.'
   },
+  kronenkrawall:{
+    name:'Crown March',gain:.76,bpm:106,root:50,scale:'mixolydian',voices:['horn','nylon','reed'],
+    harmony:'1451714514624711',bass:'r.f.r.of',comp:'.1.2.3.2',drums:['08','4c','26ae'],
+    line:'3.5.6-53 4..216.4 57.2.a75 3---1.23 7.5.426. 31.5.a.6 4..64.21 57--2... '+
+         'a-53..15 6.a.4.61 3.65a.31 2---3.52 4.1.6.54 7.4.2..7 3.25.321 1---....'
+  },
+  vectorfall:{
+    name:'Clearance',gain:.68,bpm:126,root:54,scale:'phrygian',voices:['synth','pulse','chip'],
+    harmony:'1126142311261521',bass:'r.r.of.r',comp:'.1..3.2.',drums:['038b','4c','269ae'],
+    line:'1.5.2-.. 3.21..5. 67.5..31 2---..3. 1.5..62. 31.7.5.. 3..56.23 1--..5.. '+
+      'a..5.2.3 7-5.31.. 2.67.35. 2--.3.2. 1.53..71 3..7.5.6 5-23.2.. 1---..2.'
+  },
   rohrkrepierer:{
     name:'Rangefinder',gain:0.78,bpm:90,root:55,scale:'minor',voices:['horn','reed','pick'],
     harmony:'1151645143176251',bass:'r-.f.r.f',comp:'..x...x.',drums:['08','47cdef','26a'],

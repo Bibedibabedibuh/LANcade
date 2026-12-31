@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {HZ, createRider, step, botInput, compare, draft, modes, designs, checkpoints, startMark, startWindow, settleWheelie} from '../../public/motocross/physics.js'
 
@@ -92,6 +93,7 @@ function knockout(race) {
 export function createGame({host, session = false, beforeStart, beforePractice, onStart, onResult,
   onChange, broadcastView, clock = () => performance.now()}) {
   const users = new Map([[host.id, profile(host)]]), bots = [], viewers = new Set()
+  const botName = createBotNames(() => users.values(), () => bots)
   const show = new Presentation(session)
   let closed = false, round = 0, race, mode='classic', design='alpine', lastDesign
   const running = () => race && !race.done
@@ -222,7 +224,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
       do {
         let n = 1
         while (bots.some(b => b.id === 'motocross-bot-' + n)) n++
-        bots.push({id: 'motocross-bot-' + n, name: 'Bot ' + n, bot: bots.at(-1)?.bot ?? level})
+        bots.push({id: 'motocross-bot-' + n, get name(){return botName(this.id)}, bot: bots.at(-1)?.bot ?? level})
       } while (action === 'fill' && users.size + bots.length < CAPACITY)
     } else return
     publish()
@@ -357,5 +359,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     users.clear()
     viewers.clear()
   }
-  return {connect, watch, status, leave, updateUser, close, presentationDone: show.finished}
+  return {
+    debugState:()=>race,
+    connect, watch, status, leave, updateUser, close, presentationDone: show.finished}
 }

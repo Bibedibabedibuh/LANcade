@@ -63,7 +63,7 @@ for(const high of [false,true])test('preview follows '+(high?'rising':'falling')
   }
 })
 
-for(const ride of [1,2,3,4])test('preview exits vehicle '+ride+' at its confirmed expiry',()=>{
+for(const ride of [1,2,3,4,5,6,7])test('preview exits vehicle '+ride+' at its confirmed expiry',()=>{
   const g=race(users,35,'classic')
   Object.assign(g,{tick:1799,hazards:[],items:[]})
   const [pilot]=g.players

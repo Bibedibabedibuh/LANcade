@@ -13,7 +13,7 @@ export function lead(players,mode){
 }
 export const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
 export const maps=['Funkstille','Eisbruch','Glutstrom']
-export const levels=['Rekrut','Richtschütze','Alter Hase']
+export {botLevels as levels} from '../bot-levels.js'
 export const colors=['#48ffe3','#ff6056','#ffd54d','#c487ff','#8dff54','#52b2ff','#ff9230','#ff73ce','#faf5db','#7c87ff','#43df82','#d9be86']
 export const CRATE=8,NAPALM=9,NUKE=10,BOUNCE=11,STRIKE=12
 export const SHEEP=13,BANANA=14,SQUAD=15,TELEPORT=16

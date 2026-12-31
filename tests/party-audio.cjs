@@ -28,7 +28,7 @@ async function run(){
   await host.fill('#nick','Mika')
   await host.click('#saveName')
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(e=>e.dataset.game))
-  assert.equal(new Set(ids).size,23)
+  assert.equal(new Set(ids).size,25)
   assert.ok(ids.includes('motocross'))
   const close=()=>host.click('#audioSettings .x')
   await host.click('#partyAudio')

@@ -3,7 +3,7 @@
 body{margin:0;background:#10172b;overflow:hidden}
 main{height:100dvh;display:grid;grid-template-columns:1fr clamp(325px,30vw,460px)}
 #stage{min-width:0;min-height:0;position:relative;overflow:hidden;isolation:isolate;user-select:none;touch-action:none}
-#cover{position:absolute;inset:0;image-rendering:pixelated;background:linear-gradient(transparent 58%,#080b3699),url(/jumpprixArt.webp) 50% 50%/cover}
+#cover{position:absolute;inset:0;background:linear-gradient(transparent 58%,#080b3699),url(/jumpprixArt.webp) 50% 50%/cover}
 .paper{position:absolute;bottom:6%;left:5%;right:5%;text-align:center;filter:drop-shadow(3px 6px 0 #44240966);transform:rotate(-3deg)}
 .paper strong{font:900 clamp(43px,8.3vw,155px)/1 var(--lc-display);letter-spacing:-.035em;color:#fff4d8;-webkit-text-stroke:.07em #302825;paint-order:stroke;text-shadow:0 .065em #302825}
 .paper span{color:#ffcb54}
@@ -60,7 +60,15 @@ button:focus-visible{outline:3px solid #ffd956}
 }
 @media(max-height:600px){#cast{display:none}}
 
-body.lc-pre[data-ui=jumpprix] .lc-wall>img{image-rendering:pixelated;transform:translateX(-41%);object-position:57% 40%}
+@media(min-width:960px) and (min-height:520px){
+  /* Center the jumping leader between the room tabs and the title. */
+  body.lc-ui.lc-pre[data-ui=jumpprix] .lc-wall>img{
+    width:min(85vw,1550px,140dvh);height:auto;top:52%;
+    transform:translate(calc(var(--lc-left) / 2 - 57.5%),-30%);
+    mask-image:linear-gradient(transparent,black 12%,black 72%,transparent),linear-gradient(90deg,black 90%,transparent);
+    mask-composite:intersect
+  }
+}
 body.lc-pre[data-ui=jumpprix] #panel.lc-config{grid-template-rows:auto auto auto auto minmax(0,1fr) auto}
 body.lc-pre[data-ui=jumpprix] #panel .choose{margin:0}
 body.lc-pre[data-ui=jumpprix] #players{overflow:auto;min-height:0;margin:0}

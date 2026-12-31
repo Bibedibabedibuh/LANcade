@@ -250,7 +250,7 @@ export function adventure(send,keys,music){
   save.onclick=()=>{
     const blob=new Blob([JSON.stringify(local.timing.report())],{type:'application/json'})
     const link=document.createElement('a')
-    link.download='jump-mania-latenz.json';link.href=URL.createObjectURL(blob)
+    link.download='jump-prix-latenz.json';link.href=URL.createObjectURL(blob)
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
   }
 

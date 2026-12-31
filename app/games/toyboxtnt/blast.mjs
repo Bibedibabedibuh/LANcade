@@ -39,7 +39,7 @@ export function explode(s){
   for(const {b,root} of queue){
     const {cells,paths}=rays(s,b)
     counts.set(root,(counts.get(root)||0)+1)
-    s.events.push({kind:'blast',k:b.k,t:s.t,paths})
+    s.events.push({kind:'blast',owner:b.owner,k:b.k,t:s.t,paths})
     for(const {k,operator} of cells){
       let f=s.fire.get(k)
       if(!f)s.fire.set(k,f={sources:[]})

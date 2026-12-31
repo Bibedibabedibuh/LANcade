@@ -1,0 +1,58 @@
+.television body{overflow:hidden;background:#070c1e;margin:0}
+.television body>:not(#broadcast):not(svg){display:none!important}
+#broadcast{position:fixed;inset:0;display:grid;grid-template-rows:6.5vh 1fr 6vh;background:#070d21;color:#f4f8ff;font:700 2.45vh/1.1 'Segoe UI',sans-serif;isolation:isolate;max-width:none;padding:0;margin:0;width:100%;height:100%}
+#broadcast [hidden]{display:none!important}
+#broadcast .tv-bar,#tvPlayer,#tvRows>div{display:flex;align-items:center;gap:1.6vw}
+#broadcast .tv-bar{padding:0 2vw;background:linear-gradient(100deg,#152849,#0b142b 60%);white-space:nowrap;overflow:hidden}
+#broadcast .tv-bar:first-child{border-bottom:2px solid #40f4ce}
+#broadcast .tv-bar strong{font-size:3.1vh;letter-spacing:-.06em;transform:skew(-8deg)}
+#broadcast .tv-bar i,#tvRows em,#tvKicker,#tvRound{color:#66ffda;font-style:normal}
+#tvSignal:not(:empty){border-radius:.5vh;background:#eb3458;color:white;font-size:1.95vh;letter-spacing:.08em;padding:.6vh 1vh}
+#tvRound,#tvRanks{margin-left:auto}
+#tvRanks{font-size:2.16vh;color:#d4e4ff;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+#tvStage{position:relative;overflow:hidden;min-height:0}
+#tvFeed,#tvSlate,#tvFeed iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#080e21}
+#tvFeed iframe{display:block;pointer-events:none}
+#tvSlate{display:grid;align-items:center;overflow:hidden;padding:0 6vw;background:radial-gradient(ellipse at 75% 35%,#263b72 0,transparent 58%),linear-gradient(120deg,#080e23,#131733)}
+#tvCover{position:absolute;inset:0 0 0 37%;background:center / cover;mask-image:linear-gradient(90deg,transparent,#000 63%)}
+#tvSlate .tv-info{z-index:1;max-width:57vw;text-shadow:0 .2vh 1vh #080e25}
+#tvKicker{font-size:2.35vh;text-transform:uppercase;letter-spacing:.18em}
+#tvHeadline{font:900 clamp(32px,5.3vw,9vh)/1.01 'Segoe UI',sans-serif;letter-spacing:-.045em;margin:1.4vh 0 3vh;color:#fff}
+#tvRows{display:grid;gap:.65vh;max-width:46vw}
+#tvRows>div{background:linear-gradient(90deg,#26385ad9,#101937e0);font-size:2.8vh;border-left:.38vh solid #5ae1d6;padding:.75vh 1.1vw;border-radius:0 .75vh .75vh 0;animation:tvEnter .32s ease-out}
+#tvRows .gold{color:#ffdc76;border-color:#ffc857;background:linear-gradient(90deg,#6e4625,#352740)}
+#tvRows b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#tvRows em{margin-left:auto;white-space:nowrap}
+#tvNext{margin:2vh 0 0;color:#c2d7ff;font-size:2.65vh;font-weight:600}
+#broadcast :is(#tvRows,#tvPlayer) .avatar{width:4.5vh;height:4.5vh;object-fit:cover;image-rendering:pixelated}
+#tvPlayer{gap:1vw}
+#broadcast #brawlStage{position:absolute;bottom:0;left:0;right:0;height:37vh;pointer-events:none}
+#broadcast #skyline{position:absolute;bottom:0;left:0;width:100%;height:100%;image-rendering:pixelated}
+#broadcast #brawlStage .sceneTop{display:none}
+#broadcast[data-phase=lobby] .tv-info{align-self:start;margin-top:5vh;max-width:100%}
+#broadcast[data-phase=lobby] #tvRows{grid-template-columns:repeat(3,minmax(0,1fr));max-width:100%;width:86vw;gap:1vh}
+#tvFull{position:absolute;bottom:8vh;right:2vw;z-index:5;color:white;background:#162440ed;border:1px solid #66ffda;padding:1vh 1vw;font-size:2vh}
+#tvSide{display:none}
+#broadcast.split #tvFeed{width:77%}
+#broadcast.split #tvSide{position:absolute;inset:0 0 0 77%;background:linear-gradient(150deg,#1b3156,#081022);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2vh;overflow:hidden}
+#tvSide small{letter-spacing:.15em;font-size:1.8vh;color:#66ffda}
+#tvInset{border:2px solid #66ffda;background:#0b152d;box-shadow:0 6px 24px #000a}
+#tvInset canvas{display:block;width:auto;max-width:20vw;max-height:43vh;height:auto}
+#tvInset b{display:block;text-align:center;padding:1vh;font-size:2.1vh}
+#tvLeaders{width:90%}
+#tvLeaders div{display:flex;align-items:center;gap:.8vw;white-space:nowrap;overflow:hidden;font-size:2.35vh;background:#203956;padding:1vh;margin-top:.7vh}
+#tvLeaders .avatar{width:4vh;height:4vh;image-rendering:pixelated}
+#broadcast.split #tvRanks{visibility:hidden}
+#tvPodium{position:absolute;right:4%;bottom:16%;width:41%;display:flex;align-items:end;justify-content:center;gap:.5vw;background:radial-gradient(closest-side,#ae805344,transparent)}
+#tvPodium>div{display:grid;justify-items:center;align-content:end;width:32%;animation:tvRise .9s cubic-bezier(.16,.88,.25,1.15) both}
+#tvPodium .avatar{width:8vw;height:8vw;image-rendering:pixelated;filter:drop-shadow(0 1vh 1vh #08091888)}
+#tvPodium b{max-width:100%;margin:1vh auto 2vh;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:2.8vh}
+#tvPodium strong{display:grid;place-items:start center;padding:1.3vh;width:100%;height:15vh;font-size:8vh;color:#253457;background:linear-gradient(#e9f2ff,#889ebd);border-top:5px solid white;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+#tvPodium [data-rank="1"]{animation-delay:.3s}
+#tvPodium [data-rank="1"] strong{height:23vh;background:linear-gradient(#ffe97d,#f69020);color:#773914;border-color:#fffbbf}
+#tvPodium [data-rank="1"] .avatar{width:11vw;height:11vw}
+#tvPodium [data-rank="3"] strong{height:12vh;background:linear-gradient(#ffbd91,#a3543d);color:#662d21;border-color:#ffe0cd}
+#broadcast[data-phase=done] #tvSlate{background:radial-gradient(ellipse at 75% 55%,#623c76,transparent 46%),linear-gradient(120deg,#080e23,#182454)}
+@keyframes tvRise{from{transform:translateY(12vh);opacity:0}}
+@media(prefers-reduced-motion:reduce){#broadcast *{animation:none!important}}
+@keyframes tvEnter{from{transform:translateX(-1vw);opacity:.2}}

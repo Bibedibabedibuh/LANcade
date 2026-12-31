@@ -1,4 +1,4 @@
-import {rosterBots} from '../bot-controls.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {maps,levels,colors,ranked,charge,clamp,steer,weapons,available,inventory,tiers,rarity,W,surface,teleportLanding,
   remoteShot,BOUNCE,STRIKE,SHEEP,BANANA,TELEPORT,RELOAD,HZ,TEAMS,LIVES,ROULETTE,modes,chargePreview,CHARGE_TICKS} from './rules.js'
 import {feedback,rivalry} from './feedback.js'
@@ -96,14 +96,14 @@ function menu(){
   $('count').textContent=all.length+' / 12'
   $('bots').hidden=$('start').hidden=!host
   rosterBots($('add'),{host,players:all,isBot:p=>p.bot!=null,
-    remove:id=>bot('remove',id),fill:$('fill')})
+    clearButton:$('clear'),remove:id=>bot('remove',id),fill:$('fill')})
   $('clear').disabled=!all.some(p=>p.bot!=null)
   showPlan()
   $('start').disabled=n<2||!!state.plan?.blocked
   $('waiting').textContent=state.plan?.blocked?versus(state.plan.sizes)+tr(' · Teamwahl unter Spieler prüfen',' · Check teams under Players'):
     !host?'Warte auf den Host':n<2?'Lade jemanden ein oder füge einen Bot hinzu.':''
   const rows=all.map((p,i)=>{
-    const row=element('div',''),name=element('strong',p.name+(p.bot!=null?' · Bot':p.online?'':' · offline'))
+    const row=element('div',''),name=element('strong',p.name+(p.bot!=null||p.online?'':' · offline'))
     row.className='person'+(p.id===id?' me':'')
     const mark=element('em',String(i+1))
     mark.style.background=p.profileColor||colors[i]
@@ -126,7 +126,7 @@ function menu(){
         remove.setAttribute('aria-label',p.name+' entfernen')
         remove.onclick=()=>bot('remove',p.id)
         row.append(select,remove)
-      }else row.append(element('small',levels[p.bot]))
+      }else row.append(botLevelValue(levels[p.bot]))
     }else if(p.id===state.hostId)row.append(element('small','Host'))
     return row
   })
@@ -738,3 +738,7 @@ function connect(){
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);ws?.close();sound.close()})
 requestAnimationFrame(draw)
 connect()
+
+parent.PARTY?.tv?.(window,()=>state,(p,cut)=>{
+  if(cut){follow=state.players.indexOf(p);cam.home();mark=null}
+})

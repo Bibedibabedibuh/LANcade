@@ -3,6 +3,8 @@ import {tunnelArt,tunnelBake} from './alpine-tunnel.js'
 import {landscape,valleyRandom,grassReach,inMeadow} from './alpine-land.js'
 import {trafficCar} from './alpine-traffic.js'
 import {alpineScenery} from './alpine-scenery.js'
+import {rottenSpan,bog} from './alpine-traps.js'
+import {trapArt} from './alpine-trap-art.js'
 import {main,bypass,trailEdge,position,steps,count,sectorSize,sectors,meshBase,fork,jump,landing,radius,bridge,tunnel,hazardNodes,slideStart,springStart,slideNodes,mobileCount,branches,branchAt,snowLine,guardRail,timber,sample,timberLip,rampRise,rampCenter,rampWidth} from './alpine.js'
 
 // All artwork is built locally from the same road nodes used by the host.
@@ -19,8 +21,8 @@ export function alpineArt(world){
   function page(fn){
     const rgba=new Uint8ClampedArray(256*256*4)
     for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-      const [c,v=0]=fn(x,y),k=(x+256*y)*4
-      rgba[k]=(c>>16)+v;rgba[k+1]=(c>>8&255)+v;rgba[k+2]=(c&255)+v;rgba[k+3]=255
+      const [c,v=0,alpha=255]=fn(x,y),k=(x+256*y)*4
+      rgba[k]=(c>>16)+v;rgba[k+1]=(c>>8&255)+v;rgba[k+2]=(c&255)+v;rgba[k+3]=alpha
     }
     return pages.push(new Uint8Array(rgba.buffer))-1
   }
@@ -49,7 +51,7 @@ export function alpineArt(world){
   const chevron=page((x,y)=>[(x+Math.abs(y-128)*.72)%128<60?0xffbd3b:0x252731])
   // Two complete forward chevrons per tile, with a red margin at both joints.
   const ramp=page((x,y)=>{
-    const stripe=y%128-Math.abs(x-127.5)*.54
+    const stripe=127-(y%128)-Math.abs(x-127.5)*.54
     return [stripe>=8&&stripe<51?0xffcc37:0xb53523]
   })
   // Painted route signs share the course atlas and render in both backends.
@@ -99,7 +101,7 @@ export function alpineArt(world){
   }
   // Alpine faces store their winter atlas page in the unused wind channel.
   // Terrain UVs are shared across sector boundaries, roads keep their markings.
-  function vertex(p,m,u,v,shade,winter=0){
+  function vertex(p,m,u,v,shade,winter=0,mask=0){
     for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}
     if(typeof m==='object'){
       out.push(p[0],-p[1],p[2],(m.u+2+124*u)/256,(m.v+2+124*v)/256,m.layer,0,0,90,m.tail?86:84,0,shade)
@@ -118,7 +120,7 @@ export function alpineArt(world){
     const code=m===-lamps.lens?87:gate?83:p.flag?82:roof?73:m===20?76:m===-water?64:m===-rock?71:m===24?68:m===-gravel?77:m===-road?78:
       m===-grass?74:m===-planks?81:m>=8&&m<=10?75:72
     const terrain=code===74
-    out.push(p[0],-p[1],p[2],u,v,flat?chips:-m,terrain?exposure[p[3]]:0,terrain?rock:0,
+    out.push(p[0],-p[1],p[2],u,v,flat?chips:-m,terrain?exposure[p[3]]:mask,terrain?rock:0,
       m===-road?10:m===-water?78:90,code,winter,shade)
   }
   function tri(a,b,c,m,s=1,winter=0){
@@ -296,8 +298,12 @@ export function alpineArt(world){
         const nextL=trailEdge(i+1,-1),nextR=trailEdge(i+1,1)
         const woodway=branch.from===fork&&timber(i)
         const mat=i>=jump-5&&i<jump?-ramp:woodway?-planks:-gravel
-        if(mat===-planks)quad(left,right,nextR,nextL,mat,1,0,i,i+1)
-        else quad(left,right,nextR,nextL,mat,1,mat===-gravel?frost:0)
+        // The trap meshes supply these complete spans, including the dry
+        // and intact variants. No hidden surface under a collapsed board.
+        if(i!==rottenSpan&&(i<bog.from||i>=bog.to)){
+          if(mat===-planks)quad(left,right,nextR,nextL,mat,1,0,i,i+1)
+          else quad(left,right,nextR,nextL,mat,1,mat===-gravel?frost:0)
+        }
         for(const [u,v] of [[left,nextL],[right,nextR]]){
           const depth=woodway?-17:-85
           quad(u,v,up(v,depth),up(u,depth),woodway?4:-rock)
@@ -500,5 +506,6 @@ export function alpineArt(world){
     }
     finish(sectors+i,true)
   }
+  trapArt({start,finish,vertex,tri,quad,page,planks,wood,gravel,snow,frost,rand})
   return {materials:pages.length-chips,faces:out.length/36,clusters:sectors,lamps:village.lamps}
 }

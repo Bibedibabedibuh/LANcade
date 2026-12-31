@@ -7,6 +7,7 @@
 <title>LANcade · Party-Lobby</title>
 <link rel="icon" href="/logo.svg">
 <link rel="stylesheet" href="/lobby.css">
+<link rel="stylesheet" href="/tv.css">
 <link rel="stylesheet" href="/keys.css">
 <link rel="stylesheet" href="/brawl.css">
 <link rel="stylesheet" href="/series.css">
@@ -28,6 +29,8 @@
 <link rel="stylesheet" href="/retro.css">
 <script src="/retro-render.js" defer></script>
 <script src="/retro.js" defer></script>
+<link rel="stylesheet" href="/admin-debug.css">
+<script src="/admin-debug.js" defer></script>
 <script src="/lobby.js" defer></script>
 <script src="/pad-navigation.js" defer></script>
 <link rel="stylesheet" href="/ui.css">
@@ -65,7 +68,7 @@
 <div id="brand"><img src="/lancade-logo.webp" alt="LANcade" width="960" height="144"><small id="lobbyVersion" title="Version der Lobby"></small></div>
 <div class="grow"></div>
 <button id="language" type="button" class="language" translate="no" title="Deutsch / English" aria-label="Deutsch / English"><span lang="de">DE</span><span lang="en">EN</span></button>
-<button class="subtle" id="other" hidden>Party beitreten <svg><use href="#arrow"/></svg></button>
+<button class="subtle" id="other" hidden aria-haspopup="dialog">Party beitreten <svg><use href="#arrow"/></svg></button>
 <span id="status"><svg><use href="#wifi"/></svg><span>Verbinde …</span></span>
 <button id="lobbyGraphics" class="retro-open soft" title="Grafik &amp; Retro (F4)" aria-label="Grafik &amp; Retro" aria-haspopup="dialog" aria-keyshortcuts="F4"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M7 21h10M6 9h12M6 13h8"/></svg><span>Grafik</span></button>
 <button id="lobbyKeys" class="soft" title="Tastenbelegung (F2)" aria-keyshortcuts="F2" aria-label="Tastenbelegung" aria-haspopup="dialog"><svg><use href="#keyboard"/></svg><span>Tasten</span></button>
@@ -206,13 +209,21 @@
 <div class="bottom"><div class="facts"><span>Kartrennen</span><b class="card-count" hidden></b></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Super Kart ’95 für alle schließen" aria-label="Super Kart ’95 schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="jumpprix" class="card">
-<div class="art"><canvas id="jumpprixArt" width="960" height="494"></canvas><h3>JUMP <span>MANIA</span></h3></div>
+<div class="art"><canvas id="jumpprixArt" width="960" height="494"></canvas><h3>JUMP <span>PRIX</span></h3></div>
 <div class="bottom"><div class="facts"><span>Jump &amp; Run</span><b class="card-count" hidden></b></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Jump Mania für alle schließen" aria-label="Jump Mania schließen"><svg><use href="#cross"/></svg></button></div></div></article>
-<article data-game="thronewars" class="card">
-<div class="art"><canvas id="throneArt" width="960" height="494"></canvas><h3>CASTLE <span>WARS</span></h3></div>
-<div class="bottom"><div class="facts"><span>Teamstrategie · Burgenkampf</span><b class="card-count" hidden></b></div>
-<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Castle Wars für alle schließen" aria-label="Castle Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Jump Prix für alle schließen" aria-label="Jump Prix schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="chaosconquer" data-player-range="1–12" class="card">
+<div class="art" title="Erobere Stahlhafen allein oder im Team."><canvas id="chaosconquerArt" width="960" height="494"></canvas><h3>CHAOS <span>&amp; CONQUER</span></h3></div>
+<div class="bottom"><div class="facts"><span>3D-Echtzeitstrategie · Solo oder Teams</span><b class="card-count" hidden></b></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Chaos &amp; Conquer für alle schließen" aria-label="Chaos &amp; Conquer schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="kronenkrawall" data-player-range="2–12" class="card">
+<div class="art" title="Baue dein Reich aus und erobere die Königsfestung."><canvas id="kronenkrawallArt" width="960" height="494"></canvas><h3>CLAN <span>WARS</span></h3></div>
+<div class="bottom"><div class="facts"><span>Echtzeitstrategie</span><b class="card-count" hidden></b></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Clan Wars für alle schließen" aria-label="Clan Wars schließen"><svg><use href="#cross"/></svg></button></div></div></article>
+<article data-game="vectorfall" data-player-range="1–12" class="card">
+<div class="art" title="Weiche aus, springe über Lücken und bleib als letzter Pilot auf der Strecke."><canvas id="vectorfallArt" width="960" height="494"></canvas><h3>VECTOR <span>FALL</span></h3></div>
+<div class="bottom"><div class="facts"><span>3D-Endless-Runner</span><b class="card-count" hidden></b></div>
+<div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="VECTOR FALL für alle schließen" aria-label="VECTOR FALL schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 </div>
 <footer><span id="tip"></span><button class="subtle" id="help">Hilfe &amp; Verbindung</button></footer>
 </main>
@@ -240,6 +251,8 @@
 <section id="stage" hidden>
 <nav><button id="back"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg> Lobby</button>
 <strong id="playing"></strong>
+<span id="debugMark" hidden>TEST</span>
+<button id="debugOpen" hidden aria-haspopup="dialog" aria-keyshortcuts="F6" title="Debug (F6)" aria-label="Debug (F6)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="15" rx="6"/><path d="M8 3l2 3m6-3-2 3M6 11h12m-6 0v10M3 8l3 2m-4 4h4m-3 6 3-3M21 8l-3 2m4 4h-4m3 6-3-3"/></svg><span>Debug</span></button>
 <button id="gamePing" class="ping" aria-haspopup="dialog" title="Ping aller Spieler">– ms</button>
 <button id="audience" hidden aria-haspopup="dialog"><svg><use href="#eye"/></svg><span></span><b></b></button>
 <button id="gameProfile" aria-haspopup="dialog" hidden></button>
@@ -254,7 +267,23 @@
   <button id="readyToggle" aria-pressed="false">Bereit</button>
   <button id="readyAll" hidden title="Alle Spieler auf bereit stellen">Alle bereitstellen</button>
 </div>
-<div id="game"></div></section>
+<div id="game"></div><div id="debugHud" translate="no" hidden></div></section>
+<dialog id="debugPanel" aria-labelledby="debugTitle" translate="no">
+  <button class="x" aria-label="Schließen">×</button>
+  <strong id="debugGame"></strong>
+  <h2 id="debugTitle">Debug</h2>
+  <p id="debugInfo"></p>
+  <button class="primary" id="debugEnable" hidden></button>
+  <div id="debugLive" hidden>
+    <label for="debugTarget"></label>
+    <select id="debugTarget"></select>
+    <dl id="debugStats"></dl>
+    <label><input id="debugPin" type="checkbox"><span></span></label>
+  </div>
+  <div id="debugActions"></div>
+  <div id="debugResult" role="status"></div>
+  <button id="debugReturn"></button>
+</dialog>
 <aside id="serverBar" aria-label="Party-Server" hidden>
   <div class="wrap">
     <strong id="serverState" role="status">Server startet</strong>
@@ -263,6 +292,7 @@
     <span id="serverNetwork"></span>
     <span class="grow"></span>
     <span id="serverGuests"><svg aria-hidden="true"><use href="#users"/></svg><b></b></span>
+    <button id="watchTV" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg> LANcade TV</button>
     <button id="localGuest" title="Als zweiter Spieler an diesem PC beitreten"><svg aria-hidden="true"><use href="#users"/></svg> Gastfenster</button>
     <button id="guestAddress" title="Lobby-Adresse für Gäste kopieren">
       <span>Gästeadresse</span><b></b><svg aria-hidden="true"><use href="#copy"/></svg>
@@ -309,11 +339,13 @@
 <button data-bind="brickstorm">Brickstorm</button>
 <button data-bind="panic">Panel panic</button>
 <button data-bind="castle">Castle</button>
+<button data-bind="chaosconquer">Chaos &amp; Conquer</button>
+<button data-bind="kronenkrawall">Clan Wars</button>
+<button data-bind="vectorfall">VECTOR FALL</button>
 <button data-bind="rohrkrepierer">Tank Tantrum</button>
 <button data-bind="rtminigolf">Minigolf Mayhem</button>
-<button data-bind="jumpprix">Jump Mania</button>
+<button data-bind="jumpprix">Jump Prix</button>
 <button data-bind="kart95">Super Kart ’95</button>
-<button data-bind="thronewars">Castle Wars</button>
 </div>
 <div id="keyDevice" role="group" aria-label="Eingabegerät" hidden>
 <button id="keyKeyboard" aria-pressed="true">Tastatur</button>
@@ -379,6 +411,16 @@
 </dialog>
 <dialog id="invite" aria-labelledby="inviteTitle"><button class="x" aria-label="Schließen">×</button>
 <div id="inviteRoom"></div><h2 id="inviteTitle">Mitspieler einladen</h2>
+<details id="tvSettings" hidden>
+  <summary>LANcade TV <span id="tvCount"></span></summary>
+  <p>Öffne den Link am Beamer im selben LAN. Die Party-Session hat Vorrang.</p>
+  <button type="button" class="address soft" id="tvLink" title="TV-Link kopieren"><b></b><svg><use href="#copy"/></svg></button>
+  <div>
+    <label><input id="tvEnabled" type="checkbox"> TV im LAN</label>
+    <label>Spiel <select id="tvGame"></select></label>
+    <label>Verzögerung <select id="tvDelay"><option value="0">Live</option><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option></select></label>
+  </div>
+</details>
 <details id="externalSettings" hidden>
   <summary><span>Hosting:</span> <b id="currentMode">LAN</b></summary>
   <form id="externalForm">
@@ -467,8 +509,30 @@
 </div>
 <div class="actions"><button type="button" class="soft" id="rateLater">Später</button><button class="primary" id="sendRating" value="send" disabled>Abschicken</button></div>
 </form></dialog>
-<dialog id="joinParty"><button class="x" aria-label="Schließen">×</button>
-<h2>Party beitreten</h2><p>Gib die interne IP, die öffentliche HTTPS-Adresse oder den Einladungslink des Hosts ein.</p>
+<dialog id="tvPicker" aria-labelledby="tvPickerTitle">
+  <button class="x" aria-label="Schließen">×</button>
+  <h2 id="tvPickerTitle">LANcade <i>TV</i></h2>
+  <p>Wähle einen Host zum Zuschauen. TV startet im Vollbild ohne Spielerplatz.</p>
+  <button id="ownTV" class="soft" hidden><svg aria-hidden="true"><use href="#eye"/></svg> Eigene Party zeigen</button>
+  <div class="hostSearchBar"><b>Hosts im LAN</b><button id="rescanTV" class="subtle">Erneut suchen</button></div>
+  <div class="lanHosts" id="tvHosts"></div>
+  <div class="hostSearchState" id="tvSearchState" role="status"></div>
+  <form id="tvAddressForm">
+    <label for="tvAddress">TV-Link oder Gästeadresse</label>
+    <div><input id="tvAddress" required spellcheck="false" autocomplete="off" placeholder="192.168.1.10:8787/tv">
+    <button class="primary">Zuschauen</button></div>
+    <div id="tvInvalid" role="alert"></div>
+  </form>
+  <small>Esc beendet das Vollbild. Mit F11 wechselst du zwischen Fenster und Vollbild.</small>
+</dialog>
+<dialog id="joinParty" aria-labelledby="joinTitle"><button class="x" aria-label="Schließen">×</button>
+<h2 id="joinTitle">Party beitreten</h2>
+<section id="partySearch" hidden>
+  <div class="hostSearchBar"><b>Hosts im LAN</b><button id="rescanParty" class="subtle">Erneut suchen</button></div>
+  <div class="lanHosts" id="partyHosts"></div>
+  <div class="hostSearchState" id="partySearchState" role="status"></div>
+</section>
+<p>Manuell verbinden mit interner IP, öffentlicher HTTPS-Adresse oder Einladungslink.</p>
 <form id="addressForm"><input required spellcheck="false" id="server" aria-label="IP-Adresse oder Einladungslink" placeholder="192.168.0.10:8787">
 <p class="error" id="invalid"></p><button class="primary">Zur Party</button></form></dialog>
 <dialog id="support"><button class="x" aria-label="Schließen">×</button>
@@ -497,7 +561,6 @@
 <p><strong>Pixel Plague</strong><br>Verbinde vier gleiche Farben in einer Reihe oder Spalte. Trenne Doppelchips über Lücken und entferne alle Viren.</p>
 <p><strong>BRICKSTORM</strong><br>Schließe Reihen mit fallenden Steinen. Bewege mit A/D, drehe mit W oder E, beschleunige mit S und lass den Stein mit ↑ oder der Leertaste sofort fallen (Drop). C parkt einen Stein. In Battle und Power-ups schicken mehrere volle Reihen Störreihen zum markierten Ziel. Mit Q oder Klick wählst du ein anderes Ziel. Nutze Extras mit 1, 2 und 3.</p>
 <p><strong>Castle Carnage · PC</strong><br>Verteidige die Burg mit Held und Türmen. Rechtsklick bewegt und greift an, B öffnet den Bauplan. Mit Q, W und R setzt du Fähigkeiten ein. Die Leertaste zentriert den Helden. Nur als Einzelspiel verfügbar.</p>
-<p><strong>Castle Wars</strong><br>Baue als Mensch eine Kaserne, als Ork eine Kriegerhütte. Das erste Ziel ist schon gewählt. Alle 15 Sekunden erhältst du Gold und deine Gebäude schicken Truppen los. Sie kämpfen selbst.<br><br><strong>Ziel ändern</strong><br>Klicke mit rechts auf eine feindliche Burg zum Angreifen oder auf deine eigene zum Verteidigen. Die nächste Welle folgt dem neuen Ziel. F zeigt die Karte, die Leertaste deine Burg. Das letzte Team mit einer Burg gewinnt.<br><br><strong>Später im Spiel</strong><br>Klicke auf ein Gebäude, um es auszubauen. Auf Stufe II kannst du einen Helden wählen. Im Reiter „Held“ steuerst du ihn per Rechtsklick. Dort findest du auch seine Fähigkeit, den Ausbau und sein Inventar.</p>
 <button id="readLicences" class="subtle">Lizenzen ansehen</button></dialog>
 <dialog id="licences"><button class="x" aria-label="Schließen">×</button><h2>Lizenzen</h2><pre></pre></dialog>
 <dialog id="retroDialog" aria-labelledby="retroTitle" translate="no"><button type="button" class="x" aria-label="Schließen">×</button><div id="retroBody"></div></dialog>

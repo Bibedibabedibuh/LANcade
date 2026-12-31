@@ -90,7 +90,7 @@ async function test(){
   browser=await chromium.launch({channel:process.env.LANCADE_BROWSER||'chrome',headless:true})
   const host=await player(url)
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(c=>c.dataset.game))
-  assert.equal(new Set(ids).size,23)
+  assert.equal(new Set(ids).size,25)
   for(const id of ids){
     await enter(host,id)
     assert.equal(await report(host).count(),1,id)

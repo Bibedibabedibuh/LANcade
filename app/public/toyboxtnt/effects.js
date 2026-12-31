@@ -34,13 +34,11 @@ glow.addColorStop(1,'#ff400000')
 lamp.fillStyle=glow
 lamp.fillRect(0,0,160,160)
 
-// Bake only the active fire sprites, once per design change. Smoke, debris
-// and scorch marks stay neutral. Classic needs no additional canvas.
-const classic={sheet,light}
-let tinted
+// A chain can contain all three styles. Keep the two tinted atlases warm.
+const fireStyles=[{sheet,light}]
 function fireArt(style){
-  if(!style){tinted=null;return classic}
-  if(tinted?.style===style)return tinted
+  if(style!==1&&style!==2)return fireStyles[0]
+  if(fireStyles[style])return fireStyles[style]
   function tint(image,w,h){
     const canvas=document.createElement('canvas')
     canvas.width=w;canvas.height=h
@@ -49,29 +47,32 @@ function fireArt(style){
     ctx.drawImage(image,0,0,w,h,0,0,w,h)
     return canvas
   }
-  return tinted={style,sheet:tint(sheet,940,616),light:tint(light,160,160)}
+  return fireStyles[style]={sheet:tint(sheet,940,616),light:tint(light,160,160)}
 }
 
-export function illuminate(c,s,t,full,style){
+export function illuminate(c,s,t,full){
   // Overlapping blasts share a light source per cell, even in a long chain.
   let lights
+  function add(k,power,lamp){
+    if((lights.get(k)?.power??0)<power)lights.set(k,{power,lamp})
+  }
   for(const e of s.events){
     if(e.kind!=='blast')continue
     const age=(t-e.t)/FIRE
     if(age>=1.55)continue
     lights??=new Map()
     const intensity=full?Math.min(1,(1.55-age)/.72)*(1-.32*age):.32*Math.max(0,1-age)
-    lights.set(e.k,Math.max(lights.get(e.k)||0,intensity))
+    const lamp=fireArt(s.players[e.owner]?.blastStyle).light
+    add(e.k,intensity,lamp)
     for(const path of e.paths)for(let i=1;i<path.length;i++){
       const k=path[i]
-      lights.set(k,Math.max(lights.get(k)||0,intensity*.67))
+      add(k,intensity*.67,lamp)
     }
   }
   if(!lights)return
-  const lamp=fireArt(style).light
   c.save()
   c.globalCompositeOperation='lighter'
-  for(const [k,power] of lights){
+  for(const [k,{power,lamp}] of lights){
     const x=k%s.w+.5,y=Math.floor(k/s.w)+.5
     c.globalAlpha=power*.72
     c.drawImage(lamp,x-1.72,y-1.72,3.44,3.44)
@@ -81,7 +82,7 @@ export function illuminate(c,s,t,full,style){
 
 // Place overlapping fireballs on each actual ray segment, including bends.
 // Only pale smoke and a fading char mark remain once the fire stops hurting.
-export function blast(c,e,s,age,full,style){
+export function blast(c,e,s,age,full){
   const x=e.k%s.w+.5,y=Math.floor(e.k/s.w)+.5
   const t=age*RATE/FIRE
   if(t>=1){
@@ -94,7 +95,7 @@ export function blast(c,e,s,age,full,style){
     return
   }
   const swell=full?Math.sin(Math.PI*t):.6
-  const art=fireArt(style).sheet
+  const art=fireArt(s.players[e.owner]?.blastStyle).sheet
   for(const path of e.paths){
     let prevX=x,prevY=y
     for(let i=1;i<path.length;i++){

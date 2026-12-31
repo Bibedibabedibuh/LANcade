@@ -5,8 +5,12 @@
     down:['Nach unten','KeyS','ArrowDown'],right:['Nach rechts','KeyD','ArrowRight']
   }
   const games = {
+    chaosconquer:{...directions,home:['Hauptquartier','KeyH'],all:['Meine Trupps','KeyG'],ping:['Team-Ping','KeyP'],assist:['Hilfe rufen','KeyF'],stop:['Halt','KeyX']},
+    chaosconquerMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
+    kronenkrawall:{...directions,confirm:['Bestätigen','Space'],back:['Zurück','KeyQ'],map:['Weltkarte','KeyM'],home:['Heimat','KeyH'],next:['Nächstes Feld','KeyE'],previous:['Vorheriges Feld','KeyR']},
+    kronenkrawallMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     kart95:{left:directions.left,right:directions.right,gas:['Gas','ShiftLeft','ArrowUp'],brake:['Bremse','KeyX','ArrowDown'],reverse:['Rückwärtsgang','KeyR'],forward:['Nach vorn zielen','KeyW'],down:['Nach hinten zielen','KeyS'],drift:['Sprung / Drift','Space'],fire:['Gegenstand','KeyE'],back:['Nach hinten einsetzen','KeyQ'],camera:['Kamera','KeyC']},
-    kart95Watch:{left:directions.left,right:directions.right,camera:['Kamera','KeyC']},
+    kart95Watch:{left:directions.left,right:directions.right,camera:['Kamera','KeyC'],skipBots:['Rest des Rennens überspringen','Enter']},
     triggerfriends:{
       up:['Nach oben','KeyW'],left:['Nach links','KeyA'],down:['Nach unten','KeyS'],right:['Nach rechts','KeyD'],
       aimU:['Nach oben zielen','ArrowUp'],aimL:['Nach links zielen','ArrowLeft'],aimD:['Nach unten zielen','ArrowDown'],aimR:['Nach rechts zielen','ArrowRight'],
@@ -14,6 +18,8 @@
       quiet:['Schleichen','KeyC'],bomb:['Ablegen / Arena-Granate','KeyG'],
       crouch:['Ducken','ControlLeft','ControlRight'],shop:['Kaufmenü','KeyB'],map:['Karte','KeyM'],throw:['Granate werfen','Digit4'],slot0:['Pistole','Digit1'],slot1:['Waffe 2','Digit2'],slot2:['Waffe 3','Digit3'],
       lock:['Zielrichtung feststellen','KeyF'],reload:['Nachladen','KeyR'],ranks:['Rangliste','Tab']},
+    vectorfall:{left:directions.left,right:directions.right,jump:['Magnetic Lift','KeyW','ArrowUp'],lift:['Sprung','Space'],down:directions.down,use:['Fähigkeit einsetzen','KeyE'],cycle:['Fähigkeit wechseln','KeyQ']},
+    vectorfallMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     funtracks:{gas:['Gas','KeyW','ArrowUp'],brake:['Bremse','KeyS','ArrowDown'],left:['Links','KeyA','ArrowLeft'],right:['Rechts','KeyD','ArrowRight'],turbo:['Turbo','Space','Mouse0'],rear:['Rückblick','KeyQ'],ranks:['Rangliste','Tab']},
     funtracksMenu:{start:['Runde starten','KeyS'],add:['Bot hinzufügen','KeyB']},
     funtracksReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR'],back:['Zurück','KeyB'],skip:['Plätze überspringen','KeyF'],end:['Endstand','KeyE']},
@@ -49,7 +55,6 @@
     hoehenrauschWatch:{left:['Zurück','ArrowLeft','KeyA'],right:['Weiter','ArrowRight','KeyD'],ranks:['Rangliste','Tab']},
     hoehenrauschReport:{next:['Weiter','Space'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     toyboxtnt:{...directions,bomb:['Bombe legen','Space'],use:['Extra einsetzen','KeyE'],ranks:['Rangliste','Tab']},
-    thronewars:{...directions,home:['Eigene Burg','Space'],fit:['Kartenübersicht','KeyF'],zoomIn:['Vergrößern','BracketRight','NumpadAdd'],zoomOut:['Verkleinern','Slash','NumpadSubtract']},
     castle:{KeyQ:['Erste Fähigkeit','KeyQ'],KeyW:['Zweite Fähigkeit','KeyW'],KeyR:['Ultimative Fähigkeit','KeyR'],
       KeyU:['Gebäude oder Schloss ausbauen','KeyU'],KeyV:['Gebäude verkaufen','KeyV'],
       KeyB:['Bauplan','KeyB'],KeyE:['Heldenaufstieg','KeyE'],KeyA:['Angriff bewegen','KeyA'],KeyS:['Stopp','KeyS'],
@@ -100,14 +105,20 @@
     previous:['Vorheriges Feld','Pad4'],next:['Nächstes Feld','Pad5'],start:['Starten / Weiter','Pad9']
   }
   const padGames={
+    chaosconquer:{...padDirections,select:['Auswahl','Pad0'],order:['Auftrag','Pad7'],zoomIn:['Näher','Pad10'],zoomOut:['Weiter','Pad11'],home:['Hauptquartier','Pad2'],all:['Meine Trupps','Pad3'],ping:['Team-Ping','Pad4'],assist:['Hilfe rufen','Pad5'],stop:['Halt','Pad1']},
+    chaosconquerMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
+    kronenkrawall:{...padDirections,confirm:['Bestätigen','Pad0'],back:['Zurück','Pad1'],map:['Weltkarte','Pad3'],home:['Heimat','Pad2'],previous:['Vorheriges Feld','Pad4'],next:['Nächstes Feld','Pad5']},
+    kronenkrawallMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     kart95:{left:padDirections.left,right:padDirections.right,gas:['Gas','Pad0','Pad7'],brake:['Bremse','Pad2','Pad6'],reverse:['Rückwärtsgang','Pad10'],forward:['Nach vorn zielen','Pad12'],down:['Nach hinten zielen','Pad11'],drift:['Sprung / Drift','Pad5'],fire:['Gegenstand','Pad4','Pad1'],back:['Nach hinten einsetzen','Pad13'],camera:['Kamera','Pad3','Pad8']},
-    kart95Watch:{left:padDirections.left,right:padDirections.right,camera:['Kamera','Pad3','Pad8']},
+    kart95Watch:{left:padDirections.left,right:padDirections.right,camera:['Kamera','Pad3','Pad8'],skipBots:['Rest des Rennens überspringen','Pad9']},
     kart95Menu:{...menuNavigation},
     triggerfriends:{...padDirections,aimL:['Nach links zielen','Pad36'],aimR:['Nach rechts zielen','Pad37'],aimU:['Nach oben zielen','Pad38'],aimD:['Nach unten zielen','Pad39'],
       fire:['Feuern','Pad7'],combo:['Wechseln / Rutschen','Pad5'],swap:['Waffe wechseln','Pad3'],slide:['Rutschen','Pad4'],
       quiet:['Schleichen','Pad10'],bomb:['Ablegen / Arena-Granate','Pad1'],quick:['Schnellkauf','Pad0'],throw:['Granate werfen','Pad11'],map:['Karte','Pad9'],
       lock:['Zielrichtung feststellen','Pad6'],reload:['Nachladen','Pad2'],ranks:['Rangliste','Pad8']},
     triggerfriendsMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3'],stats:['Statistik','Pad2']},
+    vectorfall:{left:['Links','Pad14','Pad32'],right:['Rechts','Pad15','Pad33'],jump:['Magnetic Lift','Pad0'],down:['Compression','Pad1'],use:['Fähigkeit einsetzen','Pad2'],cycle:['Fähigkeit wechseln','Pad3']},
+    vectorfallMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     funtracks:{gas:['Gas','Pad7','Pad0'],brake:['Bremse','Pad6','Pad2'],left:['Links','Pad14','Pad32'],right:['Rechts','Pad15','Pad33'],turbo:['Turbo','Pad1'],rear:['Rückblick','Pad4'],ranks:['Rangliste','Pad3']},
     funtracksMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     funtracksReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
@@ -155,7 +166,7 @@
       help:['Spielhilfe','Pad8'],pause:['Pause','Pad9'],queue:['Aufträge anfügen (halten)','Pad10'],stop:['Stopp','Pad11'],
       ultimate:['Ultimative Fähigkeit','Pad12'],level:['Heldenentwicklung','Pad13'],first:['Erste Fähigkeit','Pad14'],second:['Zweite Fähigkeit','Pad15']
     },
-    castleMenu:menuNavigation,thronewarsMenu:menuNavigation,galaxyMenu:menuNavigation,
+    castleMenu:menuNavigation,galaxyMenu:menuNavigation,
     galaxy:{
       up:['Nach oben','Pad34'],left:['Nach links','Pad32'],down:['Nach unten','Pad35'],right:['Nach rechts','Pad33'],
       fire:['Feuer','Pad0'],special:['Spezialwaffe','Pad1'],nova:['Superwaffe','Pad2'],
@@ -313,6 +324,9 @@
     jumpprix:{jumpprixWorld:'Gemeinsame Welt',jumpprixMenu:'Menü',jumpprixWatch:'Zuschauen',jumpprixReport:'Siegerehrung'},
     kart95:{kart95:'Rennen',kart95Menu:'Menü',kart95Watch:'Zuschauen'},
     cableclash:{cableclash:'Spiel',cableclashMenu:'Menü & Siegerehrung'},
+    chaosconquer:{chaosconquer:'Stahlhafen',chaosconquerMenu:'Menü'},
+    kronenkrawall:{kronenkrawall:'Königreich',kronenkrawallMenu:'Menü'},
+    vectorfall:{vectorfall:'Rennen',vectorfallMenu:'Menü'},
     funtracks:{funtracks:'Rennen',funtracksMenu:'Menü',funtracksReport:'Siegerehrung'},
     motocross:{motocross:'Rennen',motocrossMenu:'Menü',motocrossWatch:'Zuschauen',motocrossReport:'Siegerehrung'},
     jetpackjumble:{jetpackjumble:'Rennen',jetpackjumbleMenu:'Menü',jetpackjumbleWatch:'Zuschauen',jetpackjumbleReport:'Siegerehrung'},
@@ -320,7 +334,6 @@
     triggerfriends:{triggerfriends:'Spiel',triggerfriendsMenu:'Menü & Siegerehrung'},
     toyboxtnt:{toyboxtnt:'Spiel',toyboxtntMenu:'Menü & Siegerehrung'},
     castle:{castle:'Spiel',castleMenu:'Menü'},
-    thronewars:{thronewarsMenu:'Menü'},
     galaxy:{galaxy:'Spiel',galaxyMenu:'Menü'},
     kickring:{kickring:'Spiel',kickringMenu:'Menü',kickringWatch:'Zuschauen',kickringReport:'Siegerehrung'},
     dagebaem:{dagebaem:'Kampf',dagebaemMenu:'Menü',dagebaemWatch:'Zuschauen',dagebaemReport:'Siegerehrung'},
@@ -388,7 +401,7 @@
         for(const code of base[id].filter(Boolean))seen.add(code)
         continue
       }
-      if(table===games&&!pair&&['bugbusters','castle','thronewars','kickring','galopp','galoppWatch','toyboxtnt','rohrkrepierer','rohrkrepiererWatch'].includes(game)){
+      if(table===games&&!pair&&['bugbusters','castle','kickring','galopp','galoppWatch','kart95Watch','toyboxtnt','rohrkrepierer','rohrkrepiererWatch'].includes(game)){
         const reserved=new Set(Object.values(saved).flat())
         const free=[...base[id],'KeyG','KeyT','KeyU','KeyV','KeyI','KeyP','KeyO','KeyM','KeyN','KeyJ','KeyL',
           ...Object.keys(names).filter(k=>!k.startsWith('Mouse'))].filter(k=>k&&!seen.has(k)&&!reserved.has(k))

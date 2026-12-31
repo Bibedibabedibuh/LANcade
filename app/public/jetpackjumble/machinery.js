@@ -1,3 +1,4 @@
+import {part} from './pickups.js'
 // The casings are rendered once per fixed palette/direction. Only the
 // indicators move. World coordinates and timing come from the race.
 const ink='#070f22',white='#fffeee',mint='#75ffec'
@@ -16,22 +17,13 @@ function plate(w,h,paint){
 
 function ring(color){
   if(rings.has(color))return rings.get(color)
-  const image=plate(32,46,(c,r)=>{
+  const image=plate(32,46,c=>{
     c.translate(16,23)
-    const rim=(x,width,stroke)=>{
-      c.beginPath();c.ellipse(x,0,9,17,0,0,2*Math.PI)
-      c.strokeStyle=stroke;c.lineWidth=width;c.stroke()
-    }
     const glass=c.createRadialGradient(2,0,0,0,0,16)
     glass.addColorStop(0,'#0a1a39da');glass.addColorStop(.63,color+'73');glass.addColorStop(1,color)
-    rim(-2,6,ink);c.fillStyle=glass;c.fill()
-    rim(-2,3,'#446287');rim(1,5,ink);rim(1,2.8,color);rim(1,.8,white)
-    for(const y of [-20,16]){
-      r(-5,y,10,5,ink);r(-4,y+1,8,2,'#617294');r(-2,y+1,4,2,color)
-    }
-    for(const y of [-11,8]){
-      r(-12,y,5,3,ink);r(-11,y,3,1,white);r(-11,y+1,3,1,color)
-    }
+    c.beginPath();c.ellipse(0,0,9,17,0,0,2*Math.PI)
+    c.lineWidth=3;c.strokeStyle=ink;c.stroke()
+    c.fillStyle=glass;c.fill()
   })
   rings.set(color,image)
   return image
@@ -40,14 +32,16 @@ function ring(color){
 export function drawPortal(c,fx,x,y,color,time){
   fx.glow(x,y,22,color)
   c.drawImage(ring(color),x-16,y-23,32,46)
-  c.save();c.translate(x+1,y);c.scale(9/17,1)
+  part(c,'gate',x,y,28,0,44)
+  c.save();c.translate(x,y);c.scale(8/17,1)
+  fx.arc(0,0,15,2,color)
   for(let i=0;i<2;i++){
     const start=i*Math.PI+time*.065
     fx.arc(0,0,14,1.4,white,start,start+.88)
   }
   c.restore()
   for(let i=0;i<2;i++){
-    const u=x+6*i
+    const u=x-1.5+5.5*i
     fx.line(u-3,y-3,u,y,2,white);fx.line(u-3,y+3,u,y,2,white)
   }
 }
@@ -102,6 +96,7 @@ export function drawBelt(c,fx,x,floor,time){
     }
   })
   c.drawImage(conveyor,x-7,floor-3,94,13)
+  for(const u of [-2,82])part(c,'roller',x+u,floor+3,11,time*.17)
   for(let j=0;j<7;j++){
     const u=j*12+time%12
     if(u<4||u>77)continue

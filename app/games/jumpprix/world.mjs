@@ -269,6 +269,13 @@ export function createWorld({core,team,round,zone='all',first=zone==='all'||zone
       Object.assign(p,position(r));e.prev=r
       present.push([p,frame])
     }
+    if(debugWinner){
+      const event=events.find(([p])=>p===debugWinner)
+      const delta={[match.goal]:goals[match.goal].target}
+      if(event)event[1]=delta
+      else events.push([debugWinner,delta])
+      debugWinner=null
+    }
     const won=domination?game.tick(state.t,state.players,events):game.score(state.players,events)
     if(won){
       rankWorld(state.players)
@@ -288,6 +295,18 @@ export function createWorld({core,team,round,zone='all',first=zone==='all'||zone
     if(visible.length)view(visible,send)
     busy=false;schedule()
   }
+  let debugWinner
+  function debugMission(p){
+    if(domination)return game.debugCapture(p)
+    if(debugWinner)return false
+    debugWinner=p
+  }
   for(const user of team)join(user)
-  return {state,join,leave,replay,stop}
+  function debugBonus(p,points){
+    game.debugBonus?.(p.id,points)
+    p.points+=points
+    rankWorld(state.players)
+    notify()
+  }
+  return {state,join,leave,replay,stop,debugBonus,debugMission}
 }

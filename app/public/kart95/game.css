@@ -269,6 +269,11 @@ body.lc-ui .lc-show.kartResults{background:transparent}
 #watch #follow{font:inherit;color:white;background:#093339;border:1px solid #608984;width:auto;max-width:32vw;padding:.3em}
 #viewOptions #tvCamera[aria-pressed=true],#watch #autoDuel[aria-pressed=true]{background:#ffcf32;color:#081d26;text-shadow:none}
 #watchTime{color:#99f9f4;max-width:85vw;overflow:hidden;text-overflow:ellipsis}
+#race.rom-hud #watch:has(#skipBots:not([hidden])){top:calc(29 * var(--hud-px))}
+#watch.skipOnly>:not(#skipBots){display:none}
+#race #watch #skipBots{color:#ffeb75;border:1px solid #ffdc54;padding:.4em .65em;min-height:32px}
+#race #watch #skipBots:is(:hover,:focus-visible){background:#ffdc54;color:#101424;text-shadow:none}
+#race #watch #skipBots:disabled{color:#99f9f4;background:#002929;border-color:#608984}
 #heatTimer{display:block;color:#ffdf49;margin-bottom:.6em}
 .finishPhoto{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;color:#ffdf49;font-weight:bold}
 .finishPhoto canvas{width:40px;height:40px;image-rendering:pixelated}

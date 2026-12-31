@@ -161,7 +161,11 @@ test('All nine disciplines show preview, live requirement and final comparison',
     assert.match(explainFinish(rule,report).reason,/1 Tick/)
     if(rule==='ride'){
       p.mounted=false
+      assert.match(guidance(state,p,42).details.join(' '),/zu Fuß/)
+      site.best.value=1
       assert.match(guidance(state,p,42).action,/Yoshi fehlt/)
+      assert.match(explainFinish(rule,report).reason,/Vorrang/)
+      assert.match(explainFinish(rule,report).detail,/Zu Fuß/)
     }
   }
 })

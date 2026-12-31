@@ -1,8 +1,12 @@
-export function grid(humans,bots,difficulty,pairs,assignments){
+import {createBotNames} from '../../bot-names.mjs'
+export function grid(humans,bots,skills,pairs,assignments,order,botName=createBotNames(()=>humans)){
   const count=humans.length+bots
   const size=pairs?Math.max(4,count+count%2):count
-  const players=humans.concat(Array.from({length:size-humans.length},(_,i)=>({
-    id:'ft-bot-'+i,bot:difficulty,name:'Bot '+(i+1),online:true
+  const ids=Array.from({length:size-humans.length},(_,slot)=>order?.[slot]??slot)
+  const keys=ids.map(i=>'ft-bot-'+i)
+  skills.sync(keys)
+  const players=humans.concat(keys.map((id,slot)=>({
+    id,bot:skills.get(id),name:botName(ids[slot]),online:true
   })))
   if(pairs){
     const same=assignments.size===size&&players.every(p=>assignments.has(p.id))

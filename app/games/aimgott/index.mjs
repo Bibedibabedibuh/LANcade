@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import { Presentation } from '../../presentation.mjs';
 import { markAwards } from './marks.mjs';
 import { maps, mapChoices } from '../../public/aimgott/maps.js';
@@ -23,6 +24,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
   clock = () => performance.now(), random = Math.random}) {
   const podium = new Presentation(session);
   const clients = new Map([[host.id, seat(host)]]);
+  const botName = createBotNames(() => clients.values(), () => bots)
   const bots = [];
   let selection = 'yard', rotation = null;
   let mode = 'classic', teams = false;
@@ -132,7 +134,8 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
   }
   function configureBot(msg) {
     const index = bots.findIndex(p => p.id === msg.id);
-    if (msg.type === 'remove') {
+    if (msg.type === 'clearBots') bots.length = 0;
+    else if (msg.type === 'remove') {
       if (index < 0) return;
       bots.splice(index, 1);
     } else {
@@ -145,7 +148,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
         do {
           let n = 1;
           while (bots.some(p => p.id === 'bot-' + n)) n++;
-          bots.push({id: 'bot-' + n, name: 'Bot ' + n, botLevel: bots.at(-1)?.botLevel ?? msg.level, side: n % 2 ? 't' : 'ct', online: true});
+          bots.push({id: 'bot-' + n, get name(){return botName(this.id)}, botLevel: bots.at(-1)?.botLevel ?? msg.level, side: n % 2 ? 't' : 'ct', online: true});
         } while (msg.fill === true && clients.size + bots.length < CAPACITY);
       }
     }
@@ -188,7 +191,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
       custom = {goal, enabled, rates};
       return broadcast();
     }
-    if (msg.type === 'bot' || msg.type === 'remove') {
+    if (msg.type === 'bot' || msg.type === 'remove' || msg.type === 'clearBots') {
       if (!round && client.id === host.id) configureBot(msg);
       return;
     }
@@ -274,5 +277,7 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     }
     clients.clear();
   }
-  return {presentationDone: podium.finished, watch, connect, status, leave, updateUser, close};
+  return {
+    debugState:()=>round?.state,
+    presentationDone: podium.finished, watch, connect, status, leave, updateUser, close};
 }

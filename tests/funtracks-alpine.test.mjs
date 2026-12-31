@@ -5,6 +5,8 @@ import {groundSampler,grassReach,meadows,landscape,valleyRandom} from '../app/pu
 import {fork,jump,landing,radius,guardRail,sample} from '../app/public/funtracks/alpine.js'
 import {crash,recover} from '../app/games/funtracks/alpine-recovery.mjs'
 import {alpineScenery} from '../app/public/funtracks/alpine-scenery.js'
+import {trapOffset,trapMesh,trapCount,boards,bogSlot,rottenSpan,inBog,supportSlot} from '../app/public/funtracks/alpine-traps.js'
+import {shortcutTraps} from '../app/games/funtracks/alpine-traps.mjs'
 import {angle,main,bypass,branches,hazardNodes,hazard,traffic,snowLine,sectors,trailEdge,slideStart,slideNodes,springs,springStart,passEvent,cableway,position} from '../app/public/funtracks/alpine.js'
 
 // Start the normal simulation at a known point, without adding test controls
@@ -194,7 +196,7 @@ test('Grass cuts are continuous, clear of guard rails and follow the rendered ba
   for(const [a,b,e] of meadows){
     for(let i=a+.25;i<b;i+=.25){
       assert.equal(guardRail(Math.floor(i),e,false),false)
-      const road=sample(i),side=e*(141+grassReach(i,e))
+      const road=sample(i),side=e*Math.max(radius-12,141+grassReach(i,e))
       assert.ok(road.len-road.turn*side>30)
       const [x,y,z]=position(road,side)
       assert.ok(Math.abs(h(x,z)-y)<15)
@@ -292,6 +294,35 @@ for(const speed of [55,105,155])driveTest('Ramp trajectory and recovery at '+spe
   })
 })
 
+driveTest('Grazing the viaduct keeps momentum and heading, a steeper strike gives a larger impulse',async()=>{
+  const speeds=[]
+  for(const angleIn of [.08,.22,.5,.91]){
+    const yaw=main[32].yaw-angleIn
+    await drive({index:32,side:-140,speed:150,yaw},0,false,(p,n,frame)=>{
+      if(!n)return 4
+      speeds.push(frame.cars[0].speed)
+      assert.equal(!!(p[7]&16),angleIn>.08)
+      assert.ok(Math.abs(angle(p[5]*Math.PI/1800-yaw))<.05)
+      assert.equal(p[15]>>>8,0)
+    })
+  }
+  assert.ok(speeds[0]>140&&speeds[3]<100)
+  assert.ok(speeds.every((v,i)=>!i||v<speeds[i-1]),speeds.join(' '))
+})
+
+driveTest('The climb and descent allow all four wheels onto the inside bank without a wall hit',async()=>{
+  for(const [index,sign] of [[16,1],[153,-1],[178,-1],[375,-1],[458,-1],[502,1]]){
+    await drive({index,side:140*sign,speed:150,yaw:main[index].yaw+sign*.42},0,false,(p,n,frame)=>{
+      assert.equal(p[7]&145,0)
+      assert.equal(p[15]>>>8,0)
+      if(n<14)return 4
+      const road=sample(p[23]*main.length/1000)
+      assert.ok(sign*((p[3]-road.z)*road.dx-(p[1]-road.x)*road.dz)>radius+15)
+      assert.deepEqual(frame.contact.codes,[1,1,1,1])
+    })
+  }
+})
+
 driveTest('The waterfall edge permits a fall, the opposite rail stops a hard impact',async()=>{
   for(const sign of [-1,1]){
     let low=Infinity
@@ -327,6 +358,125 @@ driveTest('Timber ramp launches fast cars on the left and leaves the right lane 
         return
       }
       return speed>100||frame.cars[0].speed<38?4:0
+    })
+  }
+})
+
+const trapStart=(5+trapOffset)*8
+const onTrail=(b,index,side,speed)=>({index,side,speed,short:true,branch:branches[b],yaw:sample(index,true).yaw})
+function audible(p,id){
+  for(let k=trapStart+trapCount*8;k<p.length;k+=8)if(p[k]===-802&&p[k+2]===id&&p[k+4]>0)return true
+  return false
+}
+
+test('Shortcut planks share one break and reset across drivers',()=>{
+  const sounds=[]
+  const poses=new Int32Array(trapCount*8)
+  const traps=shortcutTraps(poses,0,{sound:(...event)=>sounds.push(event)},true)
+  const cross=(tick,side,along=.5)=>{
+    const car={side,speed:140,lastContact:{codes:[1,1,1,1]}}
+    traps.contact(car,tick,tick*28,rottenSpan+along,0,0)
+    return car
+  }
+  for(let tick=0;tick<=93;tick++){
+    traps.frame(tick,tick*28)
+    if(tick===0||tick===4)assert.ok(!cross(tick,-60).drop)
+    if(tick===32){
+      assert.equal(poses[supportSlot*8],trapMesh+supportSlot)
+      assert.ok(!cross(tick,-20,.045).drop)
+      assert.equal(cross(tick,-20,.5).drop,1)
+      assert.equal(cross(tick,-60).drop,1)
+      assert.ok(!cross(tick,42).drop)
+      assert.equal(sounds.length,2)
+    }
+  }
+  assert.ok(!cross(93,-60).drop)
+  assert.equal(sounds.length,3)
+})
+
+driveTest('Shortcut planks give way after crossing, reset and leave a safe lane',async()=>{
+  for(const [enabled,side,speed] of [[false,-58,0],[true,59,0],[true,-58,146],[true,-58,0]]){
+    const triggered=enabled&&side<0
+    await drive(onTrail(0,rottenSpan+.2,side,speed),0,enabled,(p,n)=>{
+      if(!n){
+        assert.equal(p[trapStart],enabled?trapMesh:trapMesh+trapCount)
+        assert.equal(audible(p,165),triggered)
+      }
+      if(n===12)assert.equal(audible(p,165),triggered)
+      if(n===30)assert.equal(p[trapStart]===-1,triggered)
+      if(n===35&&speed){
+        assert.equal(p[15]>>>8,0)
+        assert.ok(p[23]>rottenSpan*1000/main.length)
+        return
+      }
+      if(n===95){
+        assert.equal(p[trapStart],enabled?trapMesh:trapMesh+trapCount)
+        assert.equal(p[15]>>>8,Number(triggered))
+        if(!triggered)return
+      }
+      if(n===149){assert.equal(p[31]&1,0);return}
+      return speed?4:0
+    })
+  }
+})
+
+for(const [branch,node,tick,slot,id,dir] of [[1,153,69,0,35,-1],[1,158,98,1,35,-1],[2,330,64,2,69,1]]){
+  driveTest('Shortcut crossing '+node+' warns, pushes once and leaves room to dodge',async()=>{
+    for(const [enabled,side,start] of [[false,0,tick],[true,0,tick-40],[true,85,tick],[true,0,tick]]){
+      const collision=enabled&&!side&&start===tick
+      await drive(onTrail(branch,node,side,105),start,enabled,(p,n,frame)=>{
+        const k=trapStart+8*(boards+slot)
+        if(!n){
+          assert.equal(p[k]>=0,enabled)
+          if(enabled)assert.equal(p[k+7]<0,start<tick)
+          assert.equal(audible(p,id),collision)
+          assert.equal(!!(p[31]&8),collision)
+          assert.equal(frame.cars[0].speed<90,collision)
+          if(!collision)return
+        }
+        if(n===6){
+          const r=bypass[node]
+          assert.ok(dir*((p[3]-r.z)*r.dx-(p[1]-r.x)*r.dz)>30)
+          assert.equal(audible(p,id),false)
+          assert.equal(p[15]>>>8,0)
+          return
+        }
+        return 4
+      })
+    }
+  })
+}
+
+test('Shortcut mud runs from verge to verge and stops before both dry joins',()=>{
+  for(const [i,wet] of [[462,false],[465,true],[468,false]]){
+    const a=trailEdge(i,-1),b=trailEdge(i,1)
+    for(let j=0;j<=100;j++){
+      const x=a[0]+(b[0]-a[0])*j/100,z=a[2]+(b[2]-a[2])*j/100
+      assert.equal(inBog(x,z),wet)
+    }
+  }
+})
+
+driveTest('Shortcut bog slows both lanes on tyre contact and releases them on dry ground',async()=>{
+  for(const [enabled,side,index,wheels] of [
+    [false,-32,465,0],[true,85,465,4],[true,-85,465,4],
+    [true,0,462.5,1],[true,0,463,2],[true,0,464,3],[true,0,465,4]
+  ]){
+    await drive(onTrail(3,index,side,112),0,enabled,(p,n,frame)=>{
+      if(!n){
+        assert.equal(p[trapStart+8*bogSlot],trapMesh+(enabled?bogSlot:trapCount+1))
+        assert.equal(audible(p,18),enabled)
+        assert.equal(frame.contact.codes.filter(c=>c===2).length,wheels)
+        assert.equal(frame.cars[0].speed,[112,99,86,73,60][wheels])
+        if(!enabled)return
+      }
+      if(p[31]&4)assert.equal(p[7]&8,0)
+      if(n===52){
+        assert.equal(p[31]&4,0)
+        assert.ok(frame.cars[0].speed>62)
+        return
+      }
+      return 4|64
     })
   }
 })

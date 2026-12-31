@@ -24,10 +24,22 @@ final class Release {
         return new URL("https://github.com/" + REPO + "/releases/download/desktop-" + version + "/" + name);
     }
 
-    static void copy(InputStream input, OutputStream output, long size, String digest,
-                     java.util.function.IntConsumer progress) throws Exception {
+    enum Action { CURRENT, OFFER_DOWNLOAD, DOWNLOAD }
+
+    Action check(long installed, int minimum, boolean manual) throws IOException {
+        if (code < minimum) throw new IOException("Älteres Release als das bekannte Pflichtupdate");
+        if (code <= installed) return Action.CURRENT;
+        return manual ? Action.OFFER_DOWNLOAD : Action.DOWNLOAD;
+    }
+
+    static void validateMetadata(long size, String digest) throws IOException {
         if (size <= 0 || size > 512L*1024*1024 || !digest.matches("sha256:[0-9a-f]{64}"))
             throw new IOException("Ungültige APK-Metadaten");
+    }
+
+    static void copy(InputStream input, OutputStream output, long size, String digest,
+                     java.util.function.IntConsumer progress) throws Exception {
+        validateMetadata(size,digest);
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         byte[] buffer = new byte[65536];
         long count = 0;

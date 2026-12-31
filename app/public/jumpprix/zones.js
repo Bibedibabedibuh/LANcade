@@ -12,6 +12,35 @@ export const zones={
   star:{name:'Star World',map:6,levels:[88,84,86,89,90],extra:['key','yoshi']},
   special:{name:'Special Zone',map:5,levels:[78,79,80,81,76,75,74,73],extra:['dragons','spinCoins']}
 }
+// A submap can contain several zones, and some zones span multiple submaps.
+// Block only the outgoing pad bit at each boundary. Stars are also junctions
+// on local routes, so leave their walking directions alone.
+export function zoneBorders(selected){
+  const blocked={},up=16,down=32,left=64,right=128,warp=0x303
+  function link(a,from,dir,b,to,back){
+    if(selected.includes(a)&&!selected.includes(b))blocked[from]=dir
+    if(selected.includes(b)&&!selected.includes(a))blocked[to]=back
+  }
+  link('island',37,up,'donut',21,down)
+  link('donut',7,up,'vanilla',62,down)
+  link('vanilla',11,right,'twin',12,left)
+  link('vanilla',64,down,'twin',15,left)
+  // Both of these pipe tiles have translevel zero, like every local pipe.
+  link('vanilla','2/10/20',warp,'twin','0/17/7',warp)
+  link('twin',14,right,'forest',66,up)
+  link('forest',32,down,'chocolate',34,up)
+  link('chocolate',26,up,'valley',24,left)
+  link('donut',22,warp,'star',91,warp)
+  link('vanilla',44,warp,'star',83,warp)
+  link('twin',18,warp,'star',82,warp)
+  link('forest',30,warp,'star',87,warp)
+  link('valley',48,warp,'star',92,warp)
+  link('star',85,warp,'special',77,warp)
+  if(!selected.includes('island'))blocked[72]=warp // one-way star to Yoshi's House
+  return blocked
+}
+for(const [zone,area] of Object.entries(zones))if(area.levels)area.blocked=zoneBorders([zone])
+
 export function zoneGoals(zone){
   if(zone==='all')return
   const area=zones[zone]
@@ -55,7 +84,7 @@ export function startZone(r,area){
 }
 
 // Bank 04 owns walking, branching and transitions. Guard closed branches
-// even if a synchronized map has stale directions. Pipes and stars stay usable.
+// even if a synchronized map has stale directions.
 export function zonePad(r,area,mask){
   if(r[0x100]!==14||r[0x13d9]!==3)return mask
   const x=r[0x1f1f],y=r[0x1f21],map=r[0x1f11]
@@ -64,10 +93,11 @@ export function zonePad(r,area,mask){
   if(map===2&&x===8&&y===16||map===3&&x===10&&y===26)mask&=~128
   if(!map&&x===5&&y===10)mask&=~16
   if(!map&&x===5&&y===8)return mask&~0x303
-  if(!area?.levels||!(mask&0x303))return mask
+  if(!area?.levels)return mask
   const tile=(map?1024:0)+(x>>4)*256+(y>>4)*512+(y&15)*16+(x&15)
   const stage=r[0xd000+tile],kind=r[0xc800+tile]
-  if(kind===0x5a||kind===0x5f||kind===0x5b||kind===0x82||stage===40&&area.map===1)return mask
+  mask&=~area.blocked?.[stage||[map,x,y].join('/')]
+  if(!(mask&0x303)||kind===0x5a||kind===0x5f||kind===0x5b||kind===0x82||stage===40&&(area.map===1||area.selected?.includes('island')))return mask
   return area.levels.some(v=>(v[1]??v)===stage)?mask:mask&~0x303
 }
 
@@ -110,6 +140,11 @@ export function zoneStep(game,area,keys){
     r[256]=11
   }
   const walking=r[256]===14&&r[0x13d9]===4
+  // Bank 04 can start a walk without pad input after revealing the next
+  // path. Cancel that pending step only at an outgoing normal exit, after
+  // the map event and completion credit have been processed.
+  if(r[256]===14&&r[0x13d9]===3&&r[0xdd5]===1&&area?.blocked?.[r[0x13bf]]&&
+      [37,7,11,64,14,32,26].includes(r[0x13bf]))r[0xdd5]=0
   // Both the local console and verifier resolve the same validated map input.
   // Native exits and power-ups stay intact. Fast travel only runs on a resting map.
   if(area?.ids&&r[256]===14&&r[0x13d9]===3){

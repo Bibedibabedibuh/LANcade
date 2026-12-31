@@ -5,7 +5,7 @@ import {roomRating} from './room-rating.js'
 // original locations are needed again when a round replaces the lobby.
 const audioSelector={
   brickstorm:'#menu .sound',castle:'#setupSound',dagebaem:'#mixBtn',
-  kart95:'#setupSound',panic:'#menu .sound',thronewars:'#sound',
+  kart95:'#setupSound',panic:'#menu .sound',
   rtminigolf:'#audioOn',triggerfriends:'#sound'
 }
 
@@ -27,7 +27,6 @@ export function roomTools({id,party,t,make,tabs,personal,main,localTools}){
   if(id==='dagebaem')move(document.querySelector('.arena-panel'),personal)
   const map={
     kickring:['.arena','Spielfeld','Pitch'],
-    thronewars:['#field','Aufstellung','Deployment'],
     rohrkrepierer:['.preview','Schauplatz','Battlefield']
   }[id]
   if(map){

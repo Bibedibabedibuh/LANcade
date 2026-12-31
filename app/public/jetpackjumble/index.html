@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jetpack Jumble · LANcade</title>
 <link rel="stylesheet" href="/ui.css">
+<link rel="preload" href="fleet.png" as="image">
+<link rel="preload" href="hazards.png" as="image">
+<link rel="preload" href="pickups.png" as="image">
 <link rel="stylesheet" href="style.css">
 <script defer src="/ui.js"></script>
 <script type="module" src="client.js"></script>
@@ -73,11 +76,13 @@
 <p id="thrustHelp" translate="no"></p>
 <p><b>Windschatten</b> · Folge den türkisfarbenen Pfeilen. Ab Stufe 1 zeigt das Porträt im Windinstrument, wessen Spur du nutzt. Nach 0,3 / 0,7 / 1,2 Sekunden erhältst du beim Verlassen der Spur zunehmend stärkeren Schub. Stufe 3 löst selbst aus. Die Spur lädt fünf Sekunden nach, beim selben Piloten acht.</p>
 <p id="gapHelp" translate="no"></p>
+<p id="arcHelp" translate="no"></p>
 <p><b>Serien</b> · Je zehn Münzen gibt es zwei Sekunden Schub. 20 in Folge aktivieren einen Magneten und verdoppeln Adrenalin für knappe Manöver. 30 laden Adrenalin, 50 geben fünf Extramünzen und Schub. Leere Strecken zählen nicht als Fehler.</p>
 <p><b>Risiko</b> · Fliege außen um Doppelbügel oder durch die goldene Mitte zum Schubring. Knappe Manöver laden 15–25 % Adrenalin, jedes dritte in Folge weitere 30 %. Bei 100 % gibt es Tempo und kurzen Schutz.</p>
 <p><b>Abkürzungen</b> · Laufe über Förderbänder, fliege in blaue Röhren oder durch violette Portale. Gestrichelte Laser werden scharf. In den letzten 15 Sekunden öffnen sich grüne Sprintringe.</p>
 <p>Rote Bügel, Raketen, Laser und Pressen kosten Tempo. Striche warnen vor dem nächsten Schuss. Luftströme versetzen dich. Der Magnet sammelt sieben Sekunden lang, +5 gibt Münzen und das Luftpolster fängt einen Treffer ab.</p>
-<p><b>Fahrzeuge</b> halten bis zum ersten Treffer oder 15 Sekunden. Mit dem Blitzkarren springst du durch Drücken. Die Federbox spannst du durch Halten und springst beim Loslassen. Drücke die Schubtaste beim Luftrochen für Auftrieb und beim Taktbrett zum Wechseln zwischen Boden und Decke.</p>
+<p id="vehicleHelp"></p>
+<p id="dangerHelp"></p>
 <p><b>Party Chaos</b> · Items starten beim Einsammeln. Super Magnet zieht Münzen an, Portal springt 9 m vor, Overdrive gibt geschützten Schub und Ghost Mode macht vier Sekunden unverwundbar. Homing Rocket zielt auf den nächsten Piloten vor dir oder wehrt ohne Ziel einen Treffer ab. Bei „Ziel erfasst“ folgt dir die Rakete noch. Weiche aus, sobald „Höhe wechseln!“ erscheint.</p>
 <p>Coin Rush verdoppelt Münzen, Turbo Time erhöht das Tempo, Rocket Storm feuert Raketen und die Notbeleuchtung verdunkelt die Kulisse. Bei 10 / 25 / 50 / 80 m Rückstand helfen Sammelradius, Overdrive-Chance, Sprintringe und Aufholkapseln.</p>
 <p><b>Classic Race</b> · Keine Party-Items, Ereignisse oder Aufholhilfen. In beiden Modi zählt die Distanz auf den Zentimeter. Achievements werden bei der Siegerehrung ohne Punkte vergeben.</p>

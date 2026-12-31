@@ -44,7 +44,7 @@ async function run(){
   for(const page of [host,guest])await page.frameLocator('#game iframe').locator('#snes[data-engine="wasm"]').waitFor({timeout:30000})
   await host.waitForTimeout(1200)
   assert.deepEqual(errors,[])
-  console.log('PASS Jump Mania · two clients with the embedded world')
+  console.log('PASS Jump Prix · two clients with the embedded world')
 }
 run().catch(e=>{console.error(e.message,JSON.stringify(errors));process.exitCode=1})
  .finally(async()=>{await browser?.close();server.kill()})

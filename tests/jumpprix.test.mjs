@@ -5,7 +5,7 @@ import {createGame} from '../app/games/jumpprix/index.mjs'
 import {readFileSync,existsSync} from 'node:fs'
 import {loadPack} from '../app/games/jumpprix/pack.mjs'
 
-test('Jump Mania rejects mismatched game data and has no racing fallback',()=>{
+test('Jump Prix rejects mismatched game data and has no racing fallback',()=>{
   const asset=name=>readFileSync(new URL('../app/jumpprix-pack/'+name,import.meta.url))
   for(const path of ['public/jumpprix/race','games/jumpprix/race.mjs','games/jumpprix/race-room.mjs','public/jumpprix/tracks.js'])
     assert.equal(existsSync(new URL('../app/'+path,import.meta.url)),false,path)

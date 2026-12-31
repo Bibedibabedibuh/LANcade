@@ -59,8 +59,7 @@ async function run(){
  const addBot=async(level,i=0)=>{
   await h.locator('[data-bot-action=add]').click()
   const row=h.locator('#roster .player:has(select[data-bot])').nth(i)
-  await row.locator('.room-seat-toggle').click()
-  const field=row.locator('select[data-bot]')
+  const field=row.locator('select.room-skill[data-bot]')
   await field.selectOption(level)
   await field.locator('option[value="'+level+'"]:checked').waitFor({state:'attached'})
  }
@@ -73,7 +72,7 @@ async function run(){
    Object.hasOwn(keys.padLayout('bugbusters'),'split'),keys.codes('bugbusters','hold'),keys.padLayout('bugbusters').hold]
  }),[null,'drop',false,['ShiftLeft','ShiftRight'],[2]])
  const checkTips=async room=>{
-  const info=room.locator('#modeInfo'),hint=room.locator('#lc-hint')
+  const hint=room.locator('#lc-hint')
   const field=room.locator('#ghost')
   const tip=await field.getAttribute('aria-description')
   assert.ok(tip?.length>30)
@@ -82,14 +81,18 @@ async function run(){
   await room.locator('.room-settings-title').hover()
   await room.locator('#shell').press('Tab')
   await hint.filter({hasText:tip}).waitFor()
-  await info.hover()
-  await hint.waitFor()
-  const all=await hint.textContent()
-  const modes=await room.locator('#mode option').evaluateAll(options=>options.map(o=>[o.textContent,o.title]))
+  const modes=await room.locator('#mode option').evaluateAll(options=>options.map(o=>[o.textContent,o.dataset.tip]))
   assert.equal(modes.length,9)
-  for(const [name,tip] of modes)assert.ok(tip.length>15&&all.includes(name+' – '+tip),name)
+  await room.locator('[aria-controls="room-page-help"]').click()
+  const rows=room.locator('.room-mode-row')
+  assert.equal(await rows.count(),modes.length)
+  for(const [i,[name,tip]] of modes.entries()){
+    assert.ok(tip.length>15&&(await rows.nth(i).textContent()).includes(name),name)
+    assert.equal(await rows.nth(i).locator('p').textContent(),tip)
+  }
+  await room.locator('[aria-controls="room-page-0"]').click()
   await room.locator('#mode').hover({force:true})
-  const selected=await room.locator('#mode option:checked').getAttribute('title')
+  const selected=await room.locator('#mode option:checked').getAttribute('data-tip')
   await hint.filter({hasText:selected}).waitFor()
   await room.locator('.room-settings-title').hover()
  }

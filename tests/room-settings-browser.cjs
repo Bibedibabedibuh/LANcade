@@ -128,9 +128,21 @@ async function cableClash(host,guest,viewer){
   await g.locator('.room-lobby-link').click()
   assert(await g.locator('.room-lobby-title').evaluate(heading=>heading===document.activeElement))
   await g.locator('.room-tab').getByText('Help',{exact:true}).click()
-  assert.deepEqual(await g.locator('.room-quick-guide h3').allTextContents(),['Your goal','How to play','How to win'])
+  assert.deepEqual(await g.locator('.room-quick-guide h3').allTextContents(),['How to play','Win conditions'])
+  await g.locator('.room-mode-row[aria-current] .room-mode-active').filter({hasText:'✓ Active'}).waitFor()
   await g.locator('[data-topic=options]>summary').click()
   await g.locator('.room-help dt').getByText('Round length',{exact:true}).waitFor()
+  await w.locator('[aria-controls="room-page-help"]').click()
+  for(const key of ['combined','length']){
+    await h.locator('#mode').selectOption(key)
+    for(const frame of [g,w]){
+      await frame.locator('.room-mode-row[aria-current][data-mode-key='+key+']').waitFor()
+      assert.equal(await frame.locator('.room-mode-row[aria-current]').count(),1)
+      assert.equal(await frame.locator('.room-mode-overview :is(button,input,select)').count(),0)
+    }
+    assert.ok(await g.locator('[data-topic=options]').evaluate(d=>d.open))
+  }
+  await w.locator('.room-tab').first().click()
   await g.locator('.room-tab').first().click()
   await h.locator('#maps label:has(input[value=infinity])').click()
   await g.locator('#maps input[value=infinity]:checked').waitFor({state:'attached'})
@@ -369,23 +381,6 @@ async function aimGott(host){
 }
 
 async function clientColumns(host,guest){
-  const h=await enter(host,'thronewars')
-  const g=await enter(guest,'thronewars')
-  assert(await g.locator('.room-settings-pane #duration').isDisabled())
-  assert(await g.locator('.room-lobby [data-bot-action=add]').isHidden())
-  assert(await h.locator('.room-lobby [data-bot-action=add]').isEnabled())
-  const hostRace=h.locator('.room-choice #playerRace')
-  const guestRace=g.locator('.room-choice #playerRace')
-  assert(await hostRace.isEnabled())
-  assert(await guestRace.isEnabled())
-  const original=await guestRace.inputValue()
-  const changed=original==='0'?'1':'0'
-  await guestRace.selectOption(changed)
-  await h.locator('.room-lobby .seat').filter({hasText:'Mika'}).locator('select[data-key=race]')
-    .locator('option:checked[value="'+changed+'"]').waitFor({state:'attached'})
-  await leave(guest)
-  await leave(host)
-
   const golfHost=await enter(host,'rtminigolf')
   const golfGuest=await enter(guest,'rtminigolf')
   const seconds=golfGuest.locator('.room-settings-pane #seconds')

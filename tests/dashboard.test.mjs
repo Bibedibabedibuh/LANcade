@@ -180,7 +180,7 @@ test('party uses PartySeries awards, zero points, late join, repeated game and s
 })
 test('a late receipt never clears a newer revision, reconnects stay bound to the event',async t=>{
   const {api,people,request,restart}=await setup(t)
-  const r=api.begin(['thronewars'],people,null)
+  const r=api.begin(['castle'],people,null)
   r.start()
   let resolve
   api.request=s=>new Promise(done=>{resolve=()=>done(ack(s))})

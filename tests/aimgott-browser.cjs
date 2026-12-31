@@ -594,9 +594,13 @@ async function teamRun(phone){
     }
   })
   await game.locator('.room-tab').first().click()
-  await game.locator('#room-page-0 #teamToggle + #teamInfo').waitFor()
-  await phone.locator('#room-page-0 #teamInfo').waitFor()
+  for(const f of [game,phone]){
+    await f.locator('[aria-controls="room-page-help"]').click()
+    await f.locator('details[data-topic=mode]:not([open])>summary').click()
+  }
+  await phone.locator('#room-page-help #teamInfo').waitFor()
   assert.match(await game.locator('#teamInfo').innerText(),/Punkte zählen gemeinsam/)
+  for(const f of [game,phone])await f.locator('[aria-controls="room-page-0"]').click()
   await game.locator('#teams').check()
   await wait(()=>state.teams&&other.teams,'team switch')
   assert.ok(await phone.locator('#teams').isDisabled())

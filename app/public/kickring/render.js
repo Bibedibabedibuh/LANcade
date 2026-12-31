@@ -3,6 +3,11 @@ import {teamPortraits,imageFor} from './portraits.js'
 import {athlete} from './players.js'
 
 let faces=[]
+export function ballCamera(){
+ const b=scene.balls?.find(b=>b[2]>=0)??scene.balls?.[0]
+ if(!b||scene.goal||!W||!H)return
+ return {canvas,x:(X0+b[0]*R)/W,y:(Y0+b[1]*R*Y)/H,fraction:.39,title:'Ballkamera'}
+}
 const stands=new Image()
 stands.onload=()=>{cache=''}
 stands.src='./stands.webp'

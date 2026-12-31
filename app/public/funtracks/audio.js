@@ -1,4 +1,5 @@
 import {main,position,sectors,hazardNodes,traffic,slideStart,springStart,mobileCount} from './alpine.js'
+import {trapOffset,trapMesh,boards,crossings} from './alpine-traps.js'
 
 // Overlap the two ends of the original engine cycle. The last sample then
 // leads directly into the first unblended sample, at every playback rate.
@@ -192,10 +193,21 @@ export function raceAudio(){
   }
   function sample(id,volume,pan=0,hz=0){
     const stamp=generation
+    // Keep the dry attack for wood and snow impacts. The scenery samples
+    // run for several seconds and would mask the next warning at race speed.
+    const plank=course===7&&id===165
+    const tail=plank?(hz<11000?.18:.39):course===7&&id===69?.48:0
     buffer('fx/'+id).then(fx=>{
       if(closed||stamp!==generation||model<0)return
       const speed=hz?Math.max(.35,Math.min(3,hz/fx.rate)):1
-      oneShots.add(play(fx.clip,false,volume,{...fx,pan,speed}))
+      // The first distinct knock starts about 4,500 samples into KLUNK.
+      const offset=plank?4160/fx.rate:0
+      const voice=play(fx.clip,false,plank?volume*1.5:volume,{...fx,pan,speed,offset})
+      if(tail){
+        voice.gain.gain.setTargetAtTime(0,ctx.currentTime+tail,.042)
+        voice.src.stop(ctx.currentTime+tail+.22)
+      }
+      oneShots.add(voice)
     }).catch(report)
   }
   function roll(key,id,volume,pan,speed,hz=0,elapsed=0){
@@ -290,6 +302,15 @@ export function raceAudio(){
       }
       const [wx,,wz]=position(main[39],600)
       near('cascade',84,wx,wz,1430,.29,11000)
+      if(poses[n+31]&4&&velocity>3)roll('bog',2,.18*Math.min(1,velocity/32),0,1,12500+velocity*110)
+      for(const [i,{snow,delay}] of crossings.entries()){
+        if(snow&&delay)continue
+        const k=(5*players.length+trapOffset+boards+i)*8
+        if(poses[k]!==trapMesh+boards+i)continue
+        const warning=poses[k+7]<0
+        if(snow)near('powder',144,poses[k+1],poses[k+3],1260,warning?.24:.41,12300)
+        else near('log'+i,151,poses[k+1],poses[k+3],1010,warning?.13:.23,warning?8200:11300)
+      }
       if(poses[start+16]>=0)near('bell',87,poses[start+17],poses[start+19],1230,.21,11000)
       for(let j=slideStart;j<mobileCount;j++){
         const k=start+j*8,ms=poses[k+7]
@@ -392,7 +413,7 @@ export function raceAudio(){
       if(id>=0){
         followed=undefined
         buffer(stage===7?'sound/6':'fx/'+(52+id)).catch(report)
-        for(const sound of [...(stage===4||stage===7?[144]:stage===0?[80,81,82]:stage===1?[98,104]:[]),32,33,35,36,37,38,39,40,41,48,64,65,67])buffer('fx/'+sound).catch(report)
+        for(const sound of [...(stage===7?[2,18,69,144,151,165]:stage===4?[144]:stage===0?[80,81,82]:stage===1?[98,104]:[]),32,33,35,36,37,38,39,40,41,48,64,65,67])buffer('fx/'+sound).catch(report)
         buffer('engine/'+id).then(({parts,info})=>{
           if(closed||model!==id||engine.length)return
           table=info

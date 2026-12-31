@@ -14,6 +14,8 @@ Diese Vorschläge sind Ideen für Spieltests. Die Zahlen sind Startwerte für de
 
 Die KI steuert über die normalen Tasten. Bei identischem Fahrer, Zustand und gleichen Eingaben gelten dieselben Regeln für Tempo, Schlupf, Rampen, Wandkontakte, Abstürze und Bergung. Das gilt auch bei ausgewähltem SNES-Regelpaket. Der separate Referenz-Core behält seine eigenen CPU-Abläufe.
 
+Die Raumleitung stellt unter **Spieler** für jeden Bot **Leicht**, **Mittel** oder **Schwer** ein. Der erste Bot startet auf Mittel. Weitere Bots übernehmen die zuletzt gewählte Stufe des vorherigen Bots. Bei einem Karttausch oder einer neuen Startaufstellung im Cup bleibt die Stufe beim Bot. Im Zeitfahren gibt es keine Bots.
+
 | Bot-Stärke | Reaktion ab Warnung | Umgang mit der Münzlinie |
 | --- | --- | --- |
 | Leicht | 24 Schritte, etwa 400 ms | Nimmt gut erreichbare Linien bei niedrigem Münzstand. |

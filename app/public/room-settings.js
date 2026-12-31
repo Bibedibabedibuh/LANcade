@@ -4,6 +4,7 @@ import {chaosOptions} from './brickstorm/chaos-options.js'
 // supplied by the game's own controls, including dynamically populated lists.
 // Keep the default values independent of the current room and its leader.
 export const nativePresets={
+  chaosconquer:{fields:{battleMode:'ffa',teamCount:'2',rotate:false,minutes:'8',landscape:'desert',dayNight:false,weather:false}},
   galopp:{fields:{course:'classic'}},
   bugbusters:{fields:{mode:'sprint',bugs:'15',speed:'650',seconds:'120',wins:'1',hold:false,four:false,repeat:false}},
   brickstorm:{
@@ -26,12 +27,13 @@ export const nativePresets={
     size:['#size','value','1'],ballCount:['#ballCount','value','1'],obstacles:['#obstacles','value','0'],
     minutes:['#minutes','value','120'],stunMs:['#stunMs','value','820'],goalMs:['#goalMs','value','2050']
   }},
+  kronenkrawall:{fields:{mode:'crown',minutes:'30',theme:'0',wealth:'1',speed:'1',protect:'1',magic:true,heroes:true,assist:true,events:true}},
+  vectorfall:{fields:{mode:party=>!party.session&&document.querySelectorAll('#roster>.seat').length===1?'solo':'standard',sector:'-1',tempo:'100',protect:'15',events:true,repeat:false}},
   funtracks:{fields:{raceMode:'solo',sprintMinutes:'5',track:'0',daylight:'original',mirror:false,weather:false,obstacles:true}},
   motocross:{fields:{raceMode:'classic',trackDesign:'alpine'}},
   panic:{groups:{modes:['#modes','mode','time']},fields:{speed:'1',gameLevel:'1'}},
   rohrkrepierer:{fields:{variant:'0',teams:'2',map:'0',duration:'180',wind:'5',bounty:'2',tiebreak:false}},
   rtminigolf:{fields:{tour:'0',scoreMode:'strokes',contacts:true,seconds:'80'}},
-  thronewars:{fields:{duration:'720',land:'0',gore:'0',grouped:'1'}},
   toyboxtnt:{fields:{mode:party=>party.session?'classic':'revenge',switches:true}},
   triggerfriends:{fields:{
     mode:'3',winTarget:'5',roundTime:'90',buyTime:'10',switchAt:'4',fuse:'35',plantTime:'3',defuseTime:'8',

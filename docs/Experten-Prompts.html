@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LANcade · Experten-Prompts</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0c101b;--panel:#151c2d;--line:#313c52;--ink:#f2f5ff;--muted:#b3bed4;--accent:#66edce}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",sans-serif}
+main{width:min(1150px,94%);margin:32px auto}
+header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.logo,.tag,label,small{font:700 12px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:1.4px;color:var(--accent)}
+.logo{font-size:19px;color:var(--ink);letter-spacing:1px}
+.logo span{color:var(--accent)}
+.tag{border:1px solid var(--line);border-radius:24px;padding:5px 13px}
+h1{font-size:clamp(29px,4vw,47px);letter-spacing:-.04em;margin:28px 0 2px;line-height:1.2}
+p{margin:6px 0;color:var(--muted)}
+.grid{display:grid;grid-template-columns:310px minmax(0,1fr);gap:22px;margin-top:27px}
+aside,section{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:21px;min-width:0}
+button,select{font:600 15px "Segoe UI",sans-serif;color:var(--ink);cursor:pointer;padding:11px 15px;background:#1f293f;border:1px solid #40506b;border-radius:9px}
+select{display:block;width:100%;margin:8px 0}
+#code{font:14px Consolas,monospace;color:var(--muted);margin:11px 0 24px}
+nav{display:grid;gap:5px;margin:9px 0 0}
+nav button{text-align:left;background:transparent;border:1px solid transparent;width:100%}
+nav button span{display:inline-block;width:34px;color:var(--muted);font:13px Consolas,monospace}
+nav button[aria-pressed=true]{background:#143737;border-color:#3fae98;color:var(--accent)}
+nav button[aria-pressed=true] span{color:var(--accent)}
+button:hover,select:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid #ffca79;outline-offset:3px}
+#copy{background:var(--accent);border-color:transparent;color:#071b1c}
+#copy:hover{background:#a1fbe8}
+h2{font-size:23px;margin:4px 0}
+#summary{font-size:15px;margin-bottom:16px}
+textarea{width:100%;height:clamp(320px,47vh,710px);resize:vertical;display:block;font:15px/1.64 "Segoe UI",sans-serif;padding:18px;border:1px solid var(--line);border-radius:10px;background:#0e1422;color:#e3eaf8;scrollbar-color:#50617f #11192b}
+.actions{display:flex;gap:9px;flex-wrap:wrap}
+#result{color:var(--accent);font-size:14px}
+footer{color:var(--muted);font-size:14px;margin:15px 0}
+#count{font-size:13px;color:var(--muted)}
+@media(max-width:850px){.grid{grid-template-columns:1fr;gap:12px}nav{grid-template-columns:repeat(2,minmax(0,1fr))}nav button{padding:9px;font-size:14px}nav button span{width:25px}aside,section{padding:14px}#code{margin:6px 0 14px}main{margin:16px auto}nav button:first-child{grid-column:1/-1}}
+@media(max-width:400px){nav button span{display:none}.tag{font-size:10px}textarea{padding:10px}}
+</style>
+<main>
+<header><div class="logo"><span>LAN</span>cade / Spielentwicklung</div><div class="tag">22 Spiele · 154 Prompts</div></header>
+<h1>Experten-Prompts</h1>
+<p>Spiel und Auftrag wählen, Prompt kopieren und im zugehörigen Spielchat einfügen.</p>
+<div class="grid">
+<aside>
+<label for="game">01 &nbsp; Spiel auswählen</label>
+<select id="game"></select>
+<div id="code"></div>
+<small>02 &nbsp; Auftrag wählen</small>
+<nav aria-label="Prüfauftrag"></nav>
+</aside>
+<section aria-label="Kopierfertiger Prompt">
+<div class="row"><small id="category"></small><span id="count"></span></div>
+<h2 id="heading"></h2>
+<p id="summary"></p>
+<div class="row" style="margin-bottom:13px"><div class="actions"><button id="copy">Prompt kopieren</button><button id="save">Als .md speichern</button></div><span id="result" role="status"></span></div>
+<textarea readonly spellcheck="false" aria-label="Vollständiger Auftrag"></textarea>
+</section>
+</div>
+<footer>Der Masterprompt umfasst alle sechs Fachgebiete. Für einen gezielten Durchlauf wähle eine einzelne Rolle.</footer>
+</main>
+
+<script id="catalog">
+const roles = [
+{
+  id:'netzwerk', name:'Netzwerk', role:'Netzwerkentwickler für Echtzeit-Mehrspieler',
+  lead:'Kommen dieselben Aktionen bei Host und Gästen zur selben Wertung?',
+  proof:'Zeitverlauf · Latenz · Zustandsvergleich',
+  brief:`1. Verfolge eine konkrete Aktion vom Eingabegerät über Nachricht, Zuständigkeit und Simulation bis zur Anzeige und Endwertung. Benenne Takt, Zeitbasis, Reihenfolge, Datenmenge und den Zustand, der bei Konflikten gilt. Unterscheide Raumleitung, Server und lokale Vorhersage.
+2. Spiele mit Host und mindestens zwei unabhängigen Clients, soweit zulässig. Vergleiche einen lokalen Referenzlauf mit kontrollierter Verzögerung, schwankender Laufzeit und kurzer Trennung. Notiere eingestellte und gemessene Zeiten getrennt. Prüfe Last bei voller Belegung, späten Beitritt, Wiederkehr und Rundenwechsel gemäß Spielregeln. Bots ersetzen keine Netzwerkverbindungen.
+3. Protokolliere dieselbe Aktions-ID oder einen gleichwertigen Bezug an Sender, Simulation und Empfängern. Vergleiche am gleichen Tick nur gemeinsam sichtbare Daten. Prüfe fehlende, doppelte und veraltete Aktionen, blockierte Sendewarteschlangen und das Ergebnis nach der Erholung. Beachte die Reihenfolge von WebSocket-Nachrichten. Beschreibe simulierte Störungen transportgerecht.
+4. Behebe die nachgewiesene Ursache möglichst im Spielmodul. Bewahre Protokollkompatibilität, Berechtigungen und verborgene Informationen. Prüfe Gegenfälle mit normaler Verbindung und nach Revanche.`,
+  evidence:'Zeige je Netzprofil die Stichprobe, Median und p95 der Eingabe bis zur Bestätigung in ms, Abweichungen pro Runde und Zeit bis zum Gleichstand der Zustände. Lege für den schlimmsten Fall eine kurze Ereignisfolge mit relativen Zeiten bei. Trenne Renderverzug von Netzverzug.',
+  ideas:'Gib für jede Idee die erwartete Wirkung auf Latenz, Bandbreite oder Wiederanlauf und die Kosten für Host und Gäste an.'
+},
+{
+  id:'balancing', name:'Balancing', role:'Game-Designer für Fairness und Spielökonomie',
+  lead:'Welche Entscheidung lohnt sich zu oft, und für wen?',
+  proof:'Gepaarte Versuche · Verteilungen · Gegenprobe',
+  brief:`1. Leite pro Modus das eigentliche Ziel aus Siegbedingung, Wertung und dokumentierter Absicht ab. Zeichne die Wirkungskette von Startvorteilen, Geschick, Zufall, Ressourcen, Belohnungen, Rückstand und Aufholmechaniken nach. Formuliere eine prüfbare Vermutung und eine mögliche Gegenursache.
+2. Vergleiche möglichst identische Partien mit vertauschten Seiten, Startplätzen oder Strategien. Verwende dieselben Seeds und Eingabefolgen, soweit sinnvoll. Trenne Spielerzahlen, Bot-Stufen, Regelvarianten und Leistungsniveaus. Begründe die Stichprobengröße und prüfe weitere, bislang unbenutzte Seeds. Kennzeichne Bot-Ergebnisse als Simulation.
+3. Miss zum Spiel passende Größen wie Sieganteil, Punkte je Aktion, Zeit bis zur Entscheidung, Streuung der Rundenlänge und Chancen nach Rückstand. Berücksichtige geteilte Plätze und Mehrspielerfelder. Prüfe, ob die Abweichung durch KI, Eingabe, Karte oder Regel entsteht. Erzwinge keine pauschale 50-Prozent-Quote.
+4. Korrigiere belegte Fehlanreize oder Regelfehler in kleinen Schritten. Ändere pro Versuch möglichst einen Einfluss, protokolliere alte und neue Werte und prüfe Nebenwirkungen auf Anfänger, Könner und alternative Strategien. Bewahre gewollte Asymmetrie und Spieltempo.`,
+  evidence:'Zeige eine Tabelle je relevanter Gruppe mit Versuchszahl, Kennzahl, Streuung oder Unsicherheitsintervall, Differenz und Kontrolllauf. Nenne Parameter, Einheit und Fundstelle. Erkläre, was erst ein menschlicher Spieltest klären kann.',
+  ideas:'Formuliere pro Idee die gewünschte Verhaltensänderung, wer davon profitiert, eine mögliche Gegenstrategie und ein Abbruchkriterium für den Versuch.'
+},
+{
+  id:'ux-hud', name:'UX & HUD', role:'UX-Designer für Bedienung, Barrierearmut und Spielanzeigen',
+  lead:'Erkenne ich unter Zeitdruck, was passiert und was ich tun kann?',
+  proof:'Bildpaare · Bedienwege · Grenzfälle',
+  brief:`1. Spiele den Weg von der ersten Spieloption bis zur Revanche aus Sicht von Host, Gast und gegebenenfalls Zuschauer durch. Benenne je Phase die wichtigste Frage des Spielers. Prüfe, wie er eigene Figur, Ziel, Gefahr, verfügbare Aktion und Grund für das Ergebnis erkennt.
+2. Prüfe ruhige und hektische Szenen mit langen Namen, maximaler Belegung, großen Zahlen und unterstützten Sprachen. Teste z. B. 1280 × 720, 1920 × 1080 und bei Handheld-Unterstützung ein kleines Querformat. Dokumentiere Fenstergröße, Skalierung und echte oder emulierte Eingabe. Achte auf beschnittene Inhalte, Spielfeldverdeckung, Kontrast, Farbabhängigkeit und überlagerte Meldungen.
+3. Gehe die unterstützten Wege mit Tastatur, Maus, neu belegtem Gamepad und gegebenenfalls Touch durch. Prüfe Fokus nach Dialogen, Zurück, Halten, Loslassen, Eingabewechsel, Hinweise auf tatsächliche Belegung und die Reaktion bei nicht erlaubten Aktionen.
+4. Behebe nachgewiesene Hürden durch Priorisierung, präzisere Texte, Position, Abstände und zeitgerechtes Feedback. Erhalte die vorhandene Gestaltung, Übersetzungen und gemeinsamen Bedienelemente. Prüfe alle betroffenen Zustände erneut, auch nach Größenwechsel.`,
+  evidence:'Zeige beschriftete Vorher-nachher-Bildpaare derselben Szene in der kritischsten und einer zweiten Größe. Markiere den konkreten Bereich im Begleittext. Ergänze einen Bedienweg mit Schritten, Fokusfolge oder gemessener Überlappung. Trenne eigene Beobachtung von Nutzertestdaten.',
+  ideas:'Beschreibe pro Idee die konkrete Spielerfrage, den kürzeren oder verständlicheren Bedienweg und einen kurzen Test mit einer unvorbereiteten Person.'
+},
+{
+  id:'qa', name:'QA', role:'QA-Engineer für reproduzierbare Spielfehler und Regressionstests',
+  lead:'Welcher Ablauf bricht eine Regel und wie bleibt er dauerhaft abgesichert?',
+  proof:'Reproduktion · Test vorher und nachher · Abdeckung',
+  brief:`1. Modelliere die erlaubten Zustandswechsel vom Beitritt über Konfiguration, Start und Runde bis Ergebnis, Revanche und Verlassen. Leite überprüfbare Regeln ab, etwa genau eine Wertung pro Runde. Ordne vorhandene Tests zu und priorisiere Lücken nach Auswirkung und Eintrittswahrscheinlichkeit.
+2. Baue eine kompakte Testmatrix aus zulässiger Mindest- und Höchstbelegung, Modi, Teams, Bots, Rollen, Eingaben und Plattformen. Kombiniere relevante Paare. Prüfe Grenzwerte knapp davor, genau darauf und danach sowie gleichzeitige Aktionen, Abbruch, Rückkehr, Unentschieden und mehrere Folgerunden.
+3. Reproduziere den folgenreichsten Fehler mit möglichst wenigen Schritten. Sichere Umgebung, Seed, Eingaben, Soll, Ist, Häufigkeit und Logs. Ergänze, wo möglich, zuerst einen automatischen Test, der aus dem richtigen Grund fehlschlägt. Nutze kontrollierbare Zeit und echte Zustandsprüfungen statt pauschaler Wartezeiten.
+4. Behebe die Ursache, wiederhole den identischen Test, dann benachbarte Fälle und einen vollständigen Spielablauf. Unterscheide bestehende Fehler, neue Regressionen, sporadische Ausfälle und Umgebungsprobleme. Schwäche keine Prüfungen ab und maskiere Fehler nicht durch Wiederholungen.`,
+  evidence:'Zeige pro Fehler minimale Schritte, erwartetes und tatsächliches Ergebnis sowie die Testausgabe vor und nach der Korrektur. Liste ausgeführte Befehle mit bestanden, fehlgeschlagen, übersprungen oder blockiert. Gib bei sporadischen Fehlern Ausfälle je Wiederholungszahl an.',
+  ideas:'Priorisiere zusätzliche Tests, Diagnosehilfen oder reproduzierbare Testdaten danach, welches bislang unentdeckte Risiko sie abdecken.'
+},
+{
+  id:'leveldesign', name:'Leveldesign', role:'Leveldesigner für Raum, Lernkurve und Spielrhythmus',
+  lead:'Wo entstehen echte Entscheidungen, wo fehlen faire Auswege?',
+  proof:'Wege oder Phasen · Erreichbarkeit · Testläufe',
+  brief:`1. Bestimme die passende Gestaltungseinheit des Spiels. Nutze Karte, Strecke, Bahn oder Arena, bei Puzzles Startfeld und Nachschub, bei abstrakten Spielen Phasen, Signale und Zeitfenster. Beschreibe Einstieg, erste Entscheidung, Druckspitzen, Erholung und Finale. Erfasse Varianten, Generatoren und Ausnahmen.
+2. Leite aus den tatsächlichen Bewegungs-, Kamera-, Kollisions- oder Zugregeln ab, was ein Spieler sehen und rechtzeitig erreichen kann. Vergleiche sichere und riskante Optionen, beide Seiten, ungünstige Starts und Chancen nach einem Fehler. Prüfe Abkürzungen, Sackgassen, erzwungenen Schaden oder unlösbare Zustände, soweit passend.
+3. Prüfe repräsentative einfache, typische und schwierige Situationen mit verschiedenen Belegungen. Teste generierte Inhalte über dokumentierte Seeds und Extremfälle. Verifiziere auffällige Fälle im spielbaren Client. Unterscheide eine schwierige Stelle von einem unfairen Zwang.
+4. Korrigiere belegte Problemstellen lokal, etwa über Abstände, Platzierung, Sichtachsen, Erzeugungsregeln oder Vorwarnzeit. Erhalte Charakter, Varianten, bestehende Datenformate und gewollte Herausforderungen. Prüfe angrenzende Stellen und erneute Generierung.`,
+  evidence:'Zeige dieselbe Stelle vorher und nachher als markiertes Bild, maßstäbliche Skizze, Feldraster oder Phasenfolge. Nenne Position oder Seed, Zeitfenster, realisierbare Optionen und Erfolgs- oder Ausfallrate mit Anzahl der Versuche. Kennzeichne Schemazeichnungen.',
+  ideas:'Skizziere je Idee einen konkreten Abschnitt oder eine Regelvariante, die neue Entscheidung, den Schwierigkeitsverlauf und ein kleines spielbares Experiment.'
+},
+{
+  id:'art-direction', name:'Art-Direction', role:'Art Director für Spielgrafik, Bewegung und visuelle Identität',
+  lead:'Bleiben Spielfiguren, Gefahren und Treffer im eigenen Stil lesbar?',
+  proof:'Szenenvergleich · Detailausschnitt · Renderkosten',
+  brief:`1. Untersuche die tatsächlich gerenderten Szenen und verwendeten Assets. Leite aus drei charakteristischen Motiven die Bildsprache ab. Beschreibe Palette, Helligkeitsverteilung, Silhouetten, Maßstab, Perspektive, Kanten, Licht, Material, Schrift und Bewegung nur so weit, wie sie diese Identität prägen.
+2. Vergleiche ruhiges Spiel, stärkste Aktionsdichte und einen Übergang. Prüfe in Originalgröße, verkleinert und in Graustufen, ob eigene Figur, Gegner, Gefahr, interaktive Elemente und Kulisse getrennt bleiben. Untersuche Animationen in aufeinanderfolgenden Frames auf Flackern, verdeckte Warnzeichen, Trefferzeitpunkt und unpassende Dauer.
+3. Unterscheide Stilbruch, technische Darstellungsfehler und bewusste Überzeichnung. Suche die Ursache in Quelle, Atlas, Skalierung, Filter, Kamera, Ebenen oder Effektbudget. Prüfe relevante Grafikmodi und schwächere Zielgeräte, soweit verfügbar.
+4. Behebe belegte Probleme gezielt an der Quelle. Erhalte den visuellen Charakter, Spielregeln, Trefferflächen und Lesbarkeit der Anzeigen. Nutze eigene oder freigegebene Ressourcen und bewahre Originalquellen. Prüfe geänderte Effekte in Bewegung und kontrolliere Kosten für Bildzeit und Speicher.`,
+  evidence:'Zeige paarweise echte Spielbilder bei identischer Kamera und Phase, mindestens eine Gesamtansicht und einen Detailausschnitt. Bei Bewegung ergänze eine kurze Bildfolge mit Zeitbezug. Erläutere Blickführung und messbare Renderkosten am selben Gerät. Kennzeichne Entwürfe klar.',
+  ideas:'Leite aus dem Bestand drei konkrete Gestaltungsregeln ab. Beschreibe pro Idee Motiv, gewünschte Bildwirkung, betroffene Assets, Aufwand und einen sichtbaren Abnahmetest.'
+}
+];
+
+// Pro Spiel folgen auf Kennung, Titel und Prüfpfade die sechs Aufträge in der Reihenfolge von roles.
+const games = [
+['aimgott','Aim Gott','docs/Aim-Gott.md, tests/aimgott-camera.test.mjs, tests/aimgott-browser.cjs',
+'Vergleiche bei bewegter Scheibe den angezeigten Zielpunkt, die Schusszeit und das gewertete Trefferereignis, auch beim Waffenwechsel.',
+'Vergleiche Trefferpunkte pro Sekunde nach Waffe, Zieltempo und Bot-Stufe. Trenne stationäre von bewegten Zielen und kontrolliere die Eingabeart.',
+'Kontrolliere Fadenkreuz, Zoom, Trefferbestätigung und Rückkehr nach Freigabe der Maus. Bleibt die Zielmitte beim Umschalten stabil?',
+'Schieße unmittelbar vor und nach Ende der Zielphase. Wechsle Zoom und Fokus bei gehaltenem Feuer und prüfe auf nachlaufende Schüsse.',
+'Vermesse Zielbahnen und Sichtdauer an Deckungen sowie Bildrändern. Prüfe, ob jede gewertete Scheibe lange genug sichtbar und erreichbar ist.',
+'Vergleiche die Scheibenkontur vor hellen und dunklen Kulissen. Prüfe, ob Mündungsfeuer und Trefferzeichen das nächste Ziel verdecken.'],
+['brickstorm','Brickstorm','tests/brickstorm.test.mjs, tests/brickstorm-lan.cjs, tests/brickstorm-browser.cjs',
+'Verfolge das Einrasten eines Steins mit gleichzeitigem Angriff und Reihenabbau bis zu den Feldansichten der Gegner.',
+'Isoliere Fever, Goldrausch und Letzte Chance mit identischen Steinfolgen. Prüfe Multiplikatorgrenzen und den Nutzen absichtlich hoher Stapel.',
+'Prüfe, ob Vorschau, eigene Stapelhöhe, Angriffswarnung und verbleibende Zeit der Letzten Chance während einer Kette sichtbar bleiben.',
+'Kombiniere Fever und Goldrausch beim letzten Abräumen. Prüfe Punkte, Überlauf, Bot-Vorspulen und normales Tempo nach Neustart.',
+'Untersuche Startfelder, feste Böden und Störreihen. Vergleiche verfügbare Ablagen und Fluchtmöglichkeiten vor kritischer Stapelhöhe.',
+'Prüfe die Trennung von aktivem Stein, belegten Zellen und Arena bei gleichzeitigem Fever-Rahmen und Abräumeffekt.'],
+['bugbusters','Pixel Plague','docs/Pixel-Plague-Spielgefuehl.md, tests/bugbusters-balance.mjs, tests/bugbusters-lan.test.mjs',
+'Verfolge beim Hot Swap die letzte Eingabe vor und die erste nach der Feldübergabe. Vergleiche Feldbesitz, fallendes Paar und Vorschau.',
+'Vergleiche mit gleichen Farbfolgen die benötigten Züge je Startlayout. Untersuche im Koop, ob eine Position überproportional oft blockiert wird.',
+'Prüfe, wie man in Shared Memory das eigene Paar erkennt und nach Hot Swap das neue Feld und die nächste Aktion findet.',
+'Löse beim Wechsel eine Kette auf dem letzten belegten Feld aus. Prüfe Gruppenabschluss und Zuordnung der Eingaben bei gleichzeitiger Übergabe.',
+'Analysiere Farbinseln, eingeschlossene Ziele und frühe Zugmöglichkeiten je Layout. Prüfe Übergänge über Spielergrenzen im gemeinsamen Feld.',
+'Unterscheide Viren, Paarhälften und leere Zellen auch ohne Farbinformation. Prüfe Konturen an der Grenze zweier Spielbereiche.'],
+['cableclash','Cable Clash','docs/Cable-Clash-Balancing.md, tests/cableclash-balance.mjs, tests/cableclash-lan.cjs',
+'Verfolge zwei schnell aufeinanderfolgende Kurven bis zum jeweiligen Simulationsschritt. Prüfe zeitgleiche Kopfkollisionen und Wiedereinstieg.',
+'Vergleiche Risiko und Ertrag von Chip, Kabelrolle und Goldstecker je Siegbedingung. Prüfe die Auswirkung eines späten Crashs.',
+'Prüfe, ob Kopf, kommende Fahrtrichtung, Crashstelle und aktuell gewertete Länge im dichten Kabelgewirr erkennbar bleiben.',
+'Teste gleichzeitigen Zugriff auf einen Chip, zwei enge Richtungswechsel und Rundenende während des Wiedereinstiegs.',
+'Vermesse Engstellen, erreichbare freie Fläche und erste sichere Kurve nach dem Wiedereinstieg bei langen Kabeln und voller Arena.',
+'Prüfe Kopf- und Schwanzformen, Kreuzungen, gestrichelte Bahnen und Sammelobjekte vor ähnlich gefärbten Kabeln.'],
+['castle','Castle Carnage','docs/Castle-Carnage-Turmmatrix.md, tests/castle-balance.test.mjs, tests/castle-lan.cjs',
+'Verfolge Bauaufträge und Heldenbefehle während einer großen Welle. Vergleiche Ressourcen, Zielwahl und die pro Team zulässige Sicht.',
+'Vergleiche Turm- und Heldenkombinationen nach Kosten, Schaden, Kontrolle und durchgelassenen Gegnern pro Welle. Prüfe Boden- und Luftabwehr getrennt.',
+'Prüfe, ob Bauplatz, Reichweite, Kosten, aktiver Held und nächste Bedrohung auch bei vielen Einheiten ohne Suchbewegung zugeordnet werden können.',
+'Teste konkurrierende Bauaktionen, knappe Ressourcen und den letzten Treffer im Wellenwechsel. Prüfe belegte Felder, Gold und Ergebnis.',
+'Vergleiche Laufwege, Engpässe und wirksame Abdeckung der Bauplätze. Suche unerreichbare Gegner und Stellen, an denen die Wegfindung hängen bleibt.',
+'Prüfe Höhenstaffelung, Teamfarben und Silhouetten von Held, Turm, Luft- und Bodeneinheiten unter überlagerten Flächeneffekten.'],
+['dagebaem','Dagestan Octagon / DAGEBÄM!','test-dagebaem/simultaneous.test.mjs, test-dagebaem/party.test.mjs, test-dagebaem/render-browser.cjs',
+'Vergleiche gleichzeitige Treffer, Rückstoß und Ausscheiden in beiden Clientansichten. Prüfe den Übergang in die Zuschauerrolle.',
+'Vergleiche Reichweite, Schaden und Erholungszeit von Einzel-, Umkreis- und Spezialangriffen im Duell und im Gedränge am Rand.',
+'Teste mehrfach gewählte identische Fighter. Bleiben eigene Figur, Team, Angriffsbereitschaft und Zuschauerwechsel eindeutig?',
+'Erzeuge gegenseitige letzte Treffer bei gleicher Figur und teste das Ende eines Teamkampfs mit anschließendem Neustart.',
+'Vergleiche Startabstände, freie Ausweichwinkel und Rückstoß an gerader Käfigkante und Ecke bei kleinen und vollen Teams.',
+'Prüfe Anlauf, Kontaktpose und Trefferreaktion in einer Bildfolge. Trenne gleich aussehende Figuren trotz Staub, Publikum und Spezialeffekten.'],
+['funtracks','Turbo Rally / Fun Tracks','docs/Fun-Tracks.md, tests/funtracks-network.test.mjs, tests/funtracks-physics.test.mjs',
+'Vergleiche Hostposition und Gastkamera bei Windschatten, Kontakt, Rücksetzung und knappem Zieleinlauf auf Alpine Overdrive.',
+'Vergleiche Zeitgewinn und Ausfallrisiko von Rampe und Holzbrücke bei gleicher Anfahrt. Trenne Nitro-, Startplatz- und Windschattenvorteile.',
+'Prüfe Rangliste, Minikarte und Windschattenhinweis beim Ausscheren sowie die Lesbarkeit der Wegwahl auf verschiedenen Kamerastufen.',
+'Teste knapp unter und über der Sprunggrenze, eine Rücksetzung nahe der Ziellinie und den Cup-Wechsel. Prüfe Runden- und Teamwertung.',
+'Miss Vorwarnstrecke, Absprungzone, Landefläche und Wiedereinfädelung von Brücke und Sprungrampe. Suche fehlerhafte Rücksetzpunkte.',
+'Vergleiche Retro Mix und Ignition an derselben Kurve. Prüfe Fahrbahnkanten, Lackfarben und Hindernisse bei Schatten und Bewegungsunschärfe.'],
+['galaxy','Galaxy Brawl','tests/galaxy.test.mjs, tests/galaxy-lan.cjs, tests/galaxy-art.cjs',
+'Prüfe bei hoher Projektilzahl, ob Abschuss, Punkte, Respawn und Sektorwechsel auf allen Clients denselben Verursacher haben.',
+'Vergleiche Schiffe und Ausrüstung nach Überlebenszeit und Zielbeitrag, mit und ohne Aufholhilfe. Trenne Gegnerstufe und Startsektor.',
+'Prüfe die eigene Position, akute Gefahr und modusspezifische Wertung im Projektilregen bei ein- und ausgeklappter Steuerung.',
+'Kombiniere Boss-Abschuss, eigenen Verlust und Zeitablauf. Prüfe einmalige Punkte, Wiedereinstieg und Schlussrang.',
+'Vermesse sichere Flugkorridore und Vorwarnzeit in Gegnerwellen. Prüfe erste Sekunden nach Sektorwechsel und Respawn.',
+'Vergleiche Geschossformen, Schiffssilhouetten und Bodenkulisse im Bosskampf. Prüfe Warnsignale im hellsten Explosionsbild.'],
+['galopp','Galopp Blitz','tests/galopp-balance.mjs, tests/galopp.test.mjs, tests/galopp-browser.cjs',
+'Vergleiche Rennuhr, lokale Taktanzeige, gewertete Eingabe und Zielfoto bei unterschiedlichen Laufzeiten. Trenne Audioausgabe und Spielzeit.',
+'Vergleiche identische frühe und späte Eingabeabweichungen über mehrere Tempi. Miss Zeitverlust pro Hürde und Abstand zu den Bot-Stufen.',
+'Prüfe, ob Taktimpuls, Sprungfenster, eigene Bahn und Platz im Schlusssprint auch ohne Ton verständlich bleiben.',
+'Teste die Grenzen des Taktfensters, Sprung am Hürdenrand und nahezu zeitgleichen Zieleinlauf. Gleiche Zielfoto und Ergebnis ab.',
+'Zeichne Hürdenabstände in Takten und Sekunden je Strecke auf. Suche unvorbereitete Rhythmuswechsel und fehlende Erholung nach Fehlsprüngen.',
+'Vergleiche Reiterkonturen, Hürdensilhouetten und Horizont in Bewegung. Prüfe im Zielfoto die erkennbare Reihenfolge der Pferde.'],
+['hoehenrausch','POGO RUSH','tests/hoehenrausch-balance.mjs, tests/hoehenrausch-lan.cjs, tests/hoehenrausch-browser.cjs',
+'Vergleiche Landung, Körperkontakt und eingesammeltes Extra bei getrennter Kameraführung. Prüfe die gewertete Höhe beim Zeitablauf.',
+'Miss den Höhengewinn nach Sturz, mit und ohne Aufholhilfe, Kontakt und Störungen. Prüfe den Einfluss der Rundendauer.',
+'Prüfe, ob eigene Sprungbahn, nächste Landung und Abstand zur Spitze auch bei Gegnern außerhalb des Bildes klar sind.',
+'Teste Landung auf der Plattformkante bei gleichzeitigem Kontakt sowie Sturz und Extra direkt am Rundenende.',
+'Ermittle erreichbare Plattformfolgen aus realen Sprungweiten. Prüfe blinde Sprünge, alternative Aufstiege und Rückwege nach Stürzen.',
+'Prüfe die Kontur der Landekanten vom Wald bis ins Weltall. Trenne Sammelobjekte und Spieler von Parallaxenebenen.'],
+['jetoni','Jetoni Wars Finale','jetoni/Game.cs, test-jetoni-finale/Run.ps1, tests/jetoni-browser.cjs',
+'Verfolge Einwurf, Shopkauf und Auszahlung vom Client über das Servermodul zur C#-Simulation und zurück. Prüfe die Kontostände nach Wiederkehr.',
+'Vergleiche Ertrag je Einsatz, Zeit bis zum ersten nützlichen Kauf und Vermögensverteilung. Isoliere seltene Gewinne und Rückkopplungen im Shop.',
+'Prüfe, ob aktive Bahn, Einsatz, Guthaben und tatsächlicher Gewinn auseinanderzuhalten sind. Teste den Fokuswechsel zwischen Shop und Spiel.',
+'Teste den letzten verfügbaren Einsatz, parallele Kauf- und Einwurfaktionen und eine späte Auszahlung zum Rundenende. Prüfe die Salden in C# und Client.',
+'Kartiere Bahnen, Schieberphasen, Fallkanten und tote Bereiche. Vergleiche die Zeit bis zur ersten wirksamen Entscheidung pro Bahn.',
+'Prüfe die Tiefenstaffelung gestapelter Münzen, Schieberkante, aktive Bahn und Gewinnblitze bei fast vollständig belegtem Tisch.'],
+['jetpackjumble','Jetpack Jumble','tests/jetpackjumble-balance.mjs, tests/jetpackjumble-lan.cjs, tests/jetpackjumble-browser.cjs',
+'Halte den Schub über einen Hallenwechsel. Vergleiche Position, Kollision, aktiven Spezialeffekt und gewertete Distanz je Client.',
+'Vergleiche Distanzverlust pro Kollision und Nutzen der Spezialeffekte nach Halle und Bot-Stufe. Prüfe, ob eine Flughöhe fast immer gewinnt.',
+'Prüfe Vorwarnungen für den nächsten Durchflug, Schubfeedback und Abstände beim Hallenwechsel mit überlappenden Piloten.',
+'Teste einen Kontakt exakt beim Hallenwechsel und eine identische Enddistanz. Prüfe Schub nach Fokusverlust und geteilte Platzierung.',
+'Berechne aus Beschleunigung und Bremsweg erreichbare Durchflugfenster. Verbinde letztes Hindernis einer Halle und erstes der nächsten im Test.',
+'Vergleiche Gefahrenkanten, Triebwerksstrahl und bewegte Maschinen in allen Hallen. Prüfe das erste Bild nach jedem Kulissenwechsel.'],
+['jumpprix','Jump Prix','docs/Jump-Prix.md, tests/jumpprix.test.mjs, tests/jumpprix-browser.cjs',
+'Verfolge Sprung und Itemeinsatz bei Zielkontakt. Prüfe bei verfügbarer lokaler Weltvariante getrennt die Zuordnung von Gebiet und Punkten.',
+'Vergleiche Zeiten auf sicherer und riskanter Route bei gleichen Startbedingungen. Isoliere den Beitrag von Items und Wiederanläufen.',
+'Prüfe, ob die eigene Figur im Startpulk, ein verfügbares Item und der nächste Absprung bei Kamerabewegung verständlich bleiben.',
+'Teste Randlandung, Gegnerkontakt und Zieleinlauf mit aktivem Item. Prüfe Neustart und Trennung der verfügbaren Varianten.',
+'Vermesse Sprungfolgen, Rücksetzpunkte und Sichtweite vor Landungen auf mehreren Kursen. Prüfe nach einem Fehlsprung den weiteren Weg.',
+'Prüfe Kanten spielbarer Flächen und Trennung von Gegnern und Hintergrund bei scrollender Kamera und wechselnder Atmosphäre.'],
+['kart95','Super Kart ’95 / Kartkrawall ’95','docs/Kartkrawall-95.md, tests/kart95-network.test.mjs, tests/kart95-prediction.test.mjs',
+'Vergleiche vorhergesagte und bestätigte Kartposition nach Kontakt, Itemtreffer und Rückholung. Prüfe knappe Zieleinläufe aus zwei Fahreransichten.',
+'Vergleiche Itemnutzen je Rennposition, Zeitverlust nach Treffern und Aufholchance in der letzten Runde. Kontrolliere Fahrkönnen und Strecke.',
+'Prüfe Rundenstand, Itembereitschaft und Warnrichtung vor einem Treffer. Bleibt der Kurvenausgang bei engem Fahrerfeld sichtbar?',
+'Kombiniere Rückholung mit Kontrollpunkt, Itemtreffer und Ziellinie. Prüfe Rundenzahl, Platz, Cup-Punkte und Folgerennen.',
+'Prüfe Kurvensicht, Münzlinien, Abkürzungen und Rückholpunkte auf ausgewählten Strecken aus verfügbaren Paketen. Suche ausgelassene Kontrollpunkte.',
+'Prüfe Fahrbahnränder, Hindernissilhouetten und Warnwirkungen in Classic und Horizons, soweit verfügbar. Vergleiche Normalfahrt und Boost.'],
+['kickring','Kickring','test-kickring/network.mjs, test-kickring/multiball.cjs, tests/kickring-art.cjs',
+'Vergleiche Ballbesitz, Schussfreigabe, Grätsche und Torbestätigung bei gleichzeitigem Kontakt. Verfolge im Multiball jeden Ball einzeln.',
+'Vergleiche Torquoten nach Schussdistanz, Ladezeit und Winkel. Kontrolliere Torwartreaktion, Teamgröße und Ballzahl.',
+'Prüfe, ob eigener Spieler, Ballbesitz, Schussladung und Funktion der Kombitaste im Strafraumgetümmel klar sind.',
+'Teste zwei fast gleichzeitige Tore, einen gehaltenen Powerschuss über eine Pause hinweg und Anstoß nach Multiball.',
+'Vermesse Abprallwinkel, Wege ab Anstoß, tote Ecken und Torwartabdeckung je Arena. Vergleiche gespiegelte Angriffe.',
+'Prüfe Ballkontur, Spielerfarben und Torlinie vor Tribünen und Effekten. Unterscheide bei Multiball alle spielbaren Bälle von Spuren.'],
+['motocross','Mini Motocross / Motocross Madness','tests/motocross-physics.test.mjs, tests/motocross-feedback.test.mjs, tests/motocross-browser.cjs',
+'Vergleiche Absprung, Fahrzeugwinkel, Landebewertung und Nitrogutschrift bei verzögerter Eingabe. Prüfe den Abstand im Ziel.',
+'Miss Zeitgewinn von Tricks, Windschatten und Nitro gegen Sturzrisiko. Vergleiche kontrollierte Fahrten ohne Tricks.',
+'Prüfe die Ablesbarkeit von Neigung, verfügbarer Nitroenergie und Landepunkt in der Luft sowie die Rückmeldung nach einem Sturz.',
+'Teste die Grenze zwischen sauberer Landung und Sturz, Nitro direkt am Absprung und einen Landschaftswechsel zur Revanche.',
+'Vermesse reale Schanzenfolge, Landeflächen und Folgeabstände für mehrere Geschwindigkeiten. Prüfe, ob die Landschaft die Fahrbarkeit unverändert lässt.',
+'Vergleiche Reifenkontakt, Fahrerpose und Geländelinie an derselben Schanze in allen Landschaften. Prüfe Staub vor der Landung.'],
+['panic','Panel Panic','tests/panic.test.mjs, tests/panic-browser.cjs, tests/panic-finale.cjs',
+'Verfolge Tausch, Nachschub, Kettenauflösung und gegnerische Reaktion in einem gemeinsamen Zeitfenster. Vergleiche die Endfelder.',
+'Vergleiche Ertrag langer Ketten mit häufigen kurzen Treffern und manuellem Nachschub. Miss den verbleibenden Handlungsspielraum unter Druck.',
+'Prüfe Tauschrahmen, aufsteigende Reihe, Kettenanzeige und obere Gefahrenzone bei hoher Geschwindigkeit und wechselnder Eingabe.',
+'Teste Tausch unmittelbar beim Nachrücken, Auflösung an der Oberkante und Wechsel ins Bot-Finale. Prüfe die letzte gewertete Kette.',
+'Untersuche Startmuster und nachrückende Reihen auf sofortige Zufallstreffer, mögliche Tauschaktionen und Rettungszüge nahe der Oberkante.',
+'Prüfe Formunterschiede benachbarter Panels, Tauschrahmen und Abräumanimation. Bleiben die nächsten beweglichen Felder erkennbar?'],
+['rohrkrepierer','Tank Tantrum','tests/rohrkrepierer.test.mjs, tests/rohrkrepierer-lan.cjs, tests/rohrkrepierer-browser.cjs',
+'Vergleiche Geländeänderung, Wind, Projektilkontakt und Schadenszuordnung nach zeitgleichen Einschlägen auf beiden Clients.',
+'Vergleiche Schaden und Trefferwahrscheinlichkeit nach Waffe, Distanz, Wind und Startposition. Trenne Punkte- und Überlebensmodus.',
+'Prüfe Winkel, Schussstärke, Windrichtung und eigenen Panzer bei Kamerafahrt und mehreren Projektilen. Erklärt die Anzeige einen Lebensverlust?',
+'Teste gegenseitige letzte Treffer bei Zeitablauf, Wegbrechen des Untergrunds und Zuschauerwechsel nach dem letzten Leben.',
+'Prüfe Startmulden, Deckung und erste erreichbare Schusswinkel je Landschaft. Suche nach Einschlägen festgesetzte Panzer ohne Handlungsoption.',
+'Prüfe die sichtbare und physische Geländekante nach mehreren Kratern sowie Lesbarkeit von Projektilen, Rauch und Teamfarben.'],
+['rtminigolf','Minigolf Mayhem','docs/Minigolf-Mayhem-Analyse.md, tests/rtminigolf-physics.test.mjs, tests/rtminigolf-scorecard.test.mjs',
+'Vergleiche Schlagfreigabe, Ruheposition, Lochkontakt und Scorekarte bei gleichzeitig spielenden Gästen. Prüfe verspätete Schläge nach Bahnwechsel.',
+'Vergleiche Schläge und Zeit je Bahn für sichere und riskante Linien. Prüfe Ausreißer nach Startpunkt, Spielstärke und Strafregel.',
+'Prüfe Richtung, Stärke, Ballruhe und Freigabe des nächsten Schlags. Bleibt der eigene Ball in einer Gruppe am Loch auffindbar?',
+'Teste den langsamsten Schlag, Ball am Lochrand, Rücksetzung außerhalb der Bahn und letzten Schlag vor Bahnwechsel. Gleiche Scorekarte und Platz ab.',
+'Zeichne sichere und riskante Linien ein. Prüfe über reale Ballphysik Rückprall, Steigung, Hindernisphasen und Sackgassen aus ungünstigen Ruhepositionen.',
+'Vergleiche Bande, Neigung, Loch und dekorative Flächen über mehrere Themen. Prüfe den Ballschatten an erhöhten Hindernissen.'],
+['tauziehen','Gib ihm Tauziehen / Tauziehen','tests/tauziehen.test.mjs, tests/tauziehen-bots.test.mjs, tests/tauziehen-session-bots.test.mjs',
+'Prüfe einzelne Zugimpulse bei kurzen Verzögerungen, Abbruchpause und Rückkehr. Vergleiche Seilstand und ausstehende Aktionen nach Wiederaufnahme.',
+'Vergleiche symmetrische Zugfolgen bei gerader und ungerader Besetzung. Miss den Beitrag des AUTO-Bots und den Einfluss verschiedener Eingaberaten.',
+'Prüfe die Unterscheidung zwischen Drücken und Halten, die eigene Zugrichtung, individuellen Impuls, Teamvorsprung und Wiederaufnahme.',
+'Halte die Taste über den Start hinweg, trenne kurz vor der Entscheidung und kehre an der Fristgrenze zurück. Prüfe Teamplätze und Doppelimpulse.',
+'Untersuche Countdown, ersten wirksamen Zug, Weg der Markierung, Wendepunkt und Schlussphase. Miss, wie viel Zeit zum Reagieren auf einen Rückstand bleibt.',
+'Prüfe rotes Band, Pfosten, Seilspannung und Zugposen im vollen Team. Bleibt die entscheidende Bewegung vor der Schlucht ablesbar?'],
+['toyboxtnt','Toybox TNT','tests/toyboxtnt.test.mjs, tests/toyboxtnt-browser.cjs',
+'Verfolge Schieben, Zündung und Kettenreaktion bei zwei gleichzeitigen Aktionen. Vergleiche blockierte Felder, Treffer und Ausscheiden.',
+'Miss Zeit bis zur ersten Zusatzbombe und Überlebenschance nach Startplatz. Vergleiche frühe Itemvorteile und Möglichkeiten zum Gegenangriff.',
+'Prüfe, ob eigenes Holztier, blockierter Rückweg, Zündphase und sichere Flucht im Gedränge zu erkennen sind.',
+'Teste diagonales Verlassen einer Bombe, gleichzeitiges Schieben und Explodieren sowie den letzten Doppeltreffer vor dem nächsten Durchgang.',
+'Prüfe pro Startfeld über viele Kistenlayouts die zugesicherten Fluchtwege und den Zugang zur ersten Zusatzbombe. Simuliere eine frühe Kettenreaktion.',
+'Prüfe die Silhouetten der Holztiere, Bomben und Kisten. Vergleiche die sichtbare Flammenkante mit der gefährlichen Fläche während einer Kette.'],
+['triggerfriends','Trigger Squad','tests/triggerfriends-modes.test.mjs, tests/triggerfriends-tactics.test.mjs, tests/triggerfriends-browser.cjs',
+'Vergleiche Schuss, Deckung und Missionsaktion an der Rundengrenze. Prüfe die für Gegner, Verbündete und Zuschauer zulässigen Informationen.',
+'Vergleiche Seitenwechsel auf derselben Karte, erste Begegnung und Kaufkraft nach Niederlagen. Bewerte Missionsbeitrag getrennt von Abschüssen.',
+'Prüfe Missionsziel, Restzeit, Interaktionsfortschritt und Teamzuordnung bei Bombenentschärfung und Geiselbegleitung unter Beschuss.',
+'Teste Entschärfung am Zeitlimit, Ausfall der Begleitung im Evakuierungsbereich und Kauf beim Rundenwechsel. Prüfe Siegentscheidung und Geld.',
+'Vergleiche Laufzeiten beider Teams bis zur ersten Sichtlinie und zum Missionsziel. Prüfe alternative Wege, Deckung und Geiselpfade je Kartengröße.',
+'Prüfe Gegnerkontur, Deckungskanten und Missionsobjekte auf hellen und dunklen Karten. Erhalte die spielerisch vorgesehene Sichtbegrenzung.']
+];
+
+const scenes = {
+  aimgott:'Schieße nach einem Zoomwechsel auf eine bewegte Scheibe kurz vor einer Deckung und vergleiche Zielbild, Treffer und Punkte.',
+  brickstorm:'Löse unter gegnerischem Druck eine Abräumserie knapp unter der Oberkante aus. Verfolge Feld, Bonus und Gegenangriff.',
+  bugbusters:'Bereite im Hot Swap einen letzten Farbtreffer vor und spiele über die Übergabe hinweg bis zur Gruppenwertung.',
+  cableclash:'Lass zwei Kabel nach einer engen Doppelkurve denselben Goldstecker anfahren. Beobachte Crash, Wiedereinstieg und Schlussstand.',
+  castle:'Baue an einer Engstelle kurz vor einer gemischten Welle und schicke den Helden zur letzten durchgebrochenen Einheit.',
+  dagebaem:'Bringe zwei gleich aussehende Fighter am Käfigrand in Reichweite eines gleichzeitigen finalen Angriffs.',
+  funtracks:'Fahre im Windschatten zur Verzweigung auf Alpine Overdrive. Vergleiche Rampe und Brücke bis zur gemeinsamen Strecke.',
+  galaxy:'Spiele eine dichte Angriffswelle mit knappem Boss-Abschuss und Wiedereinstieg eines Piloten.',
+  galopp:'Reite die letzte Hürde mit knapp versetzten Eingaben und vergleiche den Zieleinlauf zweier fast gleichauf liegender Pferde.',
+  hoehenrausch:'Lass zwei Spieler am Übergang zwischen Höhenbereichen dieselbe Plattform ansteuern. Verfolge Landung, Sturz und Aufholen.',
+  jetoni:'Führe einen knappen Kauf aus und verfolge einen Einwurf über die Schieberkante bis zur Abrechnung im Rundenwechsel.',
+  jetpackjumble:'Fliege mit zwei Piloten unter anhaltendem Schub durch die letzte Lücke einer Halle und das erste Hindernis der nächsten.',
+  jumpprix:'Spiele eine Sprungfolge auf zwei Routen, nutze ein Item vor der Landung und vergleiche die Zeiten bis zum Ziel.',
+  kart95:'Fahre mit engem Feld in die letzte Kurve. Löse einen Itemkontakt nahe der Streckenkante aus und verfolge die Schlusswertung.',
+  kickring:'Spiele einen aufgeladenen Schuss gegen eine Grätsche im Strafraum. Verfolge Ball, Torwart, Torentscheidung und nächsten Anstoß.',
+  motocross:'Fahre aus dem Windschatten mit Nitro auf eine Schanze. Vergleiche Landungen mit und ohne Trick vor dem Folgeausweichmanöver.',
+  panic:'Starte kurz vor der Oberkante mit einem Tausch eine Kette, während die nächste Reihe nachrückt.',
+  rohrkrepierer:'Erzeuge zwei fast gleichzeitige Einschläge an einer Geländekante im Kampf um das letzte Leben.',
+  rtminigolf:'Lass zwei Spieler dieselbe Bahn über Bande und auf direkter Linie abschließen. Verfolge den letzten Rollweg bis zur Scorekarte.',
+  tauziehen:'Spiele mit ungerader Besetzung bis kurz vor den Pfosten. Unterbrich eine Verbindung und setze das Duell bis zum Teamresultat fort.',
+  toyboxtnt:'Schiebe eine Bombe in eine laufende Kette an einer Kistenecke. Prüfe Flucht, Zerstörung und Wertung aus beiden Spieleransichten.',
+  triggerfriends:'Spiele eine knappe Entschärfung mit Gegnerkontakt am Ziel bis zum Kauf der nächsten Runde. Wiederhole mit vertauschten Seiten.'
+};
+function makePrompt(game,role) {
+  const [id,title,paths] = game;
+  const master = role.id==='master';
+  const focus = (master
+    ? 'Untersuche „'+title+'“ ('+id+'). Nutze diese Referenzszene für die sechs Perspektiven. '+scenes[id]
+    : 'Für „'+title+'“ ('+id+') gilt folgender Schwerpunkt. '+game[3+roles.indexOf(role)])
+    +'\nStarte bei '+paths+'. Prüfe die heutigen Entsprechungen, falls sich Namen oder Pfade geändert haben.';
+  return `# LANcade · ${title} · ${role.name}
+
+Arbeite als ${role.role} direkt im lokalen LANcade-Projekt. Analysiere den aktuellen Arbeitsstand im Detail, behebe die belegten Probleme deines Fachgebiets selbstständig und zeige mir die Wirkung. Antworte auf Deutsch. Deine Leitfrage lautet „${role.lead}“
+
+## Spielauftrag
+${focus}
+Behandle die genannten Fälle als Prüfideen. Prüfe, welche Funktionen tatsächlich vorhanden sind. Untersuche auch die übrigen relevanten Mechaniken und Modi des Spiels.
+
+## Vor der ersten Korrektur
+- Lies AGENTS.md, die Spielregeln und den aktuellen Diff einschließlich neuer Dateien. Untersuche app/games/${id}/, app/public/${id}/, die zugehörigen Tests und beteiligten Schnittstellen. Vergleiche dokumentierte Absicht, Code und beobachtetes Verhalten. Benenne Widersprüche.
+- Starte einen isolierten Referenzlauf mit synthetischen Profilen. Sichere den aktuellen lokalen Zustand als Vergleich, auch wenn er vom letzten Commit abweicht. Dokumentiere Version, Umgebung, Modus, Besetzung, Einstellungen, Seed oder Eingabefolge und Messverfahren. Speichere Belege getrennt unter out/experten/${id}/${role.id}/<Laufkennung>/vorher/ und nachher/.
+- Gib mir vor der ersten Änderung eine kurze Zwischenmeldung mit dem wichtigsten Befund, Beleg und Abnahmekriterium. Arbeite danach im Auftrag selbstständig weiter.
+
+${master ? `## Gemeinsamer Ablauf für alle sechs Perspektiven
+- Erstelle zuerst eine Abdeckungsmatrix mit Modi, Risiken, Prüffällen, Kriterien und Ausgangsbelegen für alle sechs Bereiche. Plane pro Bereich mindestens einen konkreten Test am benannten Spielschwerpunkt. Verwende vergleichbare Spielszenen und ergänze fachlich nötige Sonderfälle. Sichere alle Ausgangsbelege vor der ersten Produktänderung.
+- Beginne mit QA und Netzwerk, damit fehlerhafte Eingaben, Zeitmessung oder Wertung weitere Ergebnisse nicht verfälschen. Prüfe danach Leveldesign und Balancing sowie UX und Art-Direction zusammen. Führe die untenstehenden Fachaufträge vollständig aus. Die Nummern ordnen die Themen im Bericht.
+- Fasse gemeinsame Ursachen zu je einer Korrektur zusammen. Prüfe pro Änderung die betroffenen Fachbereiche erneut. Halte Zwischenstände fest, wenn etwa eine Netzwerkkorrektur die Balance beeinflusst. Unterscheide ursprünglichen Stand, isolierte Wirkung und Gesamtergebnis. Bei Zielkonflikten gehen korrekte Regeln, faire Bedienung und erkennbare Spielzustände vor rein kosmetischen Gewinnen.
+- Schließe mit einem vollständigen Mehrspielerablauf einschließlich Wertung und Revanche ab. Vergleiche mit dem ursprünglichen Referenzlauf. Führe den erforderlichen Abschlussbuild für den integrierten Stand aus.
+` : ''}## Fachprüfung
+${master ? roles.map((r,i)=>'### '+(i+1)+'. '+r.name+'\n'+r.lead+'\n\nSpielbezogener Prüfauftrag — '+game[i+3]+'\n'+r.brief+'\n\nNachweis — '+r.evidence+'\n'+r.ideas).join('\n\n') : role.brief}
+
+## Umsetzung und Grenzen
+- Trenne belegte Fehler, plausible Risiken und Geschmacksfragen. Priorisiere nach Spielauswirkung und Häufigkeit. Behebe alle reproduzierbaren, fachlich eindeutigen Probleme im Spielbereich mit gezielten Änderungen. Ergänze passende Regressionstests. Bei unklarer Ursache untersuche weiter. Wenn der Befund offen bleibt, nenne den fehlenden Nachweis. Ohne belegten Fehler ist ein unveränderter Stand ein gültiges Ergebnis.
+- Erhalte fremde Änderungen. Prüfe gemeinsame Dateien vor dem Schreiben erneut und vermeide parallele Zugriffe. Bewahre Spielidentität, Kennung, Modi, Ergebnisvertrag und LANdash-Kompatibilität. Bei betroffenen Schnittstellen prüfe docs/LANDashboard.md, docs/landashboard/session-v1.schema.json und tests/dashboard-games.test.mjs. Nutze nur isolierte Testdaten und keine Live-Ranglisten. Bei Lobby oder Siegerehrung befolge docs/Spielelobbys-und-Siegerehrung.md einschließlich relevanter Prüfungen.
+- ${id==='jetoni'?'Beziehe die C#-Simulation unter jetoni/ und ihre Tests ausdrücklich ein. ':id==='funtracks'?'Verwende das lokale Paket unter out/funtracks/ nur lokal. Es hat keine Veröffentlichungsfreigabe. ':''}Keine anderen Chats anschreiben, keine Veröffentlichung, kein Push oder Versionswechsel. Halte Erweiterungen und grundlegende Designänderungen als Vorschläge fest.
+- Wiederhole die Referenzfälle unter gleichen Bedingungen und prüfe Nebenwirkungen in angrenzenden Modi und mindestens einer vollständigen Runde. Führe die passenden vorhandenen und neuen Tests aus. Bei Änderungen an Anwendung, Ressourcen oder Paketbau führe ./Build.ps1 aus, prüfe die Dateiversion von runtime/LANcade.exe gegen app/package.json, kontrolliere runtime/Start-hier.txt und teste die EXE aus runtime gemäß AGENTS.md. Erhalte bei Problemen die bisherige Runtime und melde Sperren oder Fehler.
+
+## Zeige mir das Ergebnis
+1. Beginne mit dem wichtigsten Ergebnis für die Spieler und deinem Fachurteil.${master ? ' Zeige zuerst eine Übersicht mit sechs Zeilen für Befund, Maßnahme, Vorher, Nachher und Restrisiko je Fachgebiet. Nenne auch Wechselwirkungen.' : ''} Nenne geprüfte Modi, offene Risiken und bewusst unveränderte Punkte.
+2. Zeige je Befund in einer kompakten Tabelle Priorität, Reproduktion, Soll, Vorher, Ursache mit Datei und Funktion, Korrektur, Nachher und Abnahmestatus. ${role.evidence}
+3. Bette verfügbare Bildpaare direkt ein und verlinke Messdaten, geänderte Dateien und Tests. Nenne Befehle, Ergebnisse und gegebenenfalls den Runtime-Status. Kennzeichne fehlende Belege und nicht ausgeführte Prüfungen ausdrücklich. Erfinde keine Messwerte oder Bilder.
+4. Empfiehl aus deiner Fachperspektive ${master ? 'je Fachgebiet einen begründeten Erweiterungsvorschlag, sofern ein Bedarf erkennbar ist. Wähle daraus die drei wichtigsten noch nicht umgesetzten Erweiterungen' : 'bis zu drei konkrete, noch nicht umgesetzte Erweiterungen'} in sinnvoller Reihenfolge. Begründe jede mit einem beobachteten Bedarf, Nutzen, Aufwand (S/M/L), Nebenwirkung und messbarem Erfolgskriterium. ${role.ideas} Sage, welche du zuerst testen würdest und warum.`;
+}
+const masterRole = {
+  id:'master', name:'Masterprompt', role:'verantwortlicher Spieleentwickler mit Expertise in Netzwerk, Balancing, UX und HUD, QA, Leveldesign und Art-Direction',
+  lead:'Welche Korrekturen verbessern das gesamte Spielerlebnis nachweisbar?',
+  proof:'Alle sechs Fachgebiete · Ein gemeinsamer Abschluss',
+  evidence:'Liefere die sechs oben beschriebenen Fachnachweise. Verweise bei gemeinsamen Ursachen auf denselben Befund.',
+  ideas:'Berücksichtige Abhängigkeiten zwischen den Fachbereichen.'
+};
+</script>
+<script>
+const el = s=>document.querySelector(s);
+const field=el('textarea'), picker=el('#game'), nav=el('nav');
+const all=[masterRole,...roles];
+let active=0;
+for(const [id,title] of games) picker.add(new Option(title,id));
+all.forEach((role,i)=>{
+  const button=document.createElement('button');
+  const number=document.createElement('span');
+  number.textContent=i?String(i).padStart(2,'0'):'✦';
+  button.append(number,role.name);
+  button.onclick=()=>{active=i;render()};
+  nav.append(button);
+});
+function render(){
+  const game=games[picker.selectedIndex],role=all[active];
+  el('#code').textContent='Modul / '+game[0];
+  [...nav.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+  el('#category').textContent=role.name+' · '+game[0];
+  el('#heading').textContent=active?role.lead:game[1]+' rundum prüfen';
+  el('#summary').textContent=role.proof;
+  field.value=makePrompt(game,role);
+  field.scrollTop=0;
+  el('#count').textContent=field.value.length.toLocaleString('de-DE')+' Zeichen';
+  el('#result').textContent='';
+}
+picker.onchange=render;
+el('#copy').onclick=async()=>{
+  let copied=false;
+  try{await navigator.clipboard.writeText(field.value);copied=true}
+  catch{
+    field.focus();field.select();
+    try{copied=document.execCommand('copy')}catch{}
+  }
+  el('#result').textContent=copied?'Prompt kopiert':'Text markiert · Strg+C drücken';
+};
+el('#save').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([field.value+'\n'],{type:'text/markdown;charset=utf-8'}));
+  link.download=picker.value+'-'+all[active].id+'.md';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+};
+render();
+</script>
+</html>

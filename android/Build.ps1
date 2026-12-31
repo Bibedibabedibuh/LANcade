@@ -31,7 +31,7 @@ if (!$Release -and !$Unsigned -and !(Test-Path -LiteralPath $key)) {
 }
 Invoke-AndroidTool "$tools\aapt2.exe" compile --dir "$PSScriptRoot\res" -o "$work\res.zip"
 Invoke-AndroidTool "$tools\aapt2.exe" link -I $android --manifest "$PSScriptRoot\AndroidManifest.xml" --min-sdk-version 28 --target-sdk-version 35 --version-code $code --version-name $version.ToString() --java $work -o "$work\base.apk" "$work\res.zip"
-Invoke-AndroidTool "$Jdk\bin\javac.exe" -encoding UTF-8 --release 11 -classpath $android -d $classes "$work\de\lancade\handheld\R.java" "$PSScriptRoot\MainActivity.java" "$PSScriptRoot\PartyDisplay.java" "$PSScriptRoot\Controller.java" "$PSScriptRoot\OfflineService.java" "$PSScriptRoot\Updates.java" "$PSScriptRoot\Release.java" "$PSScriptRoot\UpdateProvider.java"
+Invoke-AndroidTool "$Jdk\bin\javac.exe" -encoding UTF-8 --release 11 -classpath $android -d $classes "$work\de\lancade\handheld\R.java" "$PSScriptRoot\MainActivity.java" "$PSScriptRoot\PartyDisplay.java" "$PSScriptRoot\SessionSearch.java" "$PSScriptRoot\Beacon.java" "$PSScriptRoot\Controller.java" "$PSScriptRoot\OfflineService.java" "$PSScriptRoot\Updates.java" "$PSScriptRoot\Release.java" "$PSScriptRoot\UpdateProvider.java"
 Invoke-AndroidTool "$Jdk\bin\jar.exe" cf "$work\code.jar" -C $classes .
 Invoke-AndroidTool "$Jdk\bin\java.exe" -cp "$tools\lib\d8.jar" com.android.tools.r8.D8 --min-api 28 --lib $android --output $work "$work\code.jar"
 $ndk = "$Sdk\ndk\$NdkVersion"
@@ -55,6 +55,14 @@ Invoke-AndroidTool "$llvm\bin\clang++.exe" --target=aarch64-linux-android28 -sha
 Invoke-AndroidTool "$llvm\bin\llvm-strip.exe" --strip-debug "$lib\libc++_shared.so" "$lib\liblancade.so"
 . "$PSScriptRoot\Engines.ps1"
 Invoke-AndroidTool node.exe "$PSScriptRoot\package.cjs" $work $ndk
+# A private offline test may use the owner's local music. Never include it in signed packages.
+if ($Unsigned -and !$Release -and $env:LANCADE_VECTORFALL_LOCAL_MUSIC -eq '1') {
+  $music = Join-Path $work 'assets\offline\vectorfall-music'
+  [void][IO.Directory]::CreateDirectory($music)
+  Get-ChildItem -LiteralPath "$root\runtime\vectorfall-music" -File |
+    Where-Object { !$_.LinkType -and $_.Name -match '^(1995|2097)-(0[2-9]|1[012])\.ogg$' } |
+    Copy-Item -Destination $music
+}
 if ($TestOffline) {
   Invoke-AndroidTool node.exe "$PSScriptRoot\test-offline.cjs" "$work\assets\offline"
 }

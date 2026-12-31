@@ -59,6 +59,18 @@ adapt(fun_tracks_recomp game/application/process_race_frame_input_and_state.c
     "extern int lc_button(int,int); extern int lc_active(void);\nstatic uint32_t race_key_state(int key)\n{\n    if(lc_active())return lc_button(g_app_active_race_participant_index,key);"
     "static int32_t race_key_amount(int key)\n{"
     "static int32_t race_key_amount(int key)\n{\n    if(lc_active())return lc_button(g_app_active_race_participant_index,key)*100;")
+# Keep vehicle physics shared. Only change the AI's steering corrections,
+# target speed and willingness to accelerate into a bend. The normal grip and recovery rules still apply.
+adapt(fun_tracks_recomp game/simulation/update_car_track_interaction.c
+    "g_settings_race.difficulty" "lc_driving_level(input_index,g_settings_race.difficulty)"
+    "void ft_sim_update_car_track_interaction(char car_index)"
+    "extern int lc_driving_level(int,int); void ft_sim_update_car_track_interaction(char car_index)"
+    "base_control /= weight * 0.4 + 1.0;"
+    "const int skill = FT_TRACK_INTERACTION_MODE; base_control /= weight * (skill==0 ? 0.60 : skill==2 ? 0.34 : 0.4) + 1.0;"
+    "target_value = control_work->top_speed_factor * 60.0 + 120.0;"
+    "target_value = control_work->top_speed_factor * 60.0 + (skill==0 ? 102.0 : skill==2 ? 130.0 : 120.0);"
+    "scaled_control = control_value * 1.5;"
+    "extern double lc_throttle(int,double,double); control_value=lc_throttle(input_index,car->speed_kmh,control_value); scaled_control = control_value * 1.5;")
 # Add a bounded acceleration before the normal traction limit. Use the same
 # dynamics path for human and computer drivers.
 adapt(fun_tracks_recomp game/simulation/integrate_active_car_dynamics.c
@@ -71,7 +83,7 @@ adapt(fun_tracks_recomp game/application/update_race_cars.c
     "ft_app_emit_car_recovery_sound_and_particles(car_index);" "if(!lc_alpine)ft_app_emit_car_recovery_sound_and_particles(car_index);"
     "ft_app_update_race_participant_rankings();" "if(!lc_alpine)ft_app_update_race_participant_rankings();"
     "if (fabs(car->position_x - other_car->position_x) < 25.0" "if (!lc_alpine && fabs(car->position_x - other_car->position_x) < 25.0"
-    "if (car->has_wall_contact == 1)" "if (!lc_alpine && car->has_wall_contact == 1)"
+    "if (car->has_wall_contact == 1)" "if (lc_alpine) { extern void lc_alpine_barrier(int); lc_alpine_barrier(car_index); } else if (car->has_wall_contact == 1)"
     "if (fabs(CAR_AT(car_offset)->position_x -" "extern int lc_out(int); if (!lc_out(car_index) && !lc_out(other_index) && fabs(CAR_AT(car_offset)->position_x -"
     "body->impact_speed = 0.0;" "extern void lc_impact(int); if(body->impact_speed > 5.0)lc_impact(car_index); body->impact_speed = 0.0;")
 adapt(fun_tracks_recomp game/simulation/update_collision_object.c

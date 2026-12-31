@@ -74,7 +74,7 @@ export class GroundBuffer{
  constructor(maxPixels=12*1024*1024){
   this.maxPixels=maxPixels
  }
- // Sites are fixed for the lifetime of a Castle Wars map. Replacing the
+ // Sites are fixed for the lifetime of a map. Replacing the
  // list (or the tile layer) invalidates the static image.
  draw(layer,c,left,top,w,h,sites){
   const {width,height}=c.canvas

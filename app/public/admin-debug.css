@@ -1,0 +1,30 @@
+#debugOpen{color:#c3cae5;padding-inline:9px}
+#debugOpen:hover,#debugOpen.active,#debugGame{color:#ffd27c}
+#debugMark{color:#251900;background:#ffd27c;font:800 13px var(--head);letter-spacing:1px;border-radius:5px;padding:4px 7px;margin-inline:4px}
+#debugHud{position:absolute;top:50px;left:8px;max-width:95%;pointer-events:none;z-index:5;padding:7px 12px;border:1px solid #ffc96c85;background:#101328ea;color:#ffd782;border-radius:8px;font:700 14px/1.3 Barlow,system-ui;font-variant-numeric:tabular-nums}
+#debugPanel{margin:auto max(3vw,12px) auto auto;padding:24px;width:min(380px,94vw);max-height:94dvh;border-color:#536180}
+#debugPanel::backdrop{background:#03071955;backdrop-filter:none}
+#debugGame{font-size:14px;display:block;padding-right:25px;margin-bottom:6px}
+#debugInfo{font-size:15px;margin-block:12px}
+#debugPanel label{display:flex;align-items:center;gap:6px;color:#cad4ec;font-size:14px;font-weight:600}
+#debugTarget{margin-top:5px;width:100%;padding:8px}
+#debugPin{accent-color:var(--accent);height:16px;width:16px}
+#debugStats{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;margin:10px 0;padding:10px 12px;border-radius:9px;background:#0d1226}
+#debugStats dt{color:#a6b1ce;font-size:13px}
+#debugStats dd{margin:2px 0 0;font:700 22px var(--head);font-variant-numeric:tabular-nums;color:var(--accent)}
+#debugActions{display:grid;gap:7px;margin-top:14px}
+#debugPanel button:not(.x){min-height:39px;padding:7px 12px;width:100%}
+#debugActions button:disabled{opacity:.54}
+#debugResult{margin-block:8px;min-height:18px;font-size:14px;color:#ffda8f}
+@container party (max-width:980px){
+  #debugOpen span{display:none}
+}
+@container party (max-width:680px){
+  nav:has(#debugOpen:not([hidden]),#debugMark:not([hidden])) button{padding-inline:5px}
+  #playing:has(~#debugOpen:not([hidden]),~#debugMark:not([hidden])){display:none}
+  #debugMark{margin-right:auto}
+}
+@container party (max-width:480px){
+  #debugOpen:not([hidden])~#gamePing,#debugMark:not([hidden])~#gamePing{display:none}
+  #debugMark:not([hidden])~#debugOpen svg{width:17px}
+}

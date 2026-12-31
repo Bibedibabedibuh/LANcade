@@ -1,7 +1,7 @@
 // The supplied MIDI set has no dedicated result tracks. Use the short
 // titles once on the final ranking, after all achievement bonuses.
 export const tracks={
- setup:['intro'],throneSetup:['intro2'],
+ setup:['intro'],
  alliance:['human1','human2','human3','allianc1','allianc2','allianc3','allianc4','human2-2'],
  horde:['orc1','orc2','orc3','horde1','horde2','horde3','horde4'],
  won:['title'],lost:['title2']
@@ -22,7 +22,7 @@ export function score(player=new Audio()){
   player.pause()
   if(!phase){player.removeAttribute('src');player.load();return}
   player.src=new URL('./music/'+tracks[phase][index]+'.ogg',import.meta.url).href
-  player.loop=phase==='setup'||phase==='throneSetup'
+  player.loop=phase==='setup'
   player.volume=volume
   resume()
  }

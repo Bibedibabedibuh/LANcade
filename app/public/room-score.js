@@ -45,7 +45,7 @@ function kit(ctx){
     sample(ctx,.11,t=>{const n=noise(),v=n-last;last=n;return v*exp(-48*t)})
   ]
 }
-export function roomScore(ctx,theme){
+export function roomScore(ctx,theme,output=ctx.destination){
   const step=30/theme.bpm,cells=theme.bass.length,barSeconds=cells*step
   const melody=theme.line.split(' '),scale=scales[theme.scale]
   const pitch=degree=>theme.root+scale[degree%7]+12*Math.floor(degree/7)
@@ -57,7 +57,7 @@ export function roomScore(ctx,theme){
   const drums=kit(ctx),voices=new Set(),volume=ctx.createGain()
   const trim=ctx.createGain()
   trim.gain.value=theme.gain
-  volume.connect(trim);trim.connect(ctx.destination)
+  volume.connect(trim);trim.connect(output)
   const pan=[.14,-.27,0,0,.05,.31].map(value=>{
     const node=ctx.createStereoPanner()
     node.pan.value=value;node.connect(volume)

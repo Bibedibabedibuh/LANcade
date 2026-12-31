@@ -75,7 +75,7 @@ function spirits(c,s,id,t,full){
     if(full){
       const u=Math.min(1,f*1.35)
       const bx=b.x+(x-b.x)*u,by=b.y+(y-b.y)*u-Math.sin(u*Math.PI)*1.25
-      circle(c,bx,by,.28,'#87fff1b0');sprite(c,2,bx,by-.05,.45,.57)
+      circle(c,bx,by,.28,'#87fff1b0');bombSprite(c,s.players[b.owner]?.bombStyle,bx,by-.05,.45,.57)
     }
   }
 }
@@ -106,21 +106,39 @@ shadow.fillRect(0,0,128,128)
 
 // Most bombs rest on the ground. Bake the clipped body with its shadow
 // at atlas resolution instead of setting a new clip for every bomb/frame.
-function bombBody(c,size){
+const painted=[],grounded=[]
+function bombSprite(c,design,x,y,w,h){
+  if(!design)return sprite(c,2,x,y,w,h)
+  if(!painted[design]){
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+    const [,,width,height]=crops[2]
+    canvas.width=width;canvas.height=height
+    ctx.drawImage(tiles,...crops[2],0,0,width,height)
+    // Glaze the wooden shell, keeping the fuse, highlights and transparency.
+    ctx.globalCompositeOperation='source-atop'
+    const glaze=ctx.createLinearGradient(0,height*.29,0,height)
+    glaze.addColorStop(0,design===1?'#ffc13399':'#24e5ff99')
+    glaze.addColorStop(1,design===1?'#b5480099':'#00589c99')
+    ctx.fillStyle=glaze
+    ctx.fillRect(0,height*.29,width,height)
+    painted[design]=canvas
+  }
+  c.drawImage(painted[design],x-w/2,y-h/2,w,h)
+}
+function bombBody(c,size,design){
   c.save();c.beginPath();c.rect(-.55,-.375,1.1,.94);c.clip()
-  sprite(c,2,0,-.07,size,size*1.27)
+  bombSprite(c,design,0,-.07,size,size*1.27)
   c.restore()
 }
-let grounded
-function groundedBomb(){
-  if(grounded)return grounded
-  grounded=document.createElement('canvas')
-  grounded.width=grounded.height=550
-  const c=grounded.getContext('2d')
+function groundedBomb(design=0){
+  if(grounded[design])return grounded[design]
+  const body=document.createElement('canvas')
+  body.width=body.height=550
+  const c=body.getContext('2d')
   c.scale(500,500);c.translate(.55,.5)
   c.drawImage(contact,-.42,.16,.93,.4)
-  bombBody(c,.78)
-  return grounded
+  bombBody(c,.78,design)
+  return grounded[design]=body
 }
 
 // Bomb fuses remain legible above the blast and fragment layers.
@@ -132,12 +150,12 @@ function bomb(c,b,t,x,y,full,mine,design,lift=0){
   if(lift){
     c.drawImage(contact,x-.42,y+.16,.93,.4)
     y-=lift
-    c.save();c.translate(x,y);bombBody(c,size);c.restore()
+    c.save();c.translate(x,y);bombBody(c,size,design);c.restore()
   }else{
     const scale=size/.78
-    c.drawImage(groundedBomb(),x-.55*scale,y-.5*scale,1.1*scale,1.1*scale)
+    c.drawImage(groundedBomb(design),x-.55*scale,y-.5*scale,1.1*scale,1.1*scale)
   }
-  if(mine&&design)label(c,design===1?'★':'ϟ',x,y+.05,.36)
+  if(design&&!urgent)label(c,design===1?'★':'ϟ',x,y+.05,.36)
   if(b.pierce)drawItem(c,'pierce',x-.22,y+.18,.39)
   if(b.disguise&&mine)drawItem(c,'decoy',x+.28,y-.24,.38)
   if(b.remote){
@@ -197,11 +215,11 @@ export function drawPreview(canvas,p={},avatar){
   c.save();c.translate(-scale/2,canvas.height/2-1.5*scale);c.scale(scale,scale)
   c.lineJoin='round';c.lineCap='round'
   paintSurface(c,7,3,0,plank)
-  const event={kind:'blast',k:10,paths:[[10,9],[10,11]],t:0}
-  const scene={w:7,events:[event]}
+  const event={kind:'blast',owner:0,k:10,paths:[[10,9],[10,11]],t:0}
+  const scene={w:7,events:[event],players:[{blastStyle:p.blast}]}
   const age=.125
-  blast(c,event,scene,age,true,p.blast)
-  illuminate(c,scene,age*RATE,true,p.blast)
+  blast(c,event,scene,age,true)
+  illuminate(c,scene,age*RATE,true)
   bomb(c,{k:8,at:90},0,1.35,1.5,true,true,p.bomb)
   c.translate(5.65,1.56)
   playerBase(c,p.mark!==false,-.54)
@@ -355,11 +373,11 @@ export function renderer(canvas){
         // Extrapolate animation, never a transition to safety. Otherwise a
         // late frame shows smoke followed by fire on the next live snapshot.
         const hold=s.phase==='play'&&s.t<e.t+FIRE&&t>=e.t+FIRE&&s.fire.includes(e.k)
-        blast(c,e,s,hold?(FIRE-1)/RATE:age,full,globalThis.lcPersonal?.blast)
+        blast(c,e,s,hold?(FIRE-1)/RATE:age,full)
       }
       if(e.kind==='crack'&&full&&age<.45)crack(c,e,s,age)
     }
-    illuminate(c,s,t,full,globalThis.lcPersonal?.blast)
+    illuminate(c,s,t,full)
     for(const b of s.bombs){
       const pushed=full&&s.events.findLast(e=>e.kind==='push'&&e.k===b.k&&t-e.t<(e.frames||7))
       const f=pushed?1-(t-pushed.t)/(pushed.frames||7):0
@@ -367,7 +385,8 @@ export function renderer(canvas){
       const lift=pushed?.jump ? .8*Math.sin(f*Math.PI) : 0
       const bx=pushed?x+(pushed.from%s.w+.5-x)*f:x
       const by=pushed?y+(Math.floor(pushed.from/s.w)+.5-y)*f:y
-      bomb(c,b,frozen,bx,by,full,s.players[b.owner].id===id,globalThis.lcPersonal?.bomb,lift)
+      const owner=s.players[b.owner]
+      bomb(c,b,frozen,bx,by,full,owner.id===id,owner.bombStyle,lift)
     }
     for(const p of s.players.filter(p=>p.alive).sort((a,b)=>(a.id===id)-(b.id===id)||a.y-b.y)){
       const mine=p.id===id,v={...p}
@@ -424,7 +443,7 @@ export function renderer(canvas){
       if(p.carrying){
         const left=Math.max(0,s.hot.at-Math.max(0,t))
         circle(c,x+.26,y+.17,.33,'#f14316')
-        sprite(c,2,x+.26,y+.1,.57,.72)
+        bombSprite(c,p.bombStyle,x+.26,y+.1,.57,.72)
         label(c,String(Math.ceil(left/60)),x+.26,y+.17,.36)
         ring(c,x+.26,y+.17,.32,'#fff285',.042,tau*left/540)
       }

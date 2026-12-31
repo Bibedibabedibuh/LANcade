@@ -8,13 +8,15 @@
     rtminigolf:[['results'],['setup'],['watchBar']],
     tauziehen:[['setup','header']],
     cableclash:[['results'],['menu']],
+    chaosconquer:[['setup','header']],
+    kronenkrawall:[['setup','header']],
+    vectorfall:[['setup','header']],
     funtracks:[['setup','header']],
     motocross:[['setup','header']],
     jetpackjumble:[['setup','header']],
     hoehenrausch:[['setup','header']],
     galaxy:[['results','header .tools,#race'],['hangar','header .tools']],
-    castle:[['result'],['panel'],['setup']],
-    thronewars:[['result'],['setup'],['controls']]
+    castle:[['result'],['panel'],['setup']]
   }
   const selector='button:enabled,select:enabled,input:is([type=checkbox],[type=radio],[type=range]):enabled,summary'
   function navigate(panel,extra,action){

@@ -113,6 +113,9 @@ test('Only captured courses have a player-colored ring around the original marke
     assert.equal(pixels.get([-1-i,j].join()),color)
     assert.equal(pixels.get([i,-3-j].join()),color)
   }
+  pixels.clear()
+  drawTerritories(ctx,state,{map,cx:0,cy:0,x:x*16+8,y:y*16+8},[])
+  for(const dx of [-9,8])assert.equal(pixels.get([dx,-1].join()),'#2468ac')
 })
 test('Owner rims follow the native outlines of large dots, houses and castles',()=>{
   const color='#2468ac'
@@ -207,18 +210,31 @@ test('One flag per course, capture once, age and placement discount only on an a
   assert.equal(s.best.time,341)
   assert.equal(a.held,0)
 })
-test('A death, subroom or an abandoned run cannot score and Yoshi must cross the line',()=>{
-  const {game,players:[p],move}=round(15,'mixed')
+test('Island 2: a valid finish captures on foot, a mounted finish wins before time',()=>{
+  const {game,players:[p,b],move}=round(15,'mixed')
+  const site=game.match.sites[42]
   move(p,42,1)
   move(p,42,15,{33:9})
   move(p,0,1)
-  move(p,42,1);move(p,42,25,{4:1});move(p,42,10,{4:1,32:255})
+  move(p,42,1);move(p,42,25,{4:1})
   assert.equal(p.points,0)
-  assert.equal(p.missed.reason,'Yoshi fehlt am Ziel')
-  move(p,0,1)
-  move(p,42,1,{23:1});move(p,42,15,{23:1,32:255})
-  assert.equal(game.match.sites[42].owner,p.id)
+  move(p,42,10,{4:1,32:255})
+  assert.equal(site.owner,p.id)
+  assert.equal(site.best.value,0)
   assert.equal(p.points,20)
+  move(p,0,1)
+  move(b,42,1);move(b,42,15,{32:255})
+  assert.equal(site.owner,b.id)
+  move(b,0,1)
+  move(p,42,1);move(p,42,100,{23:1,32:255})
+  assert.equal(site.owner,p.id)
+  assert.equal(site.best.value,1)
+  move(b,42,1,{23:1});move(b,42,5,{32:255})
+  assert.equal(b.lastFinish.status,'miss')
+  assert.equal(site.owner,p.id)
+  move(b,0,1)
+  move(b,42,1);move(b,42,15,{23:1,32:255})
+  assert.equal(site.owner,b.id)
 })
 test('Every event explains how to earn the bonus before time runs out',()=>{
   for(const kind of ['stars','siege','rush','bounty','haunt','border','final']){

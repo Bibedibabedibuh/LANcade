@@ -41,7 +41,7 @@ async function run(){
     for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
   },[button,x])
   const tap=async (button,x)=>{await press(button,x);await press()}
-  for(const game of ['galaxy','castle','thronewars']){
+  for(const game of ['galaxy','castle']){
     const setup=game==='galaxy'?'#hangar':'#setup'
     await host.click('[data-game="'+game+'"] .enter')
     await h.locator(setup+' #start:enabled').waitFor()

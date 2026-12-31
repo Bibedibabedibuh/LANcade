@@ -70,6 +70,7 @@ async function test(){
   await h.locator('#riders .room-seat-toggle').click()
   await h.locator('#riders select:not([data-style])').selectOption('2')
   await until(()=>state.players[2].botLevel===2,'individual difficulty')
+  const botName=state.players[2].name
   await readyAll(host,rider)
   await h.locator('#start').click()
   await viewer.locator(enter).filter({hasText:'Zuschauen'}).click()
@@ -155,7 +156,7 @@ async function test(){
   assert.equal(await list.isVisible(),false)
   await viewer.keyboard.press('l')
   await list.waitFor()
-  await list.locator('button:first-child span').filter({hasText:'Bot 1'}).waitFor()
+  await list.locator('button:first-child span').filter({hasText:botName}).waitFor()
   await check(2)
   await viewer.keyboard.press('ArrowDown')
   await check(3)

@@ -1,4 +1,5 @@
-import {botControls} from '../bot-controls.js'
+import {botLevels as levels} from '../bot-levels.js'
+import {botControls,botLevelValue} from '../bot-controls.js'
 import {ceremony,statistics} from '../ceremony.js'
 import {LENGTH,score,compare,modes,designs,multiplier,snowballs,iceFields,springs,ramps,section,gust,avalanche,startMark,startWindow,
   water,target} from './physics.js'
@@ -12,7 +13,6 @@ const $=id=>document.getElementById(id)
 const text=(el,value)=>{if(el.textContent!==String(value))el.textContent=value}
 const node=(tag,value='')=>{const el=document.createElement(tag);el.textContent=value;return el}
 const scene=createScene($('race')),audio=bikeAudio($('audio')),podium=ceremony('Mini Motocross')
-const levels=['Leicht','Mittel','Schwer']
 const actions={gas:'Gas',brake:'Bremse',back:'Zurücklehnen',forward:'Vorlehnen',nitro:'Nitro'}
 const goals={
   classic:'Wer zuerst im Ziel ist, gewinnt. Nutze Tricks für Nitro und schnellere Landungen.',
@@ -109,8 +109,9 @@ function menu(){
       remove.type='button'
       remove.onclick=()=>changeBot('remove',p.id)
       row.append(level,remove)
-    }else if(!p.online||p.id===id||p.bot!=null){
-      row.append(node('small',!p.online?'Offline':p.id===id?'Du':levels[p.bot]))
+    }else if(p.bot!=null)row.append(botLevelValue(levels[p.bot]))
+    else if(!p.online||p.id===id){
+      row.append(node('small',!p.online?'Offline':'Du'))
     }
     return row
   }))
@@ -532,3 +533,5 @@ window.addEventListener('pagehide',()=>{
 })
 connect()
 requestAnimationFrame(draw)
+
+parent.PARTY?.tv?.(window,()=>state,p=>{follow=p.id})

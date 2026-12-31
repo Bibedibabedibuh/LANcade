@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><script src="/language.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>VECTOR FALL</title>
+<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="style.css">
+<script defer src="/ui.js"></script><script type="module" src="client.js"></script></head>
+<body class="lc-ui" data-ui="vectorfall">
+<header hidden><button id="audio">♫ Ton</button></header>
+<main id="setup" class="lc-setup" hidden>
+<label id="format">Spielmodus<select id="mode">
+<option value="standard">Last Pilot Standing</option><option value="pure">Pure Skill</option>
+<option value="hard">Hardcore</option><option value="solo">Endless Solo</option></select></label>
+<label id="sectorRow">Startsektor<select id="sector"><option value="-1">Zufall</option>
+<option value="0">Metroplex</option><option value="1">Foundry</option><option value="2">Meltdown</option></select></label>
+<img id="sectorPreview" alt="" src="0.webp">
+<div class="host-fields" id="tuning">
+<label>Tempo<select id="tempo"><option value="85">85 %</option><option value="100">100 %</option><option value="115">115 %</option></select></label>
+<label>Startschutz<select id="protect"><option value="0">0 s</option><option value="15">15 s</option><option value="30">30 s</option></select></label>
+<label><input type="checkbox" id="events"> Ereignisse</label>
+<label><input type="checkbox" id="repeat"> Seed wiederholen</label>
+</div>
+<p id="vfControls"></p><p id="vfMode"></p>
+<div id="pilot"></div><b id="count" class="lc-count"></b><div id="roster"></div>
+<div id="bots"><button id="add">+ Bot</button><button id="fill">Auffüllen</button><button id="clear">Alle Bots entfernen</button></div>
+<div id="waiting"></div><button id="start" class="lc-start" disabled>Runde starten</button>
+</main>
+<section id="flight" hidden translate="no">
+<canvas id="race"></canvas>
+<div id="instruments">
+ <div class="top left"><b id="callsign"></b><small id="district"></small></div>
+ <div class="top middle"><small id="duelTitle" hidden></small><b id="live"></b><div id="pilots"></div></div>
+ <div class="top right"><b id="clock"></b><small id="distance"></small></div>
+ <div id="broadcast" hidden><b>● LIVE</b><span id="lens"></span></div>
+ <div id="interval" hidden></div>
+ <div id="champion" hidden></div>
+ <div id="standings" hidden></div><div id="drive"></div>
+ <div id="routes" hidden>
+  <button id="gallery" type="button"><b id="routeA"></b><small id="levelA"></small><span id="riskA"></span><span class="pack" id="packA"></span></button>
+  <span id="routeTime"></span>
+  <button id="outer" type="button"><b id="routeB"></b><small id="levelB"></small><span id="riskB"></span><span class="pack" id="packB"></span></button>
+ </div>
+ <div id="warning"></div><div id="feedback" role="status"></div><div id="prompt"></div><div id="following"></div>
+ <div class="bottom left"><b id="shield"></b><meter id="power" min="0" max="100"></meter><small id="charge"></small></div>
+ <div class="bottom middle" id="velocity"><b id="speed"></b> km/h</div>
+ <div class="bottom right"><b id="ability"></b><small id="controls"></small></div>
+ <button id="followNow" hidden>Finale verfolgen</button>
+ <div id="camera" hidden>
+   <button id="prev">◀</button><button id="next">▶</button>
+   <button id="anglePrev">▼</button><button id="angleNext">▲</button>
+   <button id="auto"></button><button id="highlight">★</button>
+ </div>
+</div>
+</section>
+<div id="notice" hidden></div></body></html>

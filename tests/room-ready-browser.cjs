@@ -33,8 +33,10 @@ async function enter(page,id){
 
 async function allRooms(host,guest,count){
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(c=>c.dataset.game))
-  assert.ok(new Set(ids).size>=23)
-  for(const id of ids){
+  assert.ok(new Set(ids).size>=25)
+  const targets=process.env.LC_ONLY?ids.filter(id=>process.env.LC_ONLY.split(',').includes(id)):ids
+  assert.ok(targets.length)
+  for(const id of targets){
     console.log('Checking room',id)
     const h=await enter(host,id),g=await enter(guest,id)
     await count(0)
@@ -70,7 +72,7 @@ async function allRooms(host,guest,count){
     await end.waitFor({state:'hidden'})
   }
   assert.deepEqual(errors,[])
-  console.log('PASS',ids.length,'game rooms, host and guest controls, key menus and full menus')
+  console.log('PASS',targets.length,'game rooms, host and guest controls, key menus and full menus')
 }
 
 async function sensitivity(frame,value){

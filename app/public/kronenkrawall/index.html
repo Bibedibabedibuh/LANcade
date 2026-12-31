@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><script src="/language.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Clan Wars</title>
+<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="commands.css">
+<script defer src="/ui.js"></script><script type="module" src="client.js"></script></head>
+<body class="lc-ui" data-ui="kronenkrawall">
+<header hidden><button id="audio">♫ Ton</button></header>
+<main id="setup" class="lc-setup" hidden>
+<label id="format">Spielmodus<select id="mode">
+<option value="crown">Kampf um die Krone</option>
+<option value="hill">König des Hügels</option>
+<option value="gold">Goldrausch</option>
+<option value="last">Letztes Königreich</option>
+<option value="team">Teamkrieg</option>
+<option value="wonder">Weltwunder</option>
+<option value="siege">Belagerung</option>
+<option value="horde">Die Horde</option></select></label>
+<label id="duration">Dauer<select id="minutes"><option value="10">10 min</option><option value="11">11 min</option><option value="12">12 min</option><option value="13">13 min</option><option value="14">14 min</option><option value="15">15 min</option><option value="16">16 min</option><option value="17">17 min</option><option value="18">18 min</option><option value="19">19 min</option><option value="20">20 min</option><option value="21">21 min</option><option value="22">22 min</option><option value="23">23 min</option><option value="24">24 min</option><option value="25">25 min</option><option value="26">26 min</option><option value="27">27 min</option><option value="28">28 min</option><option value="29">29 min</option><option value="30">30 min</option><option value="31">31 min</option><option value="32">32 min</option><option value="33">33 min</option><option value="34">34 min</option><option value="35">35 min</option><option value="36">36 min</option><option value="37">37 min</option><option value="38">38 min</option><option value="39">39 min</option><option value="40">40 min</option><option value="41">41 min</option><option value="42">42 min</option><option value="43">43 min</option><option value="44">44 min</option><option value="45">45 min</option><option value="46">46 min</option><option value="47">47 min</option><option value="48">48 min</option><option value="49">49 min</option><option value="50">50 min</option><option value="51">51 min</option><option value="52">52 min</option><option value="53">53 min</option><option value="54">54 min</option><option value="55">55 min</option><option value="56">56 min</option><option value="57">57 min</option><option value="58">58 min</option><option value="59">59 min</option><option value="60">60 min</option></select></label>
+<label id="terrain">Landschaft<select id="theme"><option value="0">Wiesenland</option><option value="1">Wüste</option><option value="2">Schnee</option><option value="3">Vulkan</option></select></label>
+<div class="host-fields" id="tuning">
+<label>Startvorräte<select id="wealth"><option value="0.7">70 %</option><option value="1">100 %</option><option value="1.5">150 %</option></select></label>
+<label>Bautempo<select id="speed"><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option></select></label>
+<label>Startschutz<select id="protect"><option value="0">Aus</option><option value="1">100 %</option><option value="1.5">150 %</option></select></label>
+<label><input type="checkbox" id="heroes"> Helden</label><label><input type="checkbox" id="magic"> Magie</label>
+<label><input type="checkbox" id="events"> Weltereignisse</label><label><input type="checkbox" id="assist"> Starthilfe</label>
+</div>
+<p id="objective"></p><label id="heroRow">Held<select id="hero"></select></label>
+<b id="count" class="lc-count"></b><div id="roster"></div>
+<div id="bots"><button id="add">+ Bot</button><button id="fill">Auffüllen</button><button id="clear">Alle Bots entfernen</button></div>
+<div id="waiting"></div><button id="start" class="lc-start" disabled>Runde starten</button>
+</main>
+<section id="play" hidden translate="no">
+<div id="ledger"><button id="home"></button><div id="stock"></div><button id="rank"></button><b id="timer"></b><div id="sound"><button id="music" aria-label="Musik">♫</button><button id="mute" aria-label="Ton">🔊</button></div></div>
+<div id="field"><canvas id="realm" tabindex="0"></canvas>
+ <div id="banner"></div><button id="warning" hidden></button><div id="countdown" hidden></div>
+ <div id="tip" role="status" hidden></div>
+ <div id="feed"></div><div id="zoom"><button id="plus">+</button><button id="minus">−</button></div>
+</div>
+<div id="book"><div id="caption"></div><div id="panel"></div><div id="quick"></div></div>
+<nav id="tabs"></nav>
+</section>
+<div id="notice" role="status" hidden></div></body></html>

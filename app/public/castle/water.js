@@ -27,7 +27,7 @@ export function waterSurface(map,{crop=false}={}){
   }
  }
  for(let y=top;y<bottom;y+=4)bands.push(y)
- // Only allocate the occupied river corridor on the tall Castle Wars
+ // Only allocate the occupied river corridor on tall
  // maps. Keep a four-pixel guard on either side for moving scanlines.
  // The path, lights and all object coordinates remain in world space.
  const origin=crop&&bands.length?Math.max(0,minX-4):0

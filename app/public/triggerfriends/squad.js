@@ -1,3 +1,4 @@
+import {shortLabel} from '../bot-label.js'
 import {sector,tracerLine} from './feedback.js'
 import {bloodEffects} from './blood.js'
 import {hudHistory} from './hud-events.js'
@@ -196,7 +197,7 @@ export function tacticalRenderer(canvas){
       }
       if(!spatial)soldier(c,p,t)
       if(!mine&&p.team===me.team){
-        const name=p.name.replace(/ · Bot$/,'').slice(0,12),half=(name.length*4+8)/z
+        const name=shortLabel(p.name,p.level!=null,12),half=(name.length*4+8)/z
         for(const offset of [-1,1,-1.7,1.7]){
           const y=p.y+offset
           if(captions.some(q=>Math.abs(p.x-q.x)<half+q.half&&Math.abs(q.y-y)<16/z))continue

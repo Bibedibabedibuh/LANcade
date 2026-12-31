@@ -1,4 +1,4 @@
-import {rosterBots} from '../bot-controls.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 import {levels,animals,finale,directionOf,DX,DY,timeLabel,ghostStatus,RATE,modes,teams,botsOnly,FAST_FORWARD} from './rules.js'
 import {items,useMode,pickupStat} from './items.js'
@@ -130,6 +130,13 @@ function teamPlan(n){
 }
 picker.ariaLabel=english?'Choose your character':'Spielfigur wählen'
 picker.translate=false
+function publishLook(){
+  const mine=own(),look=globalThis.lcPersonal
+  if(state?.phase!=='lobby'||!mine||party.watching||!look)return
+  const {bomb,blast}=look
+  send({type:'look',avatar:mine.avatar,bomb,blast})
+}
+addEventListener('lancadepersonalchange',publishLook)
 function createCharacters(){
   animals.forEach((name,avatar)=>{
     const button=document.createElement('button')
@@ -150,7 +157,7 @@ function showCharacters(){
     const avatar=Number(button.dataset.avatar)
     const owner=state.players.find(p=>p.avatar===avatar&&p.level==null)
     button.disabled=!!owner&&owner.id!==id
-    button.ariaPressed=String(avatar===mine.avatar)
+    if(button.ariaPressed!==String(avatar===mine.avatar))button.ariaPressed=String(avatar===mine.avatar)
     button.title=button.disabled?(english?'Taken by ':'Belegt von ')+owner.name:animals[avatar]
     button.ariaLabel=animals[avatar]+(button.disabled?' · '+button.title:'')
   }
@@ -161,7 +168,7 @@ function lobby(){
   $('count').textContent=n+' / 12'
   $('botSetup').hidden=!host()
   rosterBots($('add'),{host:host(),players:state.players,isBot:p=>p.level!=null,
-    remove:id=>send({type:'remove',id}),fill:$('fill')})
+    clear:()=>send({type:'clearBots'}),remove:id=>send({type:'remove',id}),fill:$('fill')})
   $('switches').disabled=!host()
   $('switches').checked=state.switches
   $('mode').disabled=!host()
@@ -201,7 +208,7 @@ function lobby(){
       del.textContent='×';del.setAttribute('aria-label',name+' entfernen')
       del.onclick=()=>send({type:'remove',id:p.id})
       row.append(sel,del)
-    }else if(p.level!=null)row.append(levels[p.level])
+    }else if(p.level!=null)row.append(botLevelValue(levels[p.level]))
     $('players').append(row)
   }
   controls()
@@ -648,3 +655,8 @@ ghostHeart.removeAttribute('title')
 $('ghostHeart').append(ghostHeart)
 connect()
 requestAnimationFrame(frame)
+
+parent.PARTY?.tv?.(window,()=>({...state,detail:p=>{
+  const rim=state.revenge?1:0
+  return {canvas:$('board'),x:(p.x+rim)/(state.w+2*rim),y:(p.y+rim)/(state.h+2*rim),fraction:.46,title:p.name}
+}}))

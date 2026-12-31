@@ -388,7 +388,7 @@ test('landing limits are inclusive at 0.9 radians and 7 radians per second',()=>
   }
 })
 
-test('air nitro adds one impulse along the bike at ignition, independent of subsequent flips',()=>{
+test('air nitro uses the pitch at ignition once, independent of subsequent flips',()=>{
   for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI,4*Math.PI+.6,-2*Math.PI-.6]){
     const p={...createRider({}),grounded:false,x:8,y:16,vx:15,vy:1,angle,spin:4,nitro:60}
     const control=structuredClone(p)
@@ -396,11 +396,35 @@ test('air nitro adds one impulse along the bike at ignition, independent of subs
       step(p,{nitro:true,back:true})
       step(control,{back:true})
       assert.ok(Math.abs(p.vx-control.vx-3.4*Math.cos(angle))<1e-8)
-      assert.ok(Math.abs(p.vy-control.vy-3.4*Math.sin(angle))<1e-8)
+      assert.ok(Math.abs(p.vy-control.vy-8*Math.sin(angle))<1e-8)
       assert.equal(p.spin,control.spin)
       assert.equal(p.nitro,30)
     }
   }
+})
+
+test('an upward boost on the second ramp gives enough airtime to land a third backflip',()=>{
+  const rider=createRider({})
+  rideUntil(rider,p=>!p.grounded)
+  rideUntil(rider,p=>p.grounded||p.crash,p=>({gas:true,back:p.angle<2*Math.PI-.5}))
+  assert.equal(rider.flips,1)
+  assert.equal(rider.nitro,40)
+  rideUntil(rider,p=>!p.grounded)
+  const attempt=(turns,boost)=>{
+    const p=structuredClone(rider)
+    rideUntil(p,p=>p.grounded||p.crash,()=>{
+      assert.equal(p.tricks,rider.tricks)
+      return {gas:true,back:p.angle<turns*2*Math.PI-.5,nitro:boost&&p.angle>=1.38&&p.angle<Math.PI/2}
+    })
+    return p
+  }
+  const double=attempt(2,false),triple=attempt(3,true)
+  assert.deepEqual(double.rotations,[2])
+  assert.equal(attempt(3,false).crashes,1)
+  assert.ok(triple.airtime-double.airtime>.6)
+  assert.equal(triple.landing,'perfect')
+  assert.deepEqual(triple.rotations,[3])
+  assert.ok(triple.gain>double.gain)
 })
 
 test('air nitro respects the brake, fuel, speed cap and forward-only course',()=>{
@@ -433,9 +457,8 @@ test('boost immediately before, at and after takeoff affects only subsequent mov
     assert.equal(p.nitro,0)
     landings.push(p.x)
   }
-  // The two runway boosts keep their old trajectories. The first airborne
-  // tick now converts some of the impulse into height over the ford.
-  assert.deepEqual(landings.map(x=>+x.toFixed(2)),[69.37,68.53,73.09])
+  // Only the airborne ignition adds height over the ford.
+  assert.deepEqual(landings.map(x=>+x.toFixed(2)),[69.37,68.53,77.65])
 })
 
 test('all 11 bot slots can finish on every level, with repeatable skill differences',()=>{

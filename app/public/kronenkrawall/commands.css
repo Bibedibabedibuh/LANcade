@@ -1,0 +1,232 @@
+@font-face{font-family:Village;src:url(ui/headline.woff2) format('woff2');font-display:swap}
+#play{--face:Village,"Segoe UI",sans-serif;--outline:0 2px #332416,1px 0 #352923,-1px 0 #352923,0 -1px #352923}
+#play :is(#caption,#banner,#tabs button,#timer,#rank,.gold){font-family:var(--face);font-weight:400;text-shadow:var(--outline);color:white}
+#play #caption{font-size:1.04em;background:#56443a url(ui/attack-menu-wood.png) center/cover;padding:14px 5px}
+#play #banner{font-size:.92em}
+#play #timer{font-size:1.25em}
+#play #rank{color:#ffe28c}
+#play #tabs button{font-size:.91em;box-shadow:inset 0 2px #ffffff36,inset 0 -4px #0003,0 2px #0f1721}
+#play #tabs button.on,#play #panel button.gold{background:linear-gradient(#ffbd27,#ff9017 50%,#fa7805 51%,#ff9203);border:2px solid #48250e;color:white;box-shadow:inset 0 2px #ffec89,inset 0 -4px #cf5c00,0 2px #261d15}
+#play #panel .gold small{color:#3e210b;text-shadow:none;font-family:"Segoe UI",sans-serif;font-weight:800}
+#play #field[inert]{grid-area:2/1/3/-1;filter:brightness(.5) saturate(.82)}
+#play:has(#field[inert]) ~ #notice{top:auto;bottom:1%;width:max-content;font-size:13px;padding:5px 12px}
+#play #book:is([data-sheet=army],[data-sheet=build]){
+ grid-area:2/1/3/-1;position:relative;place-self:center;z-index:3;
+ width:min(1160px,96%);height:min(710px,95%);font-size:clamp(13px,1.1vw,16px);
+ border:3px solid #251e1a;border-radius:17px;background:#d7cebe;
+ box-shadow:inset 0 0 0 4px #fff9eb,0 5px #332720,0 15px 25px #0d121ba3;overflow:hidden;color:#3c3128
+}
+#play #book[data-sheet=army]{width:min(1060px,96%);height:min(680px,95%)}
+#play #book[data-sheet]:not([data-sheet=""]) #caption{
+ display:flex;align-items:center;text-align:left;gap:12px;padding:6px 10px 6px 18px;font-size:1.24em;
+ border-bottom:3px solid #332a22;box-shadow:inset 0 3px #ffffff32,inset 0 -3px #0003
+}
+#book[data-sheet]:not([data-sheet=""]) #caption:before,#book[data-sheet]:not([data-sheet=""]) #caption:after{display:none}
+#caption strong{flex:1;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+#caption .capacity{display:flex;align-items:center;gap:8px;font-size:.86em;padding:0 12px 0 3px;background:#221a15a6;border-radius:12px;box-shadow:inset 0 2px 3px #150f0b}
+#caption .capacity img{height:36px;width:36px;object-fit:contain}
+#play #caption button.dismiss{padding:0;border:0;background:none;box-shadow:none}
+#caption .dismiss img{width:42px}
+#play #caption button.danger{font:800 .76em "Segoe UI";background:#ad3423;color:white}
+#play #book[data-sheet]:not([data-sheet=""]) #panel{display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow:hidden;min-height:0}
+#book[data-sheet]:not([data-sheet=""]) #quick{color:#4a392d;border-top:1px solid #a49883;white-space:normal;background:#f2ecdf;padding:9px 14px;min-height:2.55em;box-sizing:border-box}
+#panel .tools{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:thin;padding:0 0 3px}
+#play #panel .tools button,#panel .tools :is(select,input){flex:none;color:#423727;background:#f4efe4;border:1px solid #958676;border-radius:9px;min-height:42px;padding:5px 12px;font:800 1em "Segoe UI",sans-serif;box-shadow:inset 0 2px #fff8,0 2px #927e66}
+#panel .tools input{margin-left:auto;width:10em;user-select:text}
+#play #panel .tools button:hover{filter:brightness(1.09)}
+#play #panel .tools button[aria-pressed=true]{color:white;background:linear-gradient(#70beed,#268fd6 52%,#1970b7 53%,#308fd4);border-color:#28425e;box-shadow:inset 0 2px #bde9ff,0 2px #193551;text-shadow:0 1px #193551}
+#play #panel .tools button img{width:46px;height:29px;object-fit:contain}
+#panel .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,184px),1fr));align-content:start;gap:12px;overflow:auto;scrollbar-width:thin;scrollbar-color:#836f5e #c9c0af;flex:1;min-height:0;padding:4px 5px 10px}
+#panel .empty{grid-column:1/-1;text-align:center;padding:24px}
+#panel .shop-card{position:relative;min-width:0;isolation:isolate}
+#play #panel .shop-card .purchase{
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:3px;
+ height:clamp(201px,26vh,249px);width:100%;padding:10px 9px 9px;
+ background:#279fbb url(ui/card.png) center/100% 100% no-repeat;color:#fff;
+ border-radius:12px;border:2px solid #245973;box-shadow:0 3px #174458,0 5px 4px #31221455;
+ text-shadow:var(--outline);justify-content:stretch;opacity:1
+}
+#panel .purchase strong{font:400 .92em/1.26 var(--face);margin-right:20px;align-self:start;overflow-wrap:anywhere}
+#play #panel .purchase:disabled{filter:saturate(.6)}
+#play #panel .purchase:enabled:hover,#play #panel .hire:enabled:hover{border-color:white;filter:brightness(1.08)}
+#panel .model{position:relative;display:block;width:100%;height:100%;min-height:0}
+#play #panel .model .sprite{position:absolute;height:100%;width:100%;object-fit:contain;inset:0;filter:drop-shadow(0 5px 3px #05394a70)}
+#panel .star{position:absolute;left:1%;top:6%;color:#ffdc32;font-size:1.8em}
+#panel .purpose{font:700 .88em/1.16 "Segoe UI",sans-serif;text-shadow:0 1px 2px #12354c}
+#panel .purpose.reason{color:#fff3ce;background:#873325;padding:2px;border-radius:5px}
+#panel .meta,#panel .price,#panel .price span,#panel .duration{display:flex;align-items:center;gap:5px}
+#panel .meta{padding:3px 4px;font-size:.9em}
+#panel .meta b{margin-left:auto}
+#panel .meta img,#panel .duration img{height:1.32em}
+#panel .price{justify-content:space-evenly;gap:5px;background:#16323fbb;min-height:2em;border-radius:7px;box-shadow:inset 0 2px 2px #0004}
+#play #panel .price .sprite{width:1.53em;height:1.53em}
+#panel .price span{color:#fff;font:400 .88em var(--face);text-shadow:var(--outline)}
+#panel .price .lack{color:#ff9082}
+#play #panel button.details{position:absolute;top:3px;right:3px;min-height:0;padding:4px;background:none;border:none;box-shadow:none}
+#panel .details img{width:25px;height:25px}
+#panel .tools>b{margin-inline:2px 6px;white-space:nowrap}
+#play #caption .sprite{width:32px;height:32px}
+#play #panel .tools .go-map{margin-left:auto;color:white;background:transparent url(ui/army-attack.png) left center/100% 100% no-repeat;border:0;box-shadow:none;padding:5px 15px 5px 46px;min-width:170px;text-shadow:0 1px 2px #4f2817,0 1px #4f2817}
+#panel .queue{display:flex;align-items:center;gap:7px;flex:none;min-height:65px;box-sizing:border-box;background:#827569;color:white;box-shadow:inset 0 3px 5px #45362d;border-radius:10px;padding:8px;overflow:auto;scrollbar-width:thin}
+#play #panel .queue button.job{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;gap:0 7px;text-align:left;flex:none;min-width:164px;padding:5px 8px;border-color:#623c24;background:linear-gradient(90deg,#52781a var(--done),#493b34 var(--done))}
+#panel .job .sprite{width:40px;height:40px;grid-row:1/3}
+#panel .job img{grid-row:1/3;grid-column:3;width:27px}
+#panel .job small{color:#fff8ba}
+#play #panel .queue .confirm small{color:white;background:#aa2d24;padding:1px 4px;border-radius:5px}
+#book[data-sheet=army] #panel .roster{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+#panel .recruit{min-width:0}
+#play #panel .hire.tile{
+ display:grid;grid-template-columns:31% 1fr;grid-template-rows:1fr auto;align-content:stretch;justify-content:stretch;
+ width:100%;height:100%;min-height:158px;gap:9px;padding:9px;
+ background:linear-gradient(#fdfbf4,#e8e2d7);color:#403631;border:2px solid #867563;box-shadow:inset 0 2px white,0 3px #806b56;opacity:1
+}
+#panel .hire .portrait{position:relative;display:grid;place-items:center;aspect-ratio:1;justify-self:center;width:min(100%,130px);background:url(ui/training-blue.png) center/100% 100%}
+#panel .hire:disabled .portrait{background-image:url(ui/training-silver.png);filter:saturate(.55)}
+#panel .hire .portrait .sprite{width:92%;height:auto;max-height:120px}
+#panel .portrait b{position:absolute;bottom:2px;right:4px;font:400 1em var(--face);color:white;text-shadow:var(--outline)}
+#panel .hire .troop-copy{gap:6px}
+#panel .troop-copy strong{font:400 .95em var(--face);overflow-wrap:anywhere}
+#panel .troop-copy small{color:#995020;font-weight:800;white-space:pre}
+#panel .troop-copy small.combat-rates{color:#235366;white-space:pre-line;line-height:1.28}
+#panel .hire .troop-copy em{color:#5f5146;font-size:.91em}
+#panel .hire span.enlist{display:flex;flex-wrap:wrap;grid-column:1/-1;align-items:center;gap:4px;border-radius:7px;padding:4px 6px;background:#5b8a21;color:white;min-height:39px}
+#panel .hire:disabled .enlist{background:#836961}
+#panel .enlist b{margin-right:auto;font-size:.92em}
+#panel .enlist :is(.duration,.price,.price span){display:flex}
+#panel .enlist .price{padding:2px 7px;gap:9px}
+#panel .enlist .duration{margin-right:5px;font-size:.9em}
+#play .placement{display:flex;gap:18px;position:absolute;transform:translateX(-50%);z-index:2}
+#play .placement button{border:0;box-shadow:none;padding:0;width:clamp(45px,5vw,63px);aspect-ratio:63/64;background:url(ui/editor-placement.png) left center/247.62% 100% no-repeat}
+#play .placement button.accept{background-position:right center}
+#play .placement button:disabled{filter:grayscale(1)}
+#play .anchors button{position:absolute;width:44px;height:44px;translate:-50% -50%;padding:0;border:2px solid #ffe59a;border-radius:50%;background:#22334bea;font-size:24px;color:white}
+#play #field .anchors button[aria-pressed=true]{background:#ffb722;border-color:white;color:#562c0d;box-shadow:0 0 0 3px #754b20}
+#play #warning{z-index:4}
+#field.armed{--tray:clamp(82px,13vh,122px)}
+#field.armed #realm{height:calc(100% - var(--tray))}
+#field.armed :is(#feed,#zoom){bottom:calc(9px + var(--tray))}
+#play .deploy-tray{position:absolute;inset:auto 0 0;height:var(--tray);display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 9px;background:#2c3c4f url(ui/deployment-tray.png) center/100% 100%;border-top:2px solid #ada699}
+.deploy-tray>b{white-space:pre;color:white;font:400 .9em/1.7 var(--face);text-align:center;text-shadow:var(--outline)}
+.deploy-cards{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;height:100%;min-width:0}
+#play .anchors button,#play .stack button{transition:none}
+#play .stack{display:flex;align-items:center;gap:3px;flex:none;scroll-snap-align:start}
+#play .deploy-tray button{padding:2px;min-width:32px;min-height:38px;border-color:#182331;font-size:1.25em}
+#play .deploy-tray .face{position:relative;aspect-ratio:80/106;height:89%;min-height:0;padding:2px;border:0;display:grid;place-items:end center;background:url(ui/deployment-unit.png) center/100% 100%;box-shadow:none;filter:grayscale(1)}
+#play .face[aria-pressed=true]{align-self:flex-start;background:url(ui/deployment-highlight.png) center/100% 100%,url(ui/deployment-unit.png) center/100% 100%;filter:drop-shadow(0 2px 2px #141619)}
+#play .face .sprite{position:absolute;bottom:4%;left:4%;width:92%;height:auto}
+#play .face b{position:absolute;top:4%;width:100%;font:400 .78em var(--face);color:white;text-shadow:var(--outline)}
+#play #panel button.dispatch{grid-column:1/-1;min-height:46px;font-size:1.05em;opacity:1}
+#play #panel button.dispatch:disabled{filter:grayscale(1)}
+#play #book.planning #panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#panel .strategy{display:flex;flex:1;min-height:0;flex-direction:column;gap:5px;overflow:auto;scrollbar-width:thin;padding:1px 3px 4px 1px}
+#panel .strategy>*{flex:none}
+#panel .strategy .hint{line-height:1.32}
+#play #book[data-sheet=army].compact{height:min(494px,96%);width:min(796px,96%)}
+#play #book.compact #panel .hire.tile{min-height:0}
+#play .deploy-tray button:enabled:hover{filter:brightness(1.16)}
+#play #field .placement button:hover{background-color:transparent;filter:brightness(1.13)}
+#play #field .placement button.accept:hover{background:url(ui/editor-placement.png) right center/247.62% 100% no-repeat}
+#play #field .placement button.reject:hover{background:url(ui/editor-placement.png) left center/247.62% 100% no-repeat}
+#play #field .anchors button:hover{outline:2px solid white}
+#play #panel .purchase:enabled{cursor:grab}
+#play #panel .purchase:active{cursor:grabbing}
+@media(max-width:940px),(max-height:550px){
+ #play #book:is([data-sheet=army],[data-sheet=build]){width:98%;height:98%;font-size:12px}
+ #play #book[data-sheet]:not([data-sheet=""]) #caption{padding:3px 9px}
+ #caption .dismiss img,#caption .capacity img{width:30px;height:30px}
+ #play #book[data-sheet]:not([data-sheet=""]) #panel{padding:6px;gap:6px}
+ #play #panel .tools button,#panel .tools :is(input,select){min-height:33px;padding:4px 7px}
+ #play #panel .tools button img{width:29px;height:20px}
+ #panel .roster{gap:7px;grid-template-columns:repeat(auto-fill,minmax(144px,1fr))}
+ #play #panel .shop-card .purchase{height:clamp(162px,39vh,210px)}
+ #panel .queue{min-height:48px;padding:4px}
+ #play #panel .queue button.job{padding:3px 6px}
+ #play #panel .hire.tile{min-height:112px;gap:4px;padding:6px}
+ #panel .hire .portrait{max-width:76px}
+ #field.armed{--tray:74px}
+ #play .anchors button{width:34px;height:34px;font-size:20px}
+ #play #tabs button{font-size:.8em}
+ #play .face b{font-size:.68em}
+}
+@media(max-width:670px){
+ #play #field[inert],#play #book:is([data-sheet=army],[data-sheet=build]){grid-area:2/1/4/-1}
+ #play #panel .tools button img,.deploy-tray>b{display:none}
+ #play #panel .tools button{padding:4px 6px}
+ #play #panel .tools{gap:4px}
+ #play #panel .shop-card .purchase{height:208px}
+ #play .deploy-tray{gap:4px}
+ #play #caption .capacity{font-size:.78em}
+ #play #caption .capacity img{display:none}
+ #play #book[data-sheet]:not([data-sheet=""]) #caption{font-size:1em}
+}
+
+
+@media(max-height:550px){
+ #play #book[data-sheet=army] #panel .roster{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
+ #book[data-sheet]:not([data-sheet=""]) #quick{min-height:0;padding:5px;font-size:11px}
+ #panel .queue{min-height:39px}
+ #panel .job .sprite{height:30px;width:30px}
+ #panel .hire .portrait{max-width:65px}
+ #play #panel .hire.tile{gap:4px;padding:5px}
+ #panel .hire span.enlist{min-height:27px;padding:2px 5px}
+ #play #panel button.dispatch{min-height:37px}
+ #play #panel .shop-card .purchase{padding:6px 6px 7px;gap:2px}
+ #play #panel button.details img{width:20px;height:20px}
+}
+@media(max-width:670px){
+ #play #book[data-sheet=army].compact{height:min(550px,97%)}
+ #play #panel .tools{flex-wrap:wrap;justify-content:center;overflow-y:auto;max-height:30%}
+ #play #panel .tools input{margin-left:0;width:8em}
+ #play #panel .tools .go-map{min-width:96px;padding:4px 6px 4px 26px}
+ #play #caption .sprite{display:none}
+ #panel .tools>b{font-size:.92em}
+}
+
+#stock em{font:700 .7em 'Segoe UI',sans-serif;color:#9be89b;white-space:nowrap}
+@media(max-width:1110px){#stock em{display:none}}
+
+/* Contextual lessons share the field panel and never capture map input. */
+#play #panel .mentor{background:linear-gradient(115deg,#203f4b,#142b41);border:1px solid #65acae;border-inline-start:4px solid #ffc246;gap:6px}
+#panel .mentor b{color:#ffdc86}
+#panel .mentor .choices{margin:2px 0 0}
+#play #panel .mentor button{background:linear-gradient(#3c7581,#275363);border-color:#82c3c6;min-height:36px;padding:4px 7px;line-height:1.16}
+#play #panel .mentor button:is(:hover,:focus-visible){border-color:#ffe28c;background:#396e78}
+#play #panel .spotlight{outline:3px solid #ffbc2b;outline-offset:-3px}
+#play #panel .proposal{grid-column:1/-1}
+@media(max-height:520px){#play #panel .mentor{font-size:12px;padding:6px 8px;gap:3px}}
+
+/* Map scouting, per-type deployment and live raid report. */
+#play #panel .leader.scout-row{display:grid;grid-template-columns:auto 1fr auto;grid-column:1/-1;gap:4px 7px}
+#panel .scout-row small{grid-column:2/-1;text-align:left;color:#c5d8e6;font:600 .88em "Segoe UI",sans-serif}
+#panel :is(.formation,.scout,.raid-score){display:grid;gap:6px;grid-column:1/-1;background:linear-gradient(125deg,#233e50,#132636);border:1px solid #477088;border-radius:9px;padding:8px;line-height:1.28}
+#panel .raid-stat{display:flex;align-items:center;gap:5px}
+#panel .raid-stat b{margin-right:auto;color:#ffe29b}
+#panel .raid-stat img{display:block;width:21px;height:21px;object-fit:contain}
+#panel .raid-score small,#panel .formation small{font:600 .9em/1.26 "Segoe UI",sans-serif;color:#cdddea}
+#panel .raid-track{border-radius:8px;background:#101823 url(ui/score-track.png) center/100% 100%;height:10px;padding:1px}
+#panel .raid-track div{border-radius:6px;height:100%;background:#20cbb9 url(ui/score-fill.png) center/100% 100%}
+#panel .formation .split{display:flex;flex-wrap:wrap;gap:4px}
+#play #panel .formation .split button{flex:auto;font:700 .95em "Segoe UI",sans-serif;min-height:34px;padding:3px 6px}
+#play #panel .formation .split button[aria-pressed=true]{color:#ffe49e;background:#664425;border-color:#ffc044}
+#play #panel .formation .choices button{font-size:1.3em;padding:1px;min-width:32px}
+#play #panel .scout .choices button{padding:4px;font-size:.94em;line-height:1.16}
+#play #panel .scout .next-target{background:linear-gradient(#317964,#204940);border-color:#75ceac}
+#panel .inspect-gun{color:#abf4ff;padding:4px}
+@media(max-height:520px),(max-width:940px){
+ #panel .raid-stat{font-size:.92em;gap:3px}
+ #panel .raid-stat img{width:16px;height:16px}
+ #panel :is(.formation,.scout,.raid-score){gap:4px;padding:5px}
+}
+
+/* Council and combat actions */
+#play #panel .champion{grid-column:1/-1;background:linear-gradient(135deg,#604427,#302437);border:1px solid #ffc96a}
+#play #panel .champion:enabled:hover{background:#755134}
+#panel .gear{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#play #panel .gear button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px;line-height:1.15}
+#play #panel .gear button[aria-pressed=true]{background:linear-gradient(#2c6e63,#153d42);border-color:#87edcf;opacity:1}
+#panel .gear img{height:44px;width:54px;object-fit:contain}
+#panel .gear small{font:600 .88em/1.26 'Segoe UI',sans-serif;color:#d0f1ff}
+#play #panel .spell-up{min-height:32px;font-size:.92em;line-height:1.15;color:#ffc95c}
+#play #panel .spell-up small{display:block;color:#e3f5ff;font-size:.95em;margin-top:3px}
+#play #panel .spell-up:disabled{opacity:.76}
+#play #panel .tile[data-spell].on{border-color:#81e7d4;background:#225449}

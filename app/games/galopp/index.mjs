@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import { racePortraits } from '../../public/galopp/portraits.js';
 import {personas} from '../../public/galopp/personas.js'
 import {getCourse} from '../../public/galopp/courses.js'
@@ -19,6 +20,7 @@ const send = (client, message) => {
 export function createGame({broadcastView,beforeStart,onStart,host, session = false, onChange, onResult, clock = () => performance.now()}) {
   const podium=new Presentation(session)
   const clients = new Map([[host.id, seat(host)]]);
+  const botName = createBotNames(() => clients.values(), () => bots)
   const bots = [];
   let course='classic';
   let race = null, advanceTo, closed = false;
@@ -30,14 +32,15 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
   }
   function configureBot({action, level, id,style}) {
     const index = bots.findIndex(b => b.id === id);
-    if (action === 'remove' && index >= 0) bots.splice(index, 1);
+    if (action === 'clear') bots.length = 0;
+    else if (action === 'remove' && index >= 0) bots.splice(index, 1);
     else if (action === 'level' && index >= 0 && validLevel(level)) bots[index].botLevel = level;
     else if(action==='style'&&index>=0&&personas.some(([key])=>key===style))bots[index].style=style;
     else if (['add','fill'].includes(action) && validLevel(level) && clients.size + bots.length < CAPACITY) {
       do {
         let n = 1;
         while (bots.some(b => b.id === 'galopp-ki-' + n)) n++;
-        bots.push({id: 'galopp-ki-' + n, name: 'Bot ' + n, botLevel: bots.at(-1)?.botLevel ?? level,style:bots.at(-1)?.style??'mix'});
+        bots.push({id: 'galopp-ki-' + n, get name(){return botName(this.id)}, botLevel: bots.at(-1)?.botLevel ?? level,style:bots.at(-1)?.style??'mix'});
       } while (action === 'fill' && clients.size + bots.length < CAPACITY);
     } else return;
     changed();
@@ -291,5 +294,7 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     }
     clients.clear();
   }
-  return {presentationDone:podium.finished,watch, connect, status, leave, updateUser, close};
+  return {
+    debugState:()=>race,
+    presentationDone:podium.finished,watch, connect, status, leave, updateUser, close};
 }

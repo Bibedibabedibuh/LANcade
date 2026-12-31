@@ -4,6 +4,22 @@
   const home = document.querySelector('#home')
   if(document.documentElement.dataset.handheld === 'lan'){
     document.querySelector('#who .accountHint').textContent='Dein LANdash-Profil gilt für diese Party. Die Anmeldung endet mit dem Android-Host.'
+    // The handheld has no desktop network settings. Use its LAN address
+    // and the shared TV controls, never the private WebView loopback URL.
+    const address=document.getElementById('handheldAddress')
+    const tv=document.createElement('button')
+    tv.id='handheldTV'
+    tv.className='soft'
+    tv.textContent='LANcade TV'
+    tv.setAttribute('aria-haspopup','dialog')
+    tv.onclick=()=>{
+      if(address.hidden||!window.PARTY.host)return
+      window.PARTY.invite(true)
+      document.getElementById('inviteTitle').textContent='LANcade TV'
+      document.getElementById('tvSettings').open=true
+      document.getElementById('invite').scrollTop=0
+    }
+    address.after(tv)
   }
   if(document.documentElement.dataset.handheld === 'offline') home.querySelector('h1').textContent='Offline spielen'
   if (!navigator.userAgent.includes('LANcadeHandheld/1')) return

@@ -11,6 +11,8 @@ export function crash(p,x,y,z){
   p.flight=p.leap=null
   p.flat=p.lift=p.drop=p.side=p.speed=p.boost=p.yawRate=p.joining=0
   p.skid=false
+  p.mud=false
+  p.shove=0
   p.crashes++
 }
 

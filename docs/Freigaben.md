@@ -1,6 +1,6 @@
 # LANcade · Freigabestand für die Paketierung
 
-Stand 1.31.0. Der Projektinhaber bestätigt die öffentliche Weiterverteilung der folgenden Aufnahmen mit LANcade. Die gemeinsamen Builds prüfen die Dateiinhalte gegen `build/audio-sha256.json`.
+Stand 1.32.0. Der Projektinhaber bestätigt die öffentliche Weiterverteilung der folgenden Aufnahmen mit LANcade. Die gemeinsamen Builds prüfen die Dateiinhalte gegen `build/audio-sha256.json`.
 
 | Bereich | Umfang |
 | --- | --- |
@@ -29,6 +29,8 @@ Die Namen und Quellen folgen dem lokalen Titelverzeichnis. Die Freigabe umfasst 
 
 ## Dokumentierte Angaben
 
+- [Clan Wars](Kronenkrawall.md) · Der Projektinhaber bestätigt für die mitgelieferten Ressourcen aus dem bereitgestellten web-coc-Archiv die öffentliche Weiterverteilung der Grafiken, Musik und Soundeffekte mit LANcade über GitHub. Das Quellarchiv bleibt ausgeschlossen.
+
 - [Turbo Rally](Fun-Tracks.md) · Der Projektinhaber bestätigt die öffentliche Weiterverteilung der Ignition- bzw. Bleifuß-Fun-Assets inklusive Originalmusik sowie die persönliche Weitergabefreigabe des Programmierers für den Simulationscode. Die verwendeten Bibliothekshinweise liegen in [NOTICES.txt](../resources/turbo-rally/NOTICES.txt).
-- Projektregeln · Die bereits bereitgestellten Spielressourcen von Jump Prix bzw. Jump Mania, Castle Carnage und Super Kart ’95 einschließlich Classic und Horizons sind für die Veröffentlichung mit LANcade als freigegeben vermerkt.
-- [Jump Mania](../app/jumpprix-pack/NOTICE.txt) · Für die eingebundene Recomp-Software sind die Bedingungen der [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) und die beigefügten Hinweise zu beachten. Die Lizenztexte werden in beiden Builds mitgeliefert.
+- Projektregeln · Die bereits bereitgestellten Spielressourcen von Jump Prix, Castle Carnage und Super Kart ’95 einschließlich Classic und Horizons sind für die Veröffentlichung mit LANcade als freigegeben vermerkt.
+- [Jump Prix](../app/jumpprix-pack/NOTICE.txt) · Für die eingebundene Recomp-Software sind die Bedingungen der [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) und die beigefügten Hinweise zu beachten. Die Lizenztexte werden in beiden Builds mitgeliefert.

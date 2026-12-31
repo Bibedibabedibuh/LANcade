@@ -124,7 +124,7 @@ test('effect budget reserves local bursts and caps foreign decoration',()=>{
   }
 })
 
-test('seed 35 sends one private result only to the sender on a confirmed state',t=>{
+test('seed 48 sends one private result only to the sender on a confirmed state',t=>{
   let time=0
   const views=[]
   const users=['a','b'].map((id,avatar)=>({id,name:'Pilot '+id,avatar}))
@@ -139,19 +139,19 @@ test('seed 35 sends one private result only to the sender on a confirmed state',
     message(data){this.emit('message',JSON.stringify(data))}
   }
   const peers=users.map(u=>{const ws=new Peer();game.connect(ws,u);return ws})
-  const seed=t.mock.method(Math,'random',()=>35/2**32)
+  const seed=t.mock.method(Math,'random',()=>48/2**32)
   peers[0].message({type:'start',round:0})
   seed.mock.restore()
   // Two deterministic control streams put B behind A at the homing pickup.
-  for(let i=0;i<1430;i++){
+  for(let i=0;i<1546;i++){
     time=3000+(i+.25)*1000/60
     peers.forEach((ws,j)=>ws.message({type:'move',round:1,tick:i===0&&j===0?-180:i,seq:i+1,down:j?i%63<29:i%55<24}))
-    if(i===1426)game.watch(new Peer(),{id:'viewer'})
+    if(i===1541)game.watch(new Peer(),{id:'viewer'})
   }
   game.watch(new Peer(),{id:'viewer2'})
   const receipts=peers[1].received.filter(m=>m.rocket)
   assert.equal(receipts.length,1)
-  assert.deepEqual(receipts[0].rocket,{source:1,target:0,round:1,at:1426,outcome:'dodged'})
-  assert.equal(receipts[0].state.tick,1426)
+  assert.deepEqual(receipts[0].rocket,{source:1,target:0,round:1,at:1541,outcome:'dodged'})
+  assert.equal(receipts[0].state.tick,1541)
   assert.ok([...peers[0].received,...views].every(m=>!m.rocket))
 })

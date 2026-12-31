@@ -1,0 +1,6 @@
+/* No interactive overlays on the projection surface. Keep game HUDs and standings. */
+.room-lobby,.lc-actions,.lc-result-ready,.room-dock,.lc-pre,.lc-shortcut,.lc-bindings,
+button:not(:has(canvas)):not([data-slot]):not([data-player]),select,input,kbd,dialog{visibility:hidden!important}
+body{cursor:none!important}
+.lc-show .lc-actions{display:none!important}
+[data-tv=kickring] #alert{display:none!important}

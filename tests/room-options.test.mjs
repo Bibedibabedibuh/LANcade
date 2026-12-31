@@ -4,6 +4,7 @@ import {readdirSync} from 'node:fs'
 import {roomThemes} from '../app/public/room-themes.js'
 import {nativeRoomMusic} from '../app/public/room-music.js'
 import {roomGuides} from '../app/public/room-guides.js'
+import {modeGroups} from '../app/public/room-modes.js'
 import {roomOptions} from '../app/public/room-menu.js'
 import {rooms as layouts} from '../app/public/room-layout.js'
 
@@ -15,6 +16,9 @@ test('every game declares its room options with German and English help',()=>{
   assert.deepEqual(Object.keys(layouts).sort(),games)
   assert.deepEqual(rooms.filter(([,entries])=>!entries.length).map(([id])=>id).sort(),['tauziehen'])
   assert.ok(roomOptions.galopp.some(([selector])=>selector==='#course'))
+  for(const field of ['#landscape','#dayNight','#weather']){
+    assert.ok(roomOptions.chaosconquer.some(([selector])=>selector===field),field)
+  }
   for(const field of ['#raceMode','#teamMode','#lapCount','#sprintMinutes','#mirror','#daylight','#weather']){
     assert.ok(roomOptions.funtracks.some(([selector])=>selector===field),field)
   }
@@ -30,15 +34,36 @@ test('every game declares its room options with German and English help',()=>{
   }
 })
 
-test('every room has a short goal, two steps and scoring in both languages',()=>{
+test('every room explains play in two sentences and defines a format or comparable modes',()=>{
   assert.deepEqual(Object.keys(roomGuides).sort(),Object.keys(layouts).sort())
+  const sentences=(text,i)=>[...new Intl.Segmenter(i?'en':'de',{granularity:'sentence'}).segment(text)].length
   for(const [id,guide] of Object.entries(roomGuides)){
-    for(const lines of [guide.de,guide.en]){
-      assert.equal(lines.length,4,id)
-      assert.ok(lines.every(line=>line.trim().length>12),id)
-      assert.ok(lines.join(' ').split(/\s+/).length<=75,id)
+    assert.equal(guide.intro.length,2,id)
+    assert.notEqual(...guide.intro,id)
+    for(const [i,text] of guide.intro.entries()){
+      assert.equal(sentences(text,i),2,id)
+      assert.ok(text.split(/\s+/).length<=45,id)
     }
-    assert.ok(guide.de.every((text,i)=>text!==guide.en[i]),id)
+    for(const pair of [guide.score,guide.tip].filter(Boolean)){
+      assert.equal(pair.length,2,id)
+      assert.ok(pair.every(text=>text.trim())&&pair[0]!==pair[1],id)
+    }
+    if(guide.format){
+      assert.equal(guide.format.length,4,id)
+      assert.ok(guide.format.every(text=>text.trim()),id)
+      assert.ok(!modeGroups[id],id+' must list its selectable modes')
+      assert.notEqual(guide.format[2],guide.format[3],id)
+    }else if(id!=='hoehenrausch'){
+      assert.ok(modeGroups[id]&&Object.keys(modeGroups[id]).length,id+' missing mode guide')
+      for(const entries of Object.values(modeGroups[id])){
+        assert.ok(Object.keys(entries).length>=2,id)
+        for(const [key,pair] of Object.entries(entries)){
+          assert.equal(pair.length,2,id)
+          assert.notEqual(...pair,id)
+          pair.forEach((text,i)=>assert.equal(sentences(text,i),1,id+' '+key))
+        }
+      }
+    }
   }
 })
 

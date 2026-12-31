@@ -1,4 +1,5 @@
 import {sectors,slideStart,springStart,mobileCount,hazardNodes,traffic} from './alpine.js'
+import {trapOffset,trapMesh,boards,crossings,deck} from './alpine-traps.js'
 // Event emission uses simulation time. The number of puffs, track segments
 // and sparks is independent of the display refresh rate.
 const rad=Math.PI/1800
@@ -116,11 +117,12 @@ export function raceEffects(track,weather=0,offset=0,palette,course=track){
       const wet=surface===6||course!==4&&!!(flags&32)
       const dirt=surface===1||surface===2||surface===5
       const powder=surface===4||surface===9||course===4&&!!(flags&32)
-      const color=wet?droplets[1]:powder?snow:dirt?dust:haze
+      const mud=course===7&&(p[n+31]&4)
+      const color=mud?dirtTrack:wet?droplets[1]:powder?snow:dirt?dust:haze
       const rear=26,rx=x-rear*dx,rz=z-rear*dz
       const rise=-Math.sin(p[n+6]*rad)*Math.cos(p[n+4]*rad),slope=-Math.sin(p[n+4]*rad)
       const ry=y-rear*rise
-      if(hit||(!air&&speed+35<prev.speed)){
+      if(hit||(!air&&speed+35<prev.speed&&!(course===7&&(p[n+31]&12)))){
         if(!hit||!(prev.flags&16))flash(x+dx*25,y+18,z+dz*25,time,.24,115,.76)
         for(let j=0;j<12;j++){
           const side=(random()-.5)*35
@@ -164,7 +166,10 @@ export function raceEffects(track,weather=0,offset=0,palette,course=track){
             }else pt.push(tx,ty,tz,dz*2.7,-dx*2.7)
           }
         }
-        if((dragging||dirt||wet||powder)&&random()<(dragging?.85:.4)){
+        if(mud){
+          const v=side*(2+random()*3)
+          spawn(tx,ty+3,tz,color,3+random()*3,.37,-dx*47-dz*v,64+random()*44,-dz*47+dx*v,530,.91)
+        }else if((dragging||dirt||wet||powder)&&random()<(dragging?.85:.4)){
           const v=side*(1+random()*2)
           spawn(tx,ty+3,tz,color,wet?6:9,.32+random()*.32,-dx*24-dz*v,wet?70:22+random()*25,-dz*24+dx*v,wet?230:22,dragging?.53:.35)
         }
@@ -251,6 +256,30 @@ export function raceEffects(track,weather=0,offset=0,palette,course=track){
         const h=f.restore?-20:-22+t*36
         sprite(f.x+radius*Math.cos(a),f.y+h,f.z+radius*Math.sin(a),f.restore?7:13,
           f.restore?(j%3?ice:snow):spark,alpha,f.restore?-5:-4)
+      }
+    }
+    if(course===7&&!reduced?.matches){
+      const k=(5*count+trapOffset)*8,age=poses[k+7]
+      if(poses[k]===trapMesh&&age>0&&age<360){
+        const t=age/360
+        for(let i=0;i<13;i++){
+          const a=i*2.4,r=22+58*t
+          sprite(deck[0]+r*Math.cos(a),deck[1]+t*(103+i*5-166*t),deck[2]+r*Math.sin(a),
+            3+i%3,i%2?dust:dirtTrack,1-t,-6,Math.sin(a+t*7))
+        }
+      }
+    }
+    if(course===7&&!reduced?.matches)for(const [i,{snow:slide}] of crossings.entries()){
+      const n=(5*count+trapOffset+boards+i)*8
+      if(poses[n]!==trapMesh+boards+i)continue
+      const x=poses[n+1],y=poses[n+2],z=poses[n+3],ms=poses[n+7]
+      if(Math.hypot(x-poses[slot*40+1],z-poses[slot*40+3])>1750)continue
+      const warning=ms<0
+      for(let j=0;j<(warning?5:slide?15:7);j++){
+        const f=((ms+1000)*.002+j*.618)%1,a=j*2.4+i
+        const d=(slide?67:44)*(.4+f)
+        sprite(x+d*Math.cos(a),y-13+f*(slide?86:44),z+d*Math.sin(a),
+          (warning?9:slide?24:11)*(1+f),slide?snow:dust,(slide?.82:.55)*(1-f))
       }
     }
     if(course===7)for(let id=slideStart;id<mobileCount;id++){

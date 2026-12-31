@@ -1,4 +1,5 @@
-import {options,defaults,calls} from '../../public/triggerfriends/operations.js'
+import {createBotNames} from '../../bot-names.mjs'
+import {options,defaults} from '../../public/triggerfriends/operations.js'
 import {tacticalMatch,tacticalTick,tacticalInput,tacticalView} from './tactics.mjs'
 import {randomInt} from 'node:crypto'
 import {Presentation,honors} from '../../presentation.mjs'
@@ -12,6 +13,7 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
+  const botName = createBotNames(() => clients.values(), () => bots)
   const record=series(),settings={...defaults,duration:0,goal:0,mode:3,teams:0,friendlyFire:0,lives:3,waveDuration:0,strength:0,zombieCount:0}
   let game,arena=0,layout=0,closed=false,started=0,steps=0,serial=0,training=false
   const rider=id=>game?.players.find(p=>p.id===id)
@@ -27,7 +29,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       const team=settings.mode===2?0:settings.mode>=3||settings.teams?side:null
       const avatar=available.has(c.avatar)?c.avatar:available.values().next().value
       available.delete(avatar)
-      return {team,id:c.id,name:c.level==null?c.name:calls[avatar]+' · Bot',level:c.level,avatar,slot,online:c.level!=null||online(c)}
+      return {team,id:c.id,name:c.level==null?c.name:botName(c.id),level:c.level,avatar,slot,online:c.level!=null||online(c)}
     })
   }
   function status(){
@@ -123,6 +125,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       }else if(m.type==='balance'){
         for(const seat of [...clients.values(),...bots])delete seat.team
       }
+      else if(m.type==='clearBots')bots.length=0
       else if(m.type==='remove'&&idx>=0)bots.splice(idx,1)
       else if(Number.isInteger(m.level)&&levels[m.level]){
         if(m.type==='level'&&idx>=0)bots[idx].level=m.level
@@ -201,5 +204,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
     clients.clear()
   }
-  return {status,watch,connect,close,updateUser,leave,presentationDone:show.finished}
+  return {
+    debugState:()=>game,
+    status,watch,connect,close,updateUser,leave,presentationDone:show.finished}
 }

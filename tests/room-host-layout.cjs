@@ -24,6 +24,102 @@ async function enter(page,id){
   await frame.locator('#readyToggle[aria-pressed=false]').waitFor()
   return frame
 }
+async function checkBotSkills(id,h,g){
+  const menu=f=>f.locator('.room-lobby select.room-skill')
+  const ready=f=>f.locator('.room-lobby .room-lobby-count').filter({hasText:'12/12'})
+  await h.locator('.room-lobby [data-bot-action=fill]').click()
+  for(const frame of [h,g]){
+    await ready(frame).waitFor()
+    await menu(frame).nth(9).waitFor()
+    assert.deepEqual(await menu(frame).evaluateAll(els=>els.map(e=>e.value)),Array(10).fill('1'),id)
+    assert.equal(await menu(frame).locator('option').count(),30)
+  }
+  assert.equal(await g.locator('.room-lobby select.room-skill:enabled').count(),0)
+  const name=await h.locator('.room-lobby .room-bot-name').first().textContent()
+  const seat=f=>f.locator('.room-lobby .room-member').filter({hasText:name}).locator('select.room-skill')
+  for(const level of ['0','2','1']){
+    await seat(h).selectOption(level)
+    for(const frame of [g,h]){
+      await seat(frame).locator('option:checked[value="'+level+'"]').waitFor({state:'attached'})
+      assert.equal(await menu(frame).evaluateAll(els=>els.filter(e=>e.value!=='1').length),level==='1'?0:1)
+    }
+  }
+  await h.locator('.room-lobby .room-clear-bots').click()
+  await menu(g).first().waitFor({state:'detached'})
+}
+async function strategyBots(id,h,g){
+  const teams=id==='chaosconquer'
+  const capacity=12
+  const level='2'
+  const bar=h.locator('.room-lobby .lc-bots')
+  const action=name=>bar.locator('[data-bot-action='+name+']')
+  const roster=f=>f.locator('#roster .room-member:has(.room-bot-name)')
+  const skill='select[aria-label^="Bot-Stärke"]'
+  const count=async n=>{
+    for(const frame of [h,g]){
+      await frame.locator('.room-lobby-count').filter({hasText:new RegExp('^'+(n+2)+'/'+capacity+'$')}).waitFor()
+      assert.equal(await roster(frame).count(),n)
+    }
+    assert.equal(await bar.locator('.lc-bot-count b').textContent(),String(n))
+    assert.equal(await action('remove').isDisabled(),!n)
+    assert.equal(await h.locator('#clear').isDisabled(),!n)
+    for(const cmd of ['add','fill'])assert.equal(await action(cmd).isDisabled(),n===capacity-2)
+    assert.equal(await g.locator('.room-lobby :is(.lc-bots,#clear,.room-remove):visible').count(),0)
+    assert.equal(await g.locator('#roster select:enabled').count(),0)
+  }
+  await count(0)
+  await action('add').click()
+  await count(1)
+  const first=roster(h).first()
+  const firstId=await first.getAttribute('data-room-player')
+  if(teams){
+    if(await h.locator('#battleMode').inputValue()==='ffa')await h.locator('#battleMode').selectOption('teams')
+    await first.locator('.room-seat-toggle').click()
+  }
+  for(const frame of [h,g])assert.deepEqual(await roster(frame).first().locator(skill+' option').allTextContents(),['Leicht','Mittel','Schwer'])
+  await first.locator(skill).selectOption(level)
+  await roster(g).first().locator(skill+' option:checked[value="'+level+'"]').waitFor({state:'attached'})
+  if(teams){
+    if(await h.locator('#battleMode').inputValue()==='ffa')await h.locator('#battleMode').selectOption('teams')
+    await first.locator('.room-seat-toggle').click()
+  }
+  await action('fill').click()
+  await count(capacity-2)
+  for(const frame of [h,g]){
+    assert.ok(await roster(frame).evaluateAll(rows=>rows.every(r=>!r.hasAttribute('data-room-ready'))))
+    assert.deepEqual(await roster(frame).locator(skill).evaluateAll(els=>els.map(e=>e.value)),Array(capacity-2).fill(level))
+  }
+  if(teams){
+    const lastId=await roster(h).last().getAttribute('data-room-player')
+    await first.locator('.room-seat-toggle').click()
+    await first.locator('select[data-team=assign]').selectOption('s'+lastId)
+    for(const frame of [h,g]){
+      const seat=frame.locator('[data-room-player="'+firstId+'"]')
+      if(await seat.locator('.room-seat-toggle').getAttribute('aria-expanded')==='false')await seat.locator('.room-seat-toggle').click()
+      await seat.locator('small').filter({hasText:'T2'}).waitFor()
+      assert.equal(await frame.locator('#roster small').filter({hasText:'T1'}).count(),capacity/2)
+    }
+  }else{
+    for(const [mode,defenders] of [['team',6],['siege',1]]){
+      await h.locator('#mode').selectOption(mode)
+      await g.locator('#mode option:checked[value='+mode+']').waitFor({state:'attached'})
+      assert.equal(await g.locator('#roster .room-name').filter({hasText:'①'}).count(),defenders)
+    }
+  }
+  await action('remove').click()
+  await count(capacity-3)
+  // The last bot added, not the last visible seat after a swap, must be gone.
+  await h.locator('[data-room-player="'+firstId+'"] .room-remove').click()
+  await count(capacity-4)
+  if(teams)await action('fill').click()
+  await h.locator('#clear').click()
+  await count(0)
+  await action('add').click()
+  await count(1)
+  assert.equal(await first.locator(skill).inputValue(),'1')
+  await h.locator('#clear').click()
+  await count(0)
+}
 async function run(){
  const url=await address
  browser=await chromium.launch({channel:'chrome',headless:true})
@@ -41,11 +137,13 @@ async function run(){
  await guest.fill('#nick','Mika')
  await guest.click('#saveName')
  const games=await host.locator('.card[data-game]').evaluateAll(cs=>cs.map(c=>c.dataset.game))
- assert.equal(games.length,23)
+ assert.equal(games.length,25)
  for(const id of games){
   if(process.env.LC_ONLY&&!process.env.LC_ONLY.split(',').includes(id))continue
   console.log('Checking',id)
   const h=await enter(host,id),g=await enter(guest,id)
+  if(id==='chaosconquer'||id==='kronenkrawall')await strategyBots(id,h,g)
+  if(['dagebaem','tauziehen','jetoni','kickring','kart95','funtracks'].includes(id))await checkBotSkills(id,h,g)
   for(const frame of [h,g]){
     const average=frame.locator('.room-tabs .room-average[aria-disabled=true]')
     await average.waitFor()
@@ -118,6 +216,28 @@ async function run(){
     }
     await frame.locator('[aria-controls="room-page-help"]').click()
     assert.equal(await frame.locator('#room-page-help').evaluate(el=>getComputedStyle(el).opacity),'1',id+' help')
+    const list=frame.locator('.room-mode-list').first()
+    await list.waitFor()
+    const groups=(await import('../app/public/room-modes.js')).modeGroups[id]
+    if(groups){
+      const selector=Object.keys(groups)[0]
+      const controls=await frame.locator('#room-page-0 '+selector).evaluateAll(items=>items.map(el=>({
+        key:el.dataset.mode??el.value,active:el.selected??(el.getAttribute('aria-pressed')==='true')
+      })))
+      const rows=await list.locator('.room-mode-row').evaluateAll(items=>items.map(el=>({
+        key:el.dataset.modeKey,active:el.hasAttribute('aria-current'),tip:el.querySelector('p').textContent
+      })))
+      assert.equal(rows.filter(row=>row.active).length,1,id+' active mode')
+      if(id==='chaosconquer'){
+        const duel=rows.shift()
+        assert.equal(duel.active,await frame.locator('#battleMode').getAttribute('data-duel')==='true')
+        if(duel.active)for(const control of controls)control.active=false
+      }
+      assert.deepEqual(rows.map(({key,active})=>({key,active})),controls,id+' mode order and selection')
+      for(const row of rows)assert.equal(row.tip,groups[selector][row.key][0],id+' '+row.key)
+    }else{
+      assert.equal(await list.locator('.room-mode-row').count(),id==='hoehenrausch'?2:1,id)
+    }
     await frame.locator('[aria-controls="room-page-0"]').click()
   }
   const choices={
@@ -125,8 +245,8 @@ async function run(){
     bugbusters:['#mode option',9],cableclash:['#mode option',3],castle:['select[data-key=mode] option',3],
     dagebaem:['.mode-options [data-mode]',4],galaxy:['#modeChoices button',5],galopp:['#course option',8],
     jetpackjumble:['#mode option',2],jumpprix:['#contest option',3],kart95:['#mode option,#format option,#balloons option',11],
-    funtracks:['#raceMode option',4],motocross:['#raceMode option',4],panic:['#modes button',4],rohrkrepierer:['#variant option',4],
-    rtminigolf:['#scoreMode option',2],thronewars:['#warModes button',3],
+    kronenkrawall:['#mode option',8],vectorfall:['#mode option',4],funtracks:['#raceMode option',4],motocross:['#raceMode option',4],panic:['#modes button',4],rohrkrepierer:['#variant option',4],
+    rtminigolf:['#scoreMode option',2],
     toyboxtnt:['#mode option',4],triggerfriends:['#mode option,#teams option',7]
   }[id]
   if(choices){
@@ -232,40 +352,6 @@ async function run(){
     }
     await design.selectOption('alpine')
   }
-  if(id==='thronewars'){
-    for(const frame of [h,g]){
-      const modes=frame.locator('#warModes button')
-      assert.deepEqual(await modes.allTextContents(),['Jeder gegen jeden','Team Einzelburg','Team Gruppenburg'])
-      assert(await modes.evaluateAll(buttons=>buttons.every(b=>b.offsetTop===buttons[0].offsetTop&&
-        b.scrollWidth<=b.clientWidth+1&&getComputedStyle(b,'::before').content==='none')))
-    }
-    for(const mode of ['ffa','single','shared']){
-      const selector='#warModes [data-layout='+mode+']'
-      await h.locator(selector).click()
-      await g.locator(selector+'[aria-pressed=true]:disabled').waitFor()
-      assert.equal(await g.locator('#warModes [aria-pressed=true]').count(),1)
-    }
-    const original=await h.locator('#size').inputValue()
-    await h.locator('#size').selectOption('3')
-    await g.locator('#balanceHint').getByText(/Ungleiche Teams/).waitFor()
-    assert.deepEqual(await g.locator('#teamTotals thead th').allTextContents(),['Team','Plätze','Burgen','Start-LP'])
-    assert.deepEqual(await g.locator('#teamTotals tbody tr').last().locator('td').allTextContents(),['1','1','1500'])
-    assert.equal(await g.locator('#reviewBalance').isVisible(),false)
-    await h.locator('#reviewBalance').click()
-    assert.equal(await h.locator('#balanceResult').innerText(),'2 gegen 2')
-    assert.equal(await h.locator('#balanceChanges li').count(),1)
-    assert.match(await h.locator('#balanceChanges').innerText(),/Bot 4/)
-    assert.equal(await h.locator('#balanceChanges li>span').last().innerText(),'Team 2 · Burg 2')
-    assert.ok(await h.locator('#teamBalance').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
-    await h.locator('#cancelBalance').click()
-    assert.equal(await h.locator('#size').inputValue(),'3')
-    await h.locator('#reviewBalance').click()
-    await h.locator('#applyBalance').click()
-    await g.locator('#balanceHint').waitFor({state:'hidden'})
-    assert.deepEqual(await g.locator('#teamTotals tbody tr').last().locator('td').allTextContents(),['2','1','3000'])
-    assert.equal(await h.locator('#size').inputValue(),'4')
-    if(original!=='4')await h.locator('#size').selectOption(original)
-  }
   if(id==='jetpackjumble'){
     await h.locator('#repeat').check()
     await g.locator('#repeat:checked:disabled').waitFor()
@@ -322,12 +408,6 @@ async function run(){
     await g.locator('#seriesPack:disabled').waitFor()
     assert(await g.locator('#track').isHidden())
   }
-  if(id==='thronewars'){
-    await h.locator('[data-layout=ffa]').click()
-    await g.locator('#grouped').waitFor({state:'hidden'})
-    await h.locator('[data-layout=shared]').click()
-    await g.locator('#grouped:disabled').waitFor()
-  }
   if(id==='rtminigolf'){
     assert(await h.locator('#tour').isHidden())
     await h.locator('[data-world="3"]').click()
@@ -340,20 +420,26 @@ async function run(){
     await g.locator('#switches:disabled').waitFor()
   }
   if(id==='triggerfriends'){
+    for(const f of [h,g]){
+      await f.locator('[aria-controls="room-page-help"]').click()
+      await f.locator('details[data-topic=play]:not([open])>summary').click()
+    }
     await h.locator('#briefing').filter({hasText:'Sichere A und B'}).waitFor()
     await h.locator('#missionHelp').selectOption('0')
     assert(await h.locator('#briefing').isHidden())
     await g.locator('#briefing').filter({hasText:'Bring die Bombe'}).waitFor()
     await h.locator('#missionHelp').selectOption('1')
+    for(const f of [h,g])await f.locator('[aria-controls="room-page-0"]').click()
     await h.locator('#mode').selectOption('2')
     await g.locator('#layout:disabled').waitFor()
-    assert(await g.locator('#briefing').isHidden())
+    assert(await g.locator('#briefing').evaluate(e=>e.hidden))
     assert(await h.locator('#missionHelp').isHidden())
     await g.locator('[aria-controls="room-page-1"]').click()
     await g.locator('#waveDuration:disabled').waitFor()
     assert(await g.locator('#fuse').isHidden())
     await h.locator('#mode').selectOption('4')
-    await h.locator('#briefing').filter({hasText:'EVAC'}).waitFor()
+    await h.locator('#briefing').filter({hasText:'EVAC'}).waitFor({state:'attached'})
+    assert(!await h.locator('#briefing').evaluate(e=>e.hidden))
     await g.locator('#winTarget:disabled').waitFor()
     assert(await g.locator('#room-page-1 .host-title:visible').filter({hasText:'Bombe'}).isHidden())
     await h.locator('#mode').selectOption('3')
@@ -373,9 +459,10 @@ async function run(){
       await frame.locator('[aria-controls="room-page-help"]').click()
       const rules=frame.locator('#room-page-help details[data-topic=mode]')
       if(!await rules.evaluate(el=>el.open))await rules.locator('summary').click()
-      await rules.locator('#pace').filter({hasText:'5,39 s pro Reihe'}).waitFor()
+      // Panel Panic, Time Attack level 4: 667 PAL frames at 20 ms each.
+      await rules.locator('#pace').filter({hasText:'13,34 s pro Reihe'}).waitFor()
       await rules.locator('#levelInfo').filter({hasText:'6 Farben · 0,4 s Rettung'}).waitFor()
-      await rules.getByText('Battle Royale · 2–12 Spieler').waitFor()
+      await frame.locator('.room-mode-name').filter({hasText:'Battle Royale · 2–12 Spieler'}).waitFor()
       await frame.locator('[aria-controls="room-page-0"]').click()
     }
     await h.locator('#room-page-2 #balanceToggle').click()

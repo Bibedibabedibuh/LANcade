@@ -17,6 +17,7 @@
 #include "game/application/race_participant.h"
 #include "game/application/update_frame_and_race_timers.h"
 #include "game/application/update_race_cars.h"
+#include "game/application/update_script_player_animation.h"
 #include "game/application/update_script_player_object_transforms.h"
 #include "game/simulation/race_participant_vehicles.h"
 #include "game/simulation/process_active_car_effect_set0.h"
@@ -39,6 +40,7 @@ extern double g_race_elapsed_seconds, g_race_start_countdown_time;
 #include "game/renderer/renderer_byte_lookup.h"
 extern FtAnimatedObjectTransform *g_race_car_object_transforms;
 static int humans,total;
+static int driving_level[SEATS];
 int lc_laps=3,lc_water_frame;
 int lc_alpine;
 static unsigned char keys[SEATS],draft[SEATS],applied[SEATS];
@@ -62,12 +64,35 @@ double lc_draft_force(int seat,double mass,int throttle){
     applied[seat]=(unsigned char)(draft[seat]*factor);
     return mass*2.4*applied[seat]/100.0;
 }
+// Indexed by simulation seat, independent of start position and current rank.
+int lc_driving_level(int seat,int fallback){
+    if(seat<humans||seat>=total)return fallback;
+    return driving_level[seat];
+}
+// Ease off gradually on fast sections. Leave starts and low-speed recovery
+// alone. This is a pedal input, never a change to the car's engine or grip.
+double lc_throttle(int seat,double speed,double command){
+    if(seat<humans||seat>=total||command<=0)return command;
+    int level=driving_level[seat];
+    if(level==2)return command;
+    double target=level==0?132.0:155.0;
+    if(speed>=target)return 0;
+    if(speed<=target-20)return command;
+    return command*(target-speed)/20;
+}
 void lc_options(FtSettings *s){
     const char *args=getenv("LANCADE_RACE");
     int track,difficulty,obstacles;
     if(!args)return;
     if(sscanf(args,"%d,%d,%d,%d,%d",&humans,&total,&track,&difficulty,&obstacles)!=5 ||
        humans<1 || humans>total || total>SEATS || track<0 || track>6 || difficulty<0 || difficulty>2)_Exit(21);
+    const char *levels=getenv("LANCADE_BOT_LEVELS");
+    if(levels&&strlen(levels)!=(size_t)(total-humans))_Exit(29);
+    for(int i=humans;i<total;i++){
+        int level=levels?levels[i-humans]-'0':difficulty;
+        if(level<0||level>2)_Exit(29);
+        driving_level[i]=level;
+    }
     const char *laps=getenv("LANCADE_LAPS");
     if(laps){
         if(strlen(laps)!=1||!strchr("0135",laps[0]))_Exit(24);
@@ -148,10 +173,25 @@ static void read_bytes(void *dest,unsigned size){
 // queries. Keep the native bodies, drivetrain, controls and 72 Hz integrator
 // alive for the entire race. Car contacts run in Alpine world space.
 extern double g_car_motion_slot_weights[30],g_race_car_update_accumulator;
+typedef struct {
+    double keys,yaw,speed,pitch,roll,surface[4],charge,flags,x,y,z;
+    FtCarBarrierSegment edges[5];
+} AlpineInput;
+static AlpineInput in[SEATS];
+static double peak_hit[SEATS];
+
+// Use the same reduced outline and impulse as a loaded course, at each
+// integration substep. Keep the strongest contact for the 28 ms sound cue.
+void lc_alpine_barrier(int i){
+    FtSimCarBody *b=&g_car_motion_base[i];
+    int count=(int)in[i].flags>>16;
+    if(count>0 && count<=5)
+        ft_app_resolve_car_barrier_contact((FtCarContactBody *)b,in[i].edges,count);
+    if(b->impact_speed>peak_hit[i])peak_hit[i]=b->impact_speed;
+    b->impact_speed=0;
+}
 static void alpine_loop(void){
-    typedef struct {double keys,yaw,speed,pitch,roll,surface[4],charge,flags,x,y,z;} Input;
     typedef struct {double dx,dz,yaw,speed,charge,boost,skid,rpm,yaw_rate,hit;} Output;
-    Input in[SEATS];
     Output out[SEATS];
     FtSimCarBody initial[SEATS];
     memcpy(initial,g_car_motion_base,total*sizeof(*initial));
@@ -160,9 +200,10 @@ static void alpine_loop(void){
     g_race_start_countdown_time=-1;
     g_race_car_update_accumulator=.25;
     for(int tick=0;;tick++){
-        read_bytes(in,total*sizeof(Input));
+        read_bytes(in,total*sizeof(AlpineInput));
         for(int i=0;i<total;i++){
-            Input a=in[i];
+            AlpineInput a=in[i];
+            peak_hit[i]=0;
             FtSimCar *c=&g_car_state_base[i];
             FtSimCarBody *b=&g_car_motion_base[i];
             int flags=(int)a.flags,model=field[i].vehicle_id;
@@ -219,7 +260,7 @@ static void alpine_loop(void){
             ft_app_update_active_participant_controls();
             out[i]=(Output){c->position_x-in[i].x,c->position_z-in[i].z,c->heading_rad,b->forward_speed_mps*3.6,
                 c->turbo_charge,c->turbo_mode,c->is_front_skidding||c->is_rear_skidding,c->engine_rpm_percent,
-                b->yaw_rate_rad,b->impact_speed>5};
+                b->yaw_rate_rad,peak_hit[i]};
             b->impact_speed=0;
         }
         send_bytes(out,total*sizeof(Output));

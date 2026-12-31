@@ -3,24 +3,28 @@ import {main,bypass,branches,position,trailEdge,fork,bridge,hazardNodes,sectorSi
 // Open inside verges. Taper into the road before the next rail, fence,
 // junction or hazard. The width is extra ground beyond the asphalt edge.
 export const meadows=[
-  [77,104,1,190],[126,147,1,175],[376,386,1,105],[391,402,1,110],
-  [425,447,1,116],[524,533,1,96],[535,558,-1,118],[572,585,1,92]
+  [13,23,1,115],[61,69,1,115],[76,104,1,218],[122,148,1,218],
+  [147,166,-1,148],[170,189,-1,154],[371,381,-1,115],
+  [376,386,1,148],[391,403,1,155],[425,451,1,144],
+  [454,474,-1,94],[496,509,1,137],[524,535,1,136],
+  [534,559,-1,153],[572,586,1,119]
 ]
-const widths=new Float64Array(main.length)
+// Both verges can be open at the same cross-section.
+const widths=[new Float64Array(main.length),new Float64Array(main.length)]
 for(const [start,end,side,width] of meadows){
   for(let i=start+1;i<end;i++){
     const t=Math.min(1,(i-start)/6,(end-i)/6)
-    widths[i]=side*width*t*t*(3-2*t)
+    widths[side>0?1:0][i]=width*t*t*(3-2*t)
   }
 }
 export function grassReach(index,side){
   const i=Math.floor(index),t=index-i
-  return Math.max(0,side*((widths[i]??0)*(1-t)+(widths[i+1]??0)*t))
+  const bank=widths[side>0?1:0]
+  return side?(bank[i]??0)*(1-t)+(bank[i+1]??0)*t:0
 }
 const openings=[]
-for(const [i,w] of widths.entries())if(w){
-  const sign=Math.sign(w)
-  openings.push(position(main[i],sign*radius+w*.5),position(main[i],sign*radius+w))
+for(const sign of [-1,1])for(const [i,w] of widths[sign>0?1:0].entries())if(w){
+  openings.push(position(main[i],sign*(radius+w*.5)),position(main[i],sign*(radius+w)))
 }
 export function inMeadow(x,z,margin=105){
   return openings.some(([u,,v])=>(x-u)**2+(z-v)**2<margin*margin)

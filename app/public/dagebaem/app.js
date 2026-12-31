@@ -1,4 +1,4 @@
-import {botControls} from '../bot-controls.js'
+import {botControls,botSeat} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 const podium=gameReport('Dagestan Octagon – Jeder gegen jeden','result')
 import { arenaAudio } from "./arena-audio.js";
@@ -856,7 +856,7 @@ function refreshRoom() {
     botControls($("fighterBots"), {
       host: room.hostId === localId, count: bots, limit: MAX_PLAYERS - humanCount(),
       min: normalizedCount(2) - humanCount(),
-      onChange: action => setCount(action === "fill" ? MAX_PLAYERS : count + (action === "add" ? step : -step)),
+      onChange: action => setCount(action === "fill" ? MAX_PLAYERS : action === "clear" ? 2 : count + (action === "add" ? step : -step)),
     });
     $("roomStatus").hidden = !room.spectators;
     $("roomStatus").textContent = room.spectators + " schauen zu";
@@ -866,9 +866,12 @@ function refreshRoom() {
         el.className = "room-player";
         const label = document.createElement("span");
         label.textContent = p.name + (p.id === localId ? " (Du)" : "");
+        if (p.bot) {
+          label.classList.add('room-bot-name');
+        }
         const role = document.createElement("small");
         role.textContent = p.bot
-          ? "BOT"
+          ? FIGHTERS.find(f=>f.id===p.fighterId)?.name ?? "BOT"
           : p.offline ? "OFFLINE" : p.id === room.hostId
             ? "HOST"
             : "ONLINE";
@@ -883,6 +886,12 @@ function refreshRoom() {
           el.append(badge);
         }
         el.append(role);
+        if (p.bot) botSeat(el, {
+          host: room.hostId === localId, name:p.name, level:p.botLevel,
+          change: level => send({type:"botLevel", id:p.id, level}),
+          remove: () => send({type:"removeBot", id:p.id}),
+          removeDisabled: room.players.length <= normalizedCount(2),
+        });
         return el;
       }),
     );
@@ -994,3 +1003,9 @@ setSize("medium", false);
 setCount(4, false);
 requestAnimationFrame(frame);
 connect();
+
+parent.PARTY?.tv?.(window,()=>({...match,detail:p=>{
+  const canvas=$('gameCanvas'),ratio=canvas.height/canvas.width
+  const [rx,ry]=({small:[350,230],medium:[470,300]})[match.size]??[600,380]
+  return {canvas,x:.5+p.x/rx*Math.min(.445,ratio*.9),y:.59+p.y/ry*.265,fraction:.48,title:p.name}
+}}))

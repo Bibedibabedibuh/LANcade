@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {HZ,decodeCourse,defaults,durations,command,trialRates} from '../../public/hoehenrausch/rules.js'
 import {race,tick,result,distinctions} from './race.mjs'
@@ -6,6 +7,7 @@ const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
+  const botName = createBotNames(() => clients.values(), () => bots)
   let game,epoch,closed=false,round=0,course=''
   const settings={...defaults}
   // The host can only choose a rate on a separate offline, loopback test server.
@@ -119,7 +121,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
         while(bots.length+clients.size<12){
           let n=1
           while(bots.some(b=>b.id==='hr-ki-'+n))n++
-          bots.push({id:'hr-ki-'+n,name:'Bot '+n,bot:bots.at(-1)?.bot??msg.level})
+          bots.push({id:'hr-ki-'+n,get name(){return botName(this.id)},bot:bots.at(-1)?.bot??msg.level})
           if(msg.action==='add')break
         }
       }
@@ -199,6 +201,6 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     for(const c of clients.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
     clients.clear()
   }
-  return {status,watch,connect,beforeLeave:advance,leave,close,updateUser,
+  return {debugState:()=>game,status,watch,connect,beforeLeave:advance,leave,close,updateUser,
     leaderChanged:()=>publish(),presentationDone:show.finished}
 }

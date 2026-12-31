@@ -86,6 +86,7 @@ body:not(.lc-pre) .room-preview>:not(.arena,#field){display:none!important}
 .room-lobby [data-room-ready=ready]{--room-vote-color:#70ec9c}
 .room-lobby [data-room-ready=pending]{--room-vote-color:#ffcf61}
 .room-lobby{container:roomLineup / inline-size;--seat-height:41px}
+.room-lobby #room-page-2{--level-width:clamp(78px,40cqi,120px)}
 .room-lobby #waiting>span{display:flex;align-items:center;text-align:left}
 body.lc-pre[data-ui=kickring] .room-lobby .who .ace{width:38px;height:38px;margin-block:-2px}
 body.lc-pre[data-ui=triggerfriends] .room-lobby #players .line:has(.team){
@@ -250,8 +251,6 @@ body.lc-pre[data-ui=dagebaem] #arena .room-dock #leaveRoomBtn{width:100%;height:
 body.lc-pre[data-ui=dagebaem] #arena .room-page .field-label{display:block}
 body.lc-pre[data-ui=dagebaem] #arena .room-page #settings>.field-label:first-child{display:none}
 body.lc-pre[data-ui=dagebaem] #arena .room-page #controlsHelp{display:block}
-body.lc-pre[data-ui=thronewars] #setup.room-side #admin>.row{flex-wrap:wrap}
-body.lc-pre[data-ui=thronewars] #setup.room-side #seats{max-height:none}
 body.lc-pre[data-ui=jetoni] .modal #body.room-menu>.room-choice{grid-column:auto}
 body.lc-pre[data-ui=jetoni] #body.room-menu .room-page :is(.settings,.cash-setting){width:100%}
 body.lc-pre[data-ui=jetoni] #body.room-menu #waiting{overflow-wrap:anywhere}
@@ -334,18 +333,8 @@ body.lc-pre[data-ui=castle] #setup #hall .room-choice #roster{
   width:min(100%,42vh);max-width:100%;margin-inline:auto
 }
 body.lc-ui.lc-pre[data-ui] .room-special-grid :is(#lobby,#setup,.setup-panel).room-side.room-menu:not([hidden]),
-body.lc-ui.lc-pre[data-ui=kickring] .room-special-grid>aside,
-body.lc-ui.lc-pre[data-ui=thronewars] .room-special-grid :is(#hud,#scrollPanel){display:contents}
-body.lc-ui.lc-pre[data-ui=thronewars] .room-special-grid #mapBox{display:none}
+body.lc-ui.lc-pre[data-ui=kickring] .room-special-grid>aside{display:contents}
 body.lc-ui.lc-pre[data-ui] .room-special-grid>.room-preview>.arena{flex:none}
-body.lc-ui.lc-pre[data-ui=thronewars] .room-special-grid>.room-preview>#field{
-  width:100%;position:relative;flex:0 0 auto
-}
-body.lc-ui.lc-pre[data-ui=thronewars] .room-preview #playerRaceSetting{
-  display:flex;align-items:center;gap:12px;flex-wrap:wrap
-}
-body.lc-ui.lc-pre[data-ui=thronewars] .room-preview #playerRace{flex:1}
-body.lc-ui.lc-pre[data-ui=thronewars] .room-preview #field{height:clamp(200px,44dvh,520px)}
 @media(max-width:959px),(max-height:519px){
   body.lc-ui.lc-pre[data-ui=dagebaem] main.room-special-grid :is(.arena-panel,#fighters){
     grid-area:auto;order:2
@@ -470,6 +459,7 @@ body.lc-ui.lc-pre[data-ui] .room-tabs .room-player-tools{
     & .room-average:not([hidden]){
       width:100%!important;gap:7px;white-space:nowrap!important;color:var(--gold)!important
     }
+    & .room-average strong{display:inline!important;font:inherit!important;color:inherit!important}
     & .room-average[aria-disabled=true]{cursor:default}
     & .room-average[aria-disabled=false]:hover{background:var(--room-control)!important}
     & .room-vote-count{color:var(--room-muted);font:600 13px/1 var(--lc-body)}
@@ -501,18 +491,28 @@ body.lc-ui.lc-pre[data-ui] .room-quick-guide{
   display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-bottom:18px;
   color:#e1ebff;font:500 16px/1.45 var(--lc-body);text-align:left
 }
-body.lc-ui.lc-pre[data-ui] .room-quick-guide>.room-help-heading{
+body.lc-ui.lc-pre[data-ui] .room-quick-guide .room-help-heading{
   margin:0;padding:0;border:0;background:none;letter-spacing:.02em;
   font:750 20px/1.15 var(--lc-display);color:var(--lc-mint);text-transform:uppercase
 }
-body.lc-ui.lc-pre[data-ui] .room-quick-guide>.room-help-heading:not(:first-child){margin-top:10px}
-body.lc-ui.lc-pre[data-ui] .room-quick-guide :is(p,ol,li){
+body.lc-ui.lc-pre[data-ui] .room-quick-guide p{
   display:block;margin:0;padding:0;background:none;border:0;font:inherit;color:inherit;text-align:inherit
 }
-body.lc-ui.lc-pre[data-ui] .room-quick-guide .room-guide-steps{padding-left:1.45em;list-style:decimal}
-body.lc-ui.lc-pre[data-ui] .room-guide-steps>li{display:list-item;padding-left:4px}
-body.lc-ui.lc-pre[data-ui] .room-guide-steps>li+li{margin-top:7px}
-body.lc-ui.lc-pre[data-ui] .room-guide-steps>li::marker{font-weight:800;color:var(--lc-mint)}
+body.lc-ui.lc-pre[data-ui] .room-mode-overview{min-width:0;overflow-wrap:anywhere}
+body.lc-ui.lc-pre[data-ui] .room-mode-overview .room-help-heading{margin:12px 0 8px}
+body.lc-ui.lc-pre[data-ui] .room-mode-group{
+  margin:12px 0 4px;color:#ffda8b;font:750 14px/1.3 var(--lc-body);letter-spacing:.08em;text-transform:uppercase
+}
+body.lc-ui.lc-pre[data-ui] .room-mode-row{padding:9px 12px;border:1px solid transparent}
+body.lc-ui.lc-pre[data-ui] .room-mode-row:not([aria-current])+.room-mode-row:not([aria-current]){border-top:var(--room-line)}
+body.lc-ui.lc-pre[data-ui] .room-mode-name{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:750;color:#fff
+}
+body.lc-ui.lc-pre[data-ui] .room-mode-row[aria-current]{background:#143c40;border-color:#377877;border-radius:10px}
+body.lc-ui.lc-pre[data-ui] .room-mode-row[aria-current] .room-mode-name{color:var(--lc-mint)}
+body.lc-ui.lc-pre[data-ui] .room-mode-active{
+  font:750 13px/1.3 var(--lc-body);white-space:nowrap;letter-spacing:.04em;text-transform:uppercase
+}
 body.lc-ui.lc-pre[data-ui] .room-help>.room-help-more{
   min-width:0;margin:0;padding:0;background:none;border:0;border-top:var(--room-line);border-radius:0
 }
@@ -528,7 +528,8 @@ body.lc-ui.lc-pre[data-ui] .room-help-section{
   font:500 15px/1.45 var(--lc-body);color:#cddbf1
 }
 .room-help-links:not(:has(>button,>:not([hidden],:empty))),
-.room-help-more:not(:has(>.room-help-section>:not([hidden],:empty))){display:none!important}
+.room-help-repeated,
+.room-help-more:not(:has(>.room-help-section>:not([hidden],:empty,.room-help-repeated))){display:none!important}
 body.lc-ui.lc-pre[data-ui] .room-help-section>:is(p,ol,dl,small,#guide,.guide,.instructions,#roles,#fighterInfo){
   position:static;max-height:none;min-height:0;margin:0;background:none;
   padding:0;border:0;box-shadow:none;max-width:100%;font:inherit;color:inherit
@@ -544,7 +545,6 @@ body.lc-pre[data-ui=jetoni] #body .room-page .settings{padding:0;border:0;backgr
 
 body.lc-pre[data-ui=dagebaem] #fighters .section-index,
 body.lc-pre[data-ui=dagebaem] #fighters .preview-caption,
-body.lc-pre[data-ui=thronewars] #setupSound{display:none!important}
 body.lc-pre[data-ui=dagebaem] #fighters .arena-panel{position:relative;inset:auto;width:100%;margin:0}
 body.lc-pre[data-ui=dagebaem] #fighters .stage{height:clamp(150px,23vh,320px);min-height:0;flex:none}
 body.lc-ui.lc-pre[data-ui=dagebaem] .site-header,
@@ -556,7 +556,6 @@ body.lc-ui.lc-pre[data-ui] .room-page :is(#room,#roomInfo,#mapChoice,#waiting.ca
   box-shadow:none!important;border:none!important;background:none!important;
   margin:0!important;padding:0!important;border-radius:0!important
 }
-body.lc-ui.lc-pre[data-ui=jetoni] .room-lobby-title{padding-inline-end:44px}
 body.lc-ui.lc-pre[data-ui=jetoni] .room-rail .room-tabs{gap:6px}
 body.lc-pre[data-ui=jetoni] .room-menu #waiting .room-member{opacity:1}
 body.lc-pre[data-ui] .room-help :is(#rules li,.instructions p,#rules p)>b:first-child{white-space:nowrap;flex-shrink:0}
@@ -589,7 +588,6 @@ body.lc-pre:is([data-ui=jetpackjumble],[data-ui=hoehenrausch]) #roster .room-col
 body.lc-pre .room-lobby .room-member.me:not(:focus-visible){outline:none}
 body.lc-pre[data-ui=galopp] #riders .room-colored{--silk:var(--room-color)!important}
 /* The same map summary is already displayed in #composition. */
-body.lc-ui.lc-pre[data-ui=thronewars] #seed{display:none!important}
 body.lc-ui.lc-pre[data-ui=dagebaem] .room-help #controlsHelp{width:auto;height:auto;padding:6px 12px}
 /* Keep all Kickring rules above the pitch. Size labels need more room than ball counts. */
 body.lc-ui.lc-pre[data-ui=kickring] .room-page>.room-map{order:1}
@@ -719,6 +717,7 @@ body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{
     }
     & .room-list:not([hidden]):not(:empty){
       display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:5px!important;
+      grid-template-rows:none!important;grid-auto-rows:max-content!important;
       width:100%!important;min-width:0!important;box-sizing:border-box!important;
       height:auto!important;min-height:0!important;max-height:none!important;
       flex:none!important;align-content:start!important;overflow:visible!important;
@@ -746,7 +745,7 @@ body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{
       font:600 13px/1.15 var(--lc-body)!important;text-transform:none!important;
       margin:0!important;white-space:nowrap!important
     }
-    & .room-member select, & #size, & #botControls>#level {
+    & .room-member select, & #size {
       align-items:center!important;flex-direction:row!important;
       box-sizing:border-box!important;min-width:0!important;min-height:34px!important;
       height:34px!important;max-height:34px!important;margin:0!important;
@@ -755,11 +754,6 @@ body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{
       font:600 14px/1.2 var(--lc-body)!important;box-shadow:none!important;
       white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important
     }
-    & .room-member:not(.seat-expanded)>select:only-of-type:not(.handicap,.team,[data-team],[data-key],[data-role=team]){
-      width:min(120px,44%)!important;max-width:44%!important;flex:0 0 auto!important
-    }
-    & .room-member>.team{width:var(--seat-choice,53px)!important}
-    & .room-member>.handicap{width:var(--seat-choice,52px)!important}
     & .room-remove{
       box-sizing:border-box!important;flex:0 0 30px!important;width:30px!important;
       height:30px!important;min-width:0!important;min-height:0!important;padding:0!important;
@@ -771,7 +765,7 @@ body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{
     & .room-remove:enabled:hover{color:#ffb6bf!important;border-color:#ff8599!important;background:#482635!important}
     & :is(#invite,#clear,#clearBots,#manage,#practice,#training), & #join,
     & >.row:has(#size), & >.field-label, & >.segmented.players, & #roomStatus,
-    & #watch, & #audience{order:2!important;margin:0!important}
+    & #watch, & #audience{order:3!important;margin:0!important}
     & #balance{order:3!important;margin:0!important}
     & :is(#invite,#clear,#clearBots,#manage,#practice,#training){
       width:100%!important;min-height:36px!important;padding:6px 8px!important;
@@ -779,20 +773,18 @@ body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{
       background:#243453!important;color:#f1f5ff!important;font:700 14px/1.2 var(--lc-body)!important;
       text-transform:none!important;letter-spacing:normal!important;box-shadow:none!important
     }
+    & :is(#clear,#clearBots).room-clear-bots{order:2!important;flex:none!important}
     & .room-management{order:5!important;margin:4px 0 0!important}
     & .room-management .room-name{font:inherit!important}
-    & :is(#botSetup,#bots,#botTools,#botControls) :is(#botLevel,#difficulty,label[for=level]:not(.lc-bot-level)){display:none!important}
+    & :is(#botSetup,#bots,#botTools,#botControls) :is(#botLevel,#difficulty,label[for=level]){display:none!important}
   }
-  body.lc-pre:not([data-ui=kart95],[data-ui=funtracks]) .room-lobby #room-page-2 select#level{display:none!important}
-  body.lc-pre:is([data-ui=kart95],[data-ui=funtracks]) .room-lobby #room-page-2{
-    & .lc-bot-level{order:0!important;margin:0 0 -7px!important}
-    & #level{order:0!important}
+  body.lc-pre .room-lobby #room-page-2 select#level{display:none!important}
+
+  body.lc-pre[data-ui=panic] .room-lobby #room-page-2 {
+    & .room-seats{display:flex;flex-direction:column;gap:5px}
+    & #balanceToggle{padding:6px!important;gap:4px!important;white-space:nowrap!important;font-size:13px!important}
+    & #balanceSummary{min-width:0!important}
   }
-  body.lc-pre[data-ui=brickstorm] .room-lobby #room-page-2 #room>.lc-heading{
-    order:-1!important;margin:0 0 -8px!important;padding:0!important;border:0!important;min-height:0!important
-  }
-  body.lc-pre[data-ui=panic] .room-lobby #room-page-2 #botList.room-list:not(:empty){margin-top:-7px!important}
-  body.lc-pre[data-ui=thronewars] .room-lobby #room-page-2 #size{width:85px!important}
   @container roomLineup (max-width:268px){
     body.lc-ui.lc-pre[data-ui] .room-lobby #room-page-2 .lc-bots:not([hidden]){
       grid-template-columns:auto 1fr 1fr!important;
@@ -874,7 +866,6 @@ body.lc-ui.lc-pre[data-ui=kickring] .room-page #fieldOptions{
     grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr))!important
   }
   body.lc-pre:is([data-ui=galopp],[data-ui=kickring]) .personal-icon{width:min(100%,76px)!important}
-  body.lc-ui.lc-pre[data-ui=thronewars] .lc-config .room-choice #field{flex:none!important;min-height:230px!important;height:clamp(240px,32vh,390px)!important}
   body.lc-pre[data-ui=rtminigolf] .room-choice #coast{flex:none!important}
 }
 
@@ -981,10 +972,10 @@ body.lc-pre[data-ui] .room-choice :is(#lookPreview,#sample,.preview img,.stage){
     & #options>.host-title,& #parameterFields>label:has(#mode){grid-column:1/-1}
     & #parameterFields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
     & #advancedSettings{display:grid;gap:10px}
-    & #missionOptions:has(#contest),& #visionSettings{
+    & #missionOptions:has(#contest){
       display:grid!important;grid-template-columns:1fr!important;gap:6px!important;padding:0!important
     }
-    & #missionOptions:has(#contest) select,& #visionSettings select{width:100%!important;margin-bottom:6px!important}
+    & #missionOptions:has(#contest) select{width:100%!important;margin-bottom:6px!important}
     & #mapChoice>div:first-child{width:100%!important}
     & #stages{max-height:none;overflow:visible}
   }
@@ -1064,7 +1055,7 @@ body.lc-pre[data-ui] .room-personal-body >*{flex:none;min-width:0;max-width:100%
     }
     & .room-map{display:grid;gap:8px}
     & .room-map :is(.arena,#field){
-      width:100%!important;height:clamp(250px,38vh,450px)!important;
+      width:100%!important;height:clamp(166px,25vh,320px)!important;
       min-height:0!important;position:relative!important;border-radius:var(--room-radius)!important
     }
     & .host-fold #preview{display:block;width:100%!important;max-width:100%!important;height:auto!important}
@@ -1084,50 +1075,116 @@ body.lc-pre[data-ui] .room-personal-body >*{flex:none;min-width:0;max-width:100%
 
 /* Native selects keep their handlers and their place in keyboard order. */
 @layer roomRoster {
+  @media(min-width:960px) and (min-height:520px) and (max-height:720px){
+    body.lc-ui.lc-pre[data-ui] .room-lobby{
+      gap:7px!important;
+      & #readyStrip:has(#readyAll:not([hidden])) #readyStatus{
+        grid-row:1!important;grid-column:1/-1!important;margin-inline-start:52px!important;
+        white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis
+      }
+    }
+  }
   body.lc-ui.lc-pre[data-ui] .room-lobby #room-page-2 {
+    /* All native player containers remain in their original game tree. */
+    @media(min-width:960px) and (min-height:520px){
+      max-height:100%!important;
+      & :is(.room-list:not(:empty),#teams,.room-seats):not([hidden]){
+        flex:0 1 auto!important;min-height:var(--seat-height)!important;
+        overflow:auto!important;scrollbar-width:thin;scrollbar-color:#506383 transparent;
+      }
+      & :is(#teams,.room-seats) .room-list:not(:empty){overflow:visible!important;flex:none!important}
+      & .room-management{flex:none!important}
+    }
+    @media(min-width:960px) and (min-height:520px) and (max-height:720px){
+      gap:6px!important;
+      & .room-management{
+        margin:0!important;flex-wrap:nowrap!important;gap:4px!important;
+        & >span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        & .room-leader-prefix{display:none}
+        & #nickProfile{max-width:100%!important;padding-inline:4px!important;min-height:30px!important}
+        & button.soft{min-height:30px!important;font-size:13px!important;padding:4px!important;flex:none!important}
+      }
+      & .lc-bots:not([hidden]){
+        grid-template-columns:auto 1fr 1fr 1.4fr!important;gap:3px!important;padding:3px!important;min-height:40px!important;
+        & [data-bot-action]{grid-column:auto!important;font-size:13px!important;min-height:34px!important}
+        & .lc-bot-count{font-size:0!important}
+        & .lc-bot-count b{font-size:14px!important}
+      }
+      & :is(#manage,#practice,#training,#clear,#clearBots){min-height:30px!important;padding:4px!important}
+    }
     & .room-member{
-      display:flex!important;flex-wrap:nowrap!important;
-      & .room-seat-label{display:none!important}
-      &.seat-expanded .room-seat-label{
-        display:block!important;order:6!important;flex:0 0 100%!important;
-        font:600 14px/1.2 var(--lc-body)!important;color:var(--room-muted)!important;text-align:left!important
+      position:relative!important;display:flex!important;flex:none!important;flex-wrap:nowrap!important;justify-content:flex-start!important;
+      color:var(--room-text)!important;text-transform:none!important;letter-spacing:normal!important;
+      &::before,&::after{display:none!important}
+      & >.room-name{
+        order:0!important;display:block!important;flex:1 1 0%!important;width:auto!important;
+        margin:0!important;padding:0!important;text-align:left!important;line-height:18px!important;
+        text-shadow:none!important;background:transparent!important;box-shadow:none!important
       }
-      & .room-bot-name::before{
-        content:'BOT';display:inline-block;margin-inline-end:4px;
-        color:var(--room-muted);font:700 11px/1.2 var(--lc-body);vertical-align:1px
+      & >.room-name:not(.lc-tint){color:var(--room-text)!important}
+      & >.room-name.lc-dark-color{background-color:#f1f5ff!important;padding-inline:4px!important}
+      & >.room-name :is(.lc-portrait,.lc-fallback){display:none!important}
+      & >.room-name.room-bot-name{color:var(--room-text)!important}
+      & .room-bot-name:not(:has(.room-bot-prefix))::before,& .room-bot-prefix{
+        display:inline-block!important;margin:0 4px 0 0!important;vertical-align:1px;
+        color:var(--room-muted)!important;text-transform:uppercase!important;
+        font:700 11px/1.2 var(--lc-body)!important;letter-spacing:normal!important
       }
-      & .room-seat-toggle{
-        display:var(--seat-toggle,none)!important;order:2!important;width:auto!important;
-        flex:0 1 auto!important;max-width:40%!important;min-width:32px!important;
-        height:34px!important;min-height:0!important;padding:0 24px 0 7px!important;
-        position:relative;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
-        font:600 14px/1.2 var(--lc-body)!important;color:var(--room-text)!important;
-        background:var(--room-field)!important;border:1px solid var(--room-border)!important;
-        border-radius:8px!important;box-shadow:none!important;
-        &::after{content:'';position:absolute;right:11px;top:50%;width:7px;height:7px;
-          margin-top:-6px;
-          border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
-        &[aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)}
+      & .room-bot-name:not(:has(.room-bot-prefix))::before{content:'BOT'}
+      & :is(.room-bot-prefix,.room-seat-extra){opacity:1!important}
+      & >.room-seat-toggle{
+        display:grid!important;place-items:center end!important;order:1!important;
+        position:absolute!important;inset:4px 12px auto 4px!important;
+        width:auto!important;min-width:0!important;min-height:0!important;height:32px!important;
+        margin:0!important;padding:0 4px 0 0!important;box-shadow:none!important;border:0!important;
+        background:transparent!important;color:var(--room-muted)!important;
+        &::after{content:'';width:7px;height:7px;transform:translateY(-2px) rotate(45deg);
+          border:solid currentColor;border-width:0 1.5px 1.5px 0}
+        &[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+        &:is(:hover,:focus-visible){color:var(--lc-mint)!important}
+        @media(hover:hover){&:not(:hover,:focus-visible,[aria-expanded=true])::after{opacity:0}}
       }
-      /* Keep the native value and ::picker-icon on the same baseline. */
-      & >select:not([hidden]){display:inline-flex!important}
-      &:has(.room-seat-toggle):not(.seat-expanded)>select:not([hidden]){display:var(--seat-field,inline-flex)!important}
+      &:has(>.room-remove){--remove-space:36px}
+      &:has(>.room-skill){--skill-space:calc(var(--level-width) + 6px)}
+      & >button.room-seat-toggle{right:calc(8px + var(--remove-space,0px) + var(--skill-space,0px))!important}
+      &:has(>.room-seat-toggle:is(:focus-visible,:hover,[aria-expanded=true]))>.room-name{padding-right:14px!important}
+      @media(hover:none){&:has(>.room-seat-toggle)>.room-name{padding-right:14px!important}}
+      @container roomLineup (max-width:235px){
+        & >.room-bot-name{font-size:13px!important}
+        & .room-bot-name:not(:has(.room-bot-prefix))::before,& .room-bot-prefix{font-size:10px!important;margin-right:3px!important}
+      }
+      & >:is(.room-seat-option,.room-seat-label,.room-seat-extra){display:none!important}
+      &:not([data-room-inline]) >:is(select.room-skill,span.room-skill):not([hidden]){
+        display:inline-flex!important;order:3!important;box-sizing:border-box!important;
+        flex:0 0 var(--level-width)!important;width:var(--level-width)!important;
+        min-width:0!important;max-width:none!important;margin:0!important;padding:3px 6px!important;
+        align-items:center!important;justify-content:space-between!important;gap:3px!important;
+        height:34px!important;min-height:34px!important;line-height:1.2!important;
+        text-align:left!important;color:var(--room-text)!important;box-shadow:none!important;
+        font:600 14px/1.2 var(--lc-body)!important;text-transform:none!important;letter-spacing:normal!important;
+        border:1px solid var(--room-border)!important;border-radius:8px!important;background-color:var(--room-field)!important
+      }
+      & >select.room-skill:disabled::picker-icon{display:none!important}
+      &:not([data-room-inline]) >span.room-skill:not([hidden]),&:not([data-room-inline]) >select.room-skill:disabled{
+        color:var(--room-muted)!important;opacity:1!important;overflow:hidden!important;white-space:nowrap!important
+      }
       &.seat-expanded{
         height:auto!important;flex-wrap:wrap!important;padding-block:7px!important;
-        & >select{order:6!important;flex:0 0 100%!important;width:100%!important;max-width:100%!important}
+        & >.room-seat-extra:not([hidden]){display:inline-flex!important;order:6!important;align-items:center!important;margin:0!important}
+        & >#nick.room-seat-extra{min-width:0!important;flex:1 1 50%!important}
+        & >.room-seat-label{display:block!important;order:7!important;flex:0 0 100%!important;
+          font:600 14px/1.2 var(--lc-body)!important;color:var(--room-muted)!important;text-align:left!important}
+        & >.room-seat-option:not([hidden]){display:inline-flex!important;order:7!important;
+          flex:0 0 100%!important;width:100%!important;max-width:100%!important}
+        &::after{content:'';display:block!important;order:5!important;height:0!important;flex:0 0 100%!important}
       }
-      &.seat-multiple{--seat-toggle:block;--seat-field:none}
     }
-    & #teams h3{min-height:2.4em;display:grid;align-items:center;font:700 15px/1.2 var(--lc-body)!important;margin:0}
-    & #teams .room-member{padding-inline:5px!important;gap:3px!important}
-    & #teams .room-member small{font-size:12px!important}
+    & #teams:not([hidden]){display:flex!important;flex-direction:column!important;gap:5px!important}
+    & #teams section,& #teams section .room-list:not([hidden]):not(:empty){display:contents!important}
+    & #teams .room-bot{order:1!important}
+    & #teams h3, & #teams .room-member.empty{display:none!important}
     & .room-member>.pilot+em{display:none!important}
-  }
-  @container roomLineup (max-width:295px){
-    body.lc-ui.lc-pre[data-ui] .room-lobby #room-page-2 .room-member:has(.room-seat-toggle){
-      --seat-toggle:block;--seat-field:none;
-      & .room-seat-toggle{max-width:32px!important;font-size:0!important}
-    }
+    & :is(#countLine,#room>.lc-heading,.label:has(>#amount)){display:none!important}
   }
   body.lc-pre[data-ui=kart95] .room-lobby #room-page-2 #players{order:-1!important}
   body.lc-pre:is([data-ui=brickstorm],[data-ui=rtminigolf]) .room-lobby #room-page-2 :is(#invite,#join),
@@ -1137,3 +1194,12 @@ body.lc-pre[data-ui] .room-personal-body >*{flex:none;min-width:0;max-width:100%
 }
 body.lc-ui.lc-pre[data-ui] .room-tabs button.room-tab{box-sizing:border-box;height:var(--room-tab-height,38px)!important;min-height:var(--room-tab-height,38px)!important;padding:4px 6px!important}
 body.lc-ui.lc-pre[data-ui] .room-dock #readyStrip :is(#readyToggle,#readyAll){align-self:stretch!important;height:auto!important}
+
+/* Native previews keep their aspect ratio within the available column. */
+body.lc-pre[data-ui=dagebaem] #fighters .section-index{display:none!important}
+body.lc-pre[data-ui=kronenkrawall] #tuning label:has(#heroes){grid-column:1}
+body.lc-pre[data-ui=rohrkrepierer] .room-lobby #lineup:empty{display:none!important}
+@media(min-width:960px) and (max-width:1250px), (max-width:500px){
+  body.lc-pre[data-ui=castle] #setup.room-menu #settings .grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;max-height:none}
+  body.lc-pre[data-ui=castle] #setup #settings .grid #enlarge{grid-column:1;grid-row:auto;order:1;height:180px;width:100%}
+}

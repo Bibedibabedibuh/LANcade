@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {roundAwards} from './awards.mjs'
 import {HZ,lead,TEAMS} from '../../public/rohrkrepierer/rules.js'
@@ -8,6 +9,7 @@ const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar,profileColor})=>({id,name,avatar,profileColor})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
+  const botName = createBotNames(() => clients.values(), () => bots)
   const settings={map:0,duration:180,wind:5,bounty:2,mode:0,teams:2,tiebreak:0}
   const rotate=rotation()
   let composition,revision=0,confirmed=-1
@@ -140,7 +142,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
         while(remaining-->0&&bots.length+clients.size<12){
           let n=1
           while(bots.some(b=>b.id==='rk-ki-'+n))n++
-          bots.push({id:'rk-ki-'+n,name:['Kalle','Schorsch','Lotte','Rudi','Erna','Bo','Inge','Otto','Willi','Pia','Theo'][n-1],bot:bots.at(-1)?.bot??msg.level})
+          bots.push({id:'rk-ki-'+n,get name(){return botName(this.id)},bot:bots.at(-1)?.bot??msg.level})
         }
       }
     }
@@ -211,5 +213,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     for(const c of clients.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
     clients.clear()
   }
-  return {status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
+  return {
+    debugState:()=>game,
+    status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
 }

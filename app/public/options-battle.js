@@ -1,4 +1,24 @@
 export const battleOptions = {
+  chaosconquer:[
+    ['#battleMode','Spielmodus','Ab drei Plätzen allein oder in festen Teams mit eigenen Hauptquartieren.','Mode','With three or more seats play solo or in teams with individual bases.'],
+    ['#teamCount','Teams','Die Aufstellung lässt sich in der Spielerliste ändern.','Teams','Adjust teams in the player list.'],
+    ['#rotate','Startbuchten wechseln','In jeder Revanche rückt die Aufstellung eine Bucht weiter.','Rotate starts','Shift by one bay each round.'],
+    ['#landscape','Kartentyp','Wähle die Landschaft von Stahlhafen. Wege und Deckung bleiben gleich.','Map type','Choose the landscape of Stahlhafen. Routes and cover stay the same.'],
+    ['#dayNight','Tag-Nacht-Wechsel','Alle vier Minuten wird es Nacht und wieder Tag. Ausgeschaltet bleibt es hell.','Day/night cycle','Day turns to night and back every four minutes. Turn off for constant daylight.'],
+    ['#weather','Wetter','Sandstürme in der Wüste, Regen im Grünen oder Schneefall im Winter wechseln sich mit klarem Wetter ab.','Weather','Sandstorms in the desert, rain in the forest or snowfall in winter alternate with clear weather.'],
+    ['#minutes','Dauer','Am Ende zählt die Mehrheit der Sektoren.','Duration','Control the most sectors at time limit.']],
+  kronenkrawall:[
+    ['#mode','Spielmodus','Bestimmt das Ziel und die Wertung.','Game mode','Select the objective and scoring rules.'],
+    ['#minutes','Dauer','Passt Bauzeiten, Einkommen und Marschzeiten an.','Duration','Scales construction, income and travel times.'],
+    ['#theme','Landschaft','Bestimmt die Farben der Königreiche.','Landscape','Select the colour palette of the kingdoms.'],
+    ['#wealth','Startvorräte','Bestimmt die erste Lieferung von Sägewerk, Goldmine und Hof.','Stockpile','Scale the first delivery from your sawmill, mine and farm.'],
+    ['#speed','Bautempo','Gilt auch für die Truppenausbildung.','Build speed','Also changes recruitment speed.'],
+    ['#protect','Startschutz','Schützt zunächst nur Heimatburgen.','Truce','Temporarily protects home keeps only.'],
+    ['#magic','Magie','Erlaubt Zauber auf umkämpften Feldern.','Magic','Cast spells on contested tiles.'],
+    ['#heroes','Helden','Jeder wählt eine aktive Fähigkeit.','Heroes','Choose a personal active ability.'],
+    ['#assist','Starthilfe','Gibt nach dem Wiederaufbau zusätzliche Vorräte.','Recovery','Grant extra supplies on rebuilding.'],
+    ['#events','Weltereignisse','Zeitweilige Boni gelten für alle Reiche.','World events','Temporary bonuses affect all kingdoms.']
+  ],
   panic: [
     ['#modes button[aria-pressed=true]', 'Spielmodus', 'Spielt auf Punkte oder ums Überleben und probiert solo auch Endless oder Training aus.', 'Game mode', 'Play for points or survival, or try Endless and Training solo.'],
     ['#speedRow:not([hidden]) #speed', 'Starttempo', 'Je höher die Stufe, desto schneller schieben sich die ersten Reihen nach oben.', 'Starting speed', 'Higher levels make the first rows rise faster.'],
@@ -14,19 +34,12 @@ export const battleOptions = {
     ['#bounty', 'Kopfgeld', 'Ab sechs Punkten Vorsprung bringt der Abschuss des führenden Panzers zwei Extrapunkte.', 'Bounty', 'Take out a leader who is ahead by at least six points to earn two bonus points.']
   ],
   rtminigolf: [
-    ['#tour', 'Kurs', 'Wählt ein einzelnes Loch, eine kurze Runde mit drei oder einen Kurs mit neun Bahnen.', 'Course', 'Pick a single hole, a quick three-hole round or a full nine-hole course.'],
+    ['#tour', 'Kurs', 'Wähle einen Kurs mit 14 Löchern oder spiele im Marathon alle 42 Löcher.', 'Course', 'Choose a 14-hole course or play all 42 holes in the marathon.'],
     ['#scoreMode', 'Wertung', 'Es gewinnen die wenigsten Schläge oder die kürzeste Gesamtzeit aller Bahnen.', 'Scoring', 'The fewest strokes or shortest total time across all holes wins.'],
     ['#seconds', 'Zeit pro Bahn', 'Für jedes Loch habt ihr 60, 80 oder 100 Sekunden.', 'Time per hole', 'You get 60, 80 or 100 seconds for each hole.'],
     ['#contacts', 'Ballkontakte', 'Mit Kontakt stoßt ihr andere Bälle weg, ohne Kontakt rollt ihr durch sie hindurch.', 'Ball collisions', 'Turn collisions on to knock other balls away or off to roll right through them.']
   ],
   tauziehen: [],
-  thronewars: [
-    ['#size','Plätze','Freie Plätze werden von Bots übernommen.','Slots','Bots fill empty seats.'],
-    ['#land','Grafikset','Die Landschaft verändert nur die Darstellung.','Theme','Terrain changes the appearance only.'],
-    ['#grouped','Verteilung','Verbündete Burgen starten nebeneinander oder zufällig verteilt.','Placement','Allied castles start together or at random.'],
-    ['#teams','Zuordnung','Lege unter Regeln eine Aufteilung fest und passe die Plätze unter Spieler an. Eine Burg gehört zu genau einem Team.','Teams','Apply a preset, then assign each player a faction, team and castle.'],
-    ['#speed','Tempo','Doppeltes Tempo beschleunigt auch den Wellentakt.','Speed','Double speed also speeds up waves.']
-  ],
   toyboxtnt: [
     ['#mode', 'Spielmodus', 'Classic, Revenge mit Geistern ab drei Plätzen, Team TNT oder Hot Potato mit einer Wanderbombe.', 'Game mode', 'Classic, Revenge with ghosts for 3+ players, Team TNT or Hot Potato with one shared bomb.'],
     ['#switches', 'Weichen', 'Ab vier Spielern könnt ihr auf eine Weiche treten, um Druckwellen umzulenken.', 'Switches', 'With four or more players, step on a switch to redirect blasts.']

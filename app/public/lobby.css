@@ -86,12 +86,9 @@ article[data-game=castle]{--tone:#ff9869}
 article[data-game=rohrkrepierer]{--tone:#6fffe0}
 article[data-game=rtminigolf]{--tone:#ffd69e}
 article[data-game=tauziehen]{--tone:#ffc451}
-article[data-game=jumpprix]{--tone:#ffd56e}
+article[data-game=jumpprix],article[data-game=kronenkrawall]{--tone:#ffd56e}
 article[data-game=kart95]{--tone:#ffcf39}
 article[data-game=kart95] .art canvas{height:auto;max-height:100%;mask-image:linear-gradient(#000 76%,transparent 100%)}
-article[data-game=thronewars]{--tone:#ffd477}
-article[data-game=thronewars] .art:after{background:linear-gradient(180deg,transparent 46%,#0a142861 69%,var(--panel))}
-article[data-game=thronewars] .art h3{letter-spacing:.015em;text-shadow:0 3px 0 #081127,0 0 15px #091122}
 article[data-game=panic]{--tone:#ff7997}
 article[data-game=triggerfriends]{--tone:#ffc45a}
 article[data-game=toyboxtnt]{--tone:#ffcc74}
@@ -103,7 +100,7 @@ article:has(.enter:not(:disabled)) .art{cursor:pointer}
 article:has(.enter:not(:disabled):hover){border-color:var(--tone)}
 article:has(.enter:not(:disabled):hover) canvas{transform:scale(1.05)}
 /* Fit the longest title between the card margins using font size alone. */
-.art h3{color:white;font-size:min(12.7cqw,68px);letter-spacing:-.02em;white-space:nowrap;position:absolute;bottom:3%;left:5.5%;text-shadow:0 4px 0 #080c18,0 6px 15px #10102b}
+.art h3{text-transform:uppercase;color:white;font-size:min(12.7cqw,68px);letter-spacing:-.02em;white-space:nowrap;position:absolute;bottom:3%;left:5.5%;text-shadow:0 4px 0 #080c18,0 6px 15px #10102b}
 .art h3 span{color:var(--tone)}
 .bottom{padding:8px 20px 20px}
 .facts{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;min-height:28px;font-size:16px;color:#c1c6df;margin-bottom:18px;gap:7px}
@@ -231,6 +228,34 @@ body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 @container party (max-width:610px){#serverBar #guestAddress{display:none}}
 @container party (max-width:360px){#serverBar #localGuest svg{display:none}}
 #serverBar #guestAddress b{color:var(--accent)}
+#watchTV{height:32px;padding:0 10px;border-radius:7px;gap:6px;color:var(--accent);border:1px solid #337161;background:#132d32}
+#watchTV:hover:not(:disabled){background:#224844}
+#watchTV:disabled{opacity:.55}
+#tvPicker,#joinParty{width:min(490px,94%)}
+#tvPicker i,.lanHosts span,#ownTV{color:var(--accent)}
+#tvPicker p{margin:12px 0 18px}
+#tvPicker .soft{width:100%;min-height:44px}
+.hostSearchBar,#tvAddressForm>div:first-of-type{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:9px 0}
+.hostSearchBar{margin-top:20px}
+.hostSearchBar button:disabled{opacity:.55}
+.lanHosts{display:grid;gap:6px;max-height:30dvh;overflow-y:auto}
+.lanHosts button{justify-content:space-between;min-height:44px;font-size:17px;font-variant-numeric:tabular-nums}
+.lanHosts button:focus-visible{outline-offset:-3px}
+.lanHosts b{text-align:left;overflow-wrap:anywhere}
+.lanHosts small{display:block;color:var(--sub);font-size:14px;line-height:1.35;font-weight:500}
+.lanHosts span{font-size:14px;white-space:nowrap}
+.hostSearchState,#tvPicker small{display:block;color:var(--sub);font-size:14px;line-height:1.35}
+.hostSearchState:not(:empty){margin-top:8px}
+#partySearch{border-bottom:1px solid var(--line);padding-bottom:18px}
+#tvAddressForm{margin:18px 0 13px;border-top:1px solid var(--line);padding-top:16px}
+#tvAddressForm label{font-weight:700}
+#tvAddress{min-width:0}
+#tvAddressForm .primary{padding:0 14px}
+#tvInvalid{color:#ffb6a4}
+@container party (max-width:1080px){#serverBar #hostAddress{display:none}}
+@container party (max-width:795px){#serverBar #guestAddress{display:none}}
+@container party (max-width:540px){#serverBar #serverGuests,#serverBar #serverState{display:none}}
+@container party (max-width:400px){#serverBar .wrap{justify-content:space-between;gap:4px}#serverBar .grow{display:none}#tvAddressForm>div:first-of-type{flex-direction:column}}
 #licences{width:min(90vw,780px)}
 #licences pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh;overflow:auto;font-size:13px}
 @container party (max-width:940px){#serverBar #serverNetwork,#serverVersion{display:none}#serverBar .wrap{gap:12px}}

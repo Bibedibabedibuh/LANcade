@@ -1,3 +1,5 @@
+import {createBotSkills} from '../../bot-skills.mjs'
+import {createBotNames} from '../../bot-names.mjs'
 import {tracks} from '../../public/funtracks/tracks.js'
 import {rankSprints,sprintResult,cupStage,elimination,lastStanding,telemetry} from './formats.mjs'
 import {crossings} from './finish.mjs'
@@ -17,9 +19,10 @@ export function settle(players){return scoreRace(players).result}
 export function createGame({host,session=false,beforeStart,beforePractice,onStart,onResult,onChange,onEnd,
   onPause,intermissionTick=1000,engine=launch,clock=()=>performance.now()}){
   const users=new Map([[host.id,{...profile(host),model:0}]]),viewers=new Set()
+  const botName = createBotNames(() => users.values())
   const show=new Presentation(session)
   const conditions=Array.from({length:tracks.length},()=>({mirror:false,daylight:'original',weather:false}))
-  let race,round=0,closed=false,bots=0,track=0,difficulty=0,obstacles=true,revision=0
+  let race,round=0,closed=false,bots=0,track=0,obstacles=true,revision=0
   let raceMode='solo',teamMode='solo',boostMode='classic',lapCount=3
   let sprintMinutes=5,previousTeam
   function selectFormat(mode){
@@ -34,10 +37,12 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     raceMode=mode
   }
   const assignments=new Map()
+  const skills=createBotSkills()
+  const botOrder=Array.from({length:MAX},(_,i)=>i)
   const running=()=>race&&!race.done
   const seat=id=>race?.players.find(p=>p.id===id)
   const lineup=()=>grid([...users.values()].map(c=>({...profile(c),model:c.model,online:online(c)})),
-    raceMode==='last'?Math.max(bots,2-users.size):bots,difficulty,teamMode==='pairs',assignments)
+    raceMode==='last'?Math.max(bots,2-users.size):bots,skills,teamMode==='pairs',assignments,botOrder,botName)
   function status(){
     const players=race?.players??lineup()
     return {phase:!race?'lobby':race.done?'finished':'running',count:players.length,max:MAX,spectate:true,
@@ -47,7 +52,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
   function publish(light=false,joiningViewer=null){
     if(closed)return
     const state={phase:!race?'lobby':race.done?'finished':race.break?'interval':race.started?'running':'countdown',
-      hostId:host.id,session,round,track:race?.track??track,raceMode,teamMode,lapCount,sprintMinutes,stage:race?.stage,interval:race?.break,photo:race?.done||race?.break?race.photo:undefined,cut:race?.cut,progress:race?.progress,camera:race?.camera,difficulty,obstacles,...conditions[track],players:race?.players??lineup(),
+      hostId:host.id,session,round,track:race?.track??track,raceMode,teamMode,lapCount,sprintMinutes,stage:race?.stage,interval:race?.break,photo:race?.done||race?.break?race.photo:undefined,cut:race?.cut,progress:race?.progress,camera:race?.camera,obstacles,...conditions[track],players:race?.players??lineup(),
       boostMode,preroll:(race?.frames??0)*28,elapsed:race?.elapsed??0,end:race?.end,boards:race?.boards,report:show.snapshot()}
     const data=JSON.stringify({type:'state',state})
     // A spectator needs a state before the scene, even on a busy socket.
@@ -76,8 +81,9 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       onEnd?.('Turbo Rally konnte nicht ausgeführt werden. Prüfe die LANcade-Installation auf dem Host.')
     }
     const models=players.filter(p=>p.bot==null).map(p=>p.model)
+    const botLevels=players.filter(p=>p.bot!=null).map(p=>p.bot)
     try{
-      r.stop=engine({models,total:players.length,track:r.track,difficulty,obstacles,lapCount:r.lapCount,boostMode},s=>frame(r,s),failed)
+      r.stop=engine({models,total:players.length,track:r.track,botLevels,obstacles,lapCount:r.lapCount,boostMode},s=>frame(r,s),failed)
     }catch(e){return failed(e)}
     if(!practice&&!stage)onStart?.(players.filter(p=>p.bot==null).map(p=>p.id),5600)
     publish()
@@ -224,6 +230,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
           c.tapped=0
           keys[p.slot]=conditions[track].mirror?(mask&~3)|((mask&1)<<1)|((mask&2)>>1):mask
         }
+        if(p.debugGasUntil>r.elapsed)keys[p.slot]=(keys[p.slot]&~8)|4
       }
       return keys
     }
@@ -267,12 +274,21 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       }else if(m.type==='track'&&integer(m.value,tracks.length-1))track=m.value
       else if((m.type==='mirror'||m.type==='weather')&&typeof m.value==='boolean')conditions[track][m.type]=m.value
       else if(m.type==='daylight'&&['original','day','night','cycle'].includes(m.value))conditions[track].daylight=m.value
-      else if(m.type==='difficulty'&&integer(m.value,2))difficulty=m.value
       else if(m.type==='obstacles'&&typeof m.value==='boolean')obstacles=m.value
       else if(m.type==='bot'){
         const step=teamMode==='pairs'?2:1,count=lineup().length-users.size
-        if(m.action==='add')bots=Math.min(MAX-users.size,count+step)
-        else if(m.action==='remove')bots=Math.max(0,count-step)
+        if(m.action==='level'){
+          if(!skills.set(m.id,m.level))return
+        }else if(m.action==='add')bots=Math.min(MAX-users.size,count+step)
+        else if(m.action==='remove'){
+          if(m.id!==undefined){
+            const slot=lineup().filter(p=>p.bot!=null).findIndex(p=>p.id===m.id)
+            const minimum=step===2?4:raceMode==='last'?2:1
+            if(slot<0||users.size+count-step<minimum)return
+            botOrder.push(...botOrder.splice(slot,1))
+          }
+          bots=Math.max(0,count-step)
+        }
         else if(m.action==='clear')bots=0
         else if(m.action==='fill')bots=MAX-users.size
         else return
@@ -395,5 +411,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     for(const c of users.values())c.ws?.close(4001)
     for(const ws of viewers)ws.close(4001)
   }
-  return {connect,watch,leave,updateUser,close,status,leaderChanged:()=>publish(),presentationDone:show.finished}
+  return {
+    debugState:()=>race,
+    connect,watch,leave,updateUser,close,status,leaderChanged:()=>publish(),presentationDone:show.finished}
 }

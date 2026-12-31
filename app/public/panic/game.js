@@ -1,4 +1,4 @@
-import {rosterBots} from '../bot-controls.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {draw,levels,LOSS_MS} from './render.js'
 import {scenery} from './sky.js'
 import {createReport} from './report.js'
@@ -242,9 +242,8 @@ function botMenu(){
   $('botTools').hidden=!host
   $('clearBots').hidden=!host||!bots.length
   rosterBots($('addBot'),{host,players:state.players,isBot:p=>p.cpuLevel!==undefined,
-    remove:id=>bot('remove',id),fill:$('fillBots')})
+    clearButton:$('clearBots'),remove:id=>bot('remove',id),fill:$('fillBots')})
   const list=$('botList')
-  const added=bots.length>list.childElementCount
   list.replaceChildren(...bots.map(p=>{
     const row=document.createElement('div')
     const name=document.createElement('span')
@@ -262,10 +261,9 @@ function botMenu(){
       remove.textContent='×';remove.setAttribute('aria-label',p.name+' entfernen')
       remove.onclick=()=>bot('remove',p.id)
       row.append(select,remove)
-    }else row.append(' · '+levels[p.cpuLevel])
+    }else row.append(botLevelValue(levels[p.cpuLevel]))
     return row
   }))
-  if(added)list.scrollTop=list.scrollHeight
 }
 function menu(){
   const {mode,players,spectators,session}=state
@@ -296,8 +294,10 @@ function menu(){
     icon.className='lc-fallback'
     icon.src=icons[p.avatar%5]
     if(p.id===you)item.className='own'
-    item.append(icon,p.name+(p.id===you?' · du':''))
-    party.portrait(item,p.id)
+    const name=document.createElement('b')
+    name.append(icon,p.name+(p.id===you?' · du':''))
+    party.portrait(name,p.id)
+    item.append(name)
     showHandicap(item,p)
     return item
   }))
@@ -373,10 +373,10 @@ $('preview').onclose=()=>{
   }
   document.activeElement?.blur()
 }
-function setup(){
+function setup(subject=you){
   played.clear()
   hudValues.clear()
-  main=state.players.find(p=>p.id===you)||state.players[0]
+  main=state.players.find(p=>p.id===subject)||state.players[0]
   lastScore=main.score;lastCount=0
   others=state.players.filter(p=>p!==main).map(p=>{
     const c=document.createElement('canvas')
@@ -779,3 +779,7 @@ window.addEventListener('resize',()=>scenery($('sky')))
 scenery($('sky'))
 connect()
 requestAnimationFrame(frame)
+
+parent.PARTY?.tv?.(window,()=>state,p=>{
+  if(state.phase==='running'&&main?.id!==p.id&&state.duelAt==null){setup(p.id);update(false)}
+})

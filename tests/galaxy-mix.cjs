@@ -9,10 +9,10 @@ async function run(){
   const browser=await chromium.launch({channel:'chrome',headless:true})
   try{
     const page=await browser.newPage()
-    const files=['score','sound','local-audio'].map(name=>readFileSync(path.join(root,'app/public/galaxy',name+'.js'),'utf8'))
-    const sample=await page.evaluate(async([score,source,local])=>{
+    const files=['score','sound','local-audio','rules'].map(name=>readFileSync(path.join(root,'app/public/galaxy',name+'.js'),'utf8'))
+    const sample=await page.evaluate(async([score,source,local,rules])=>{
       const module=js=>URL.createObjectURL(new Blob([js],{type:'text/javascript'}))
-      const {sound}=await import(module(source.replace('./score.js',module(score)).replace('./local-audio.js',module(local))))
+      const {sound}=await import(module(source.replace('./score.js',module(score)).replace('./local-audio.js',module(local)).replace('./rules.js',module(rules))))
       const ctx=new OfflineAudioContext(1,24000*4,24000)
       let now=0,music,notes=0
       const gains=[]
@@ -81,7 +81,7 @@ async function run(){
     },files)
     assert.deepEqual(sample.levels.map(n=>+n.toFixed(2)),[.46,.60,1.20])
     assert.deepEqual(sample.added,[2,2,0,5,0,3,0,5,3,0,3,3])
-    assert.deepEqual(sample.calls,['Final thirty seconds!','Five','Four','Three','Two','One'])
+    assert.deepEqual(sample.calls,[],'Countdown must use tones only')
     assert.deepEqual(sample.counts,[0,1,0,0,3,0,1,0,1,1,1,1,0])
     assert.ok(sample.peak>.04&&sample.peak<1)
     const pcm=Buffer.from(sample.audio,'base64'),header=Buffer.alloc(44)

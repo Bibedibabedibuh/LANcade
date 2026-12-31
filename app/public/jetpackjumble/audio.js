@@ -1,3 +1,4 @@
+import {missile,flight,lockDistance} from './director.js'
 import {level,END,stageOf,finale,eventAt,shotPhase} from './rules.js'
 
 // Compare authoritative snapshots. Several pickups in one packet produce one
@@ -17,6 +18,7 @@ export function signals(was,p,t,before=t-1){
   // The host may queue a boost behind another one. Only the actual start
   // replaces the pickup chord, even if a combo or a bag crossed the threshold.
   if(p.boosts>was.boosts&&p.boost>t)return out.length?out:['boost']
+  if(!out.length&&p.arcs>was.arcs&&t-p.arcAt<15)return ['arc']
   if(!out.length&&was.nearAt!==p.nearAt)out.push('near')
   if(was.extraAt!==p.extraAt)out.push(p.extra)
   if(was.coins<p.coins&&p.extraAt!==p.coinAt)out.push('coin')
@@ -25,11 +27,15 @@ export function signals(was,p,t,before=t-1){
   if(p.warpAt!==was.warpAt||p.tube>was.tube)out.push('warp')
   else if(p.used!==was.used||p.route>was.route)out.push('power')
   if(was.ride===p.ride&&p.ride){
+    if(p.phaseAt>before&&p.phaseAt<=t)out.push('warp')
+    if(p.splashAt>before&&p.splashAt<=t)out.push('splash')
+    if(p.fireAt>before&&p.fireAt<=t)out.push('flame')
     if(p.ride===4&&p.invert!==was.invert)out.push('flip')
     if(p.ride===3&&p.vy>was.vy+2)out.push('flap')
-    if(!was.y&&p.y>0&&p.ride<=2)out.push(p.ride===2?'spring':'jump')
+    if(!was.y&&p.y>0&&p.ride<=2&&p.vy>9)out.push(p.ride===2?'spring':'jump')
     if(p.until-t<=120&&p.until-before>120)out.push('ending')
   }
+  if(p.roof&&p.contactAt>before&&p.impact>9&&!out.length)out.push('clang')
   if(was.y>0&&p.y===0&&was.vy< -9&&!out.length)out.push('land')
   return out
 }
@@ -91,6 +97,7 @@ export function musicBox(){
         if(p.streak%5===0)note(f/2,.22,.07,'triangle',.044)
         break
       }
+      case 'arc':note(620,.16,.08,'triangle',0,1860);note(2100,.22,.04,'sine',.065);break
       case 'bag':chime([880,1175,1397,1760,2349],.038);break
       case 'magnet':note(220,.33,.09,'triangle',0,1320);chime([660,990,1320]);break
       case 'shield':note(310,.22,.1,'sine',0,1240);chime([1046,1568,2093]);break
@@ -103,7 +110,21 @@ export function musicBox(){
       case 'power':note(165,.28,.09,'triangle',0,1100);note(320,.31,.05,'sine',.04,1560);break
       case 'draft':note(320,.44,.28,'noise',0,4300);chime([523,1046]);break
       case 'boost':note(160,.24,.12,'triangle',0,1280,bus,.02);break
-      case 'near':note(3500,.25,.19,'noise',0,450);note(1450,.12,.038,'sine',0,750);break
+      case 'near':{
+        const tight=p.scrape?.d<2.1
+        const pan=ctx.createStereoPanner?.()
+        if(pan&&globalThis.LANcadeAudio?.effects!==false){
+          pan.pan.setValueAtTime(.8,t);pan.pan.linearRampToValueAtTime(-.8,t+.19)
+          pan.connect(bus)
+          note(3500+p.ride*180,.24,tight ? .23 : .16,'noise',0,450,pan)
+          setTimeout(()=>pan.disconnect(),400)
+        }else note(3500,.25,.19,'noise',0,450)
+        note(tight?2000:1450,.12,.038,'sine',0,750)
+        break
+      }
+      case 'splash':note(250,.3,.2,'noise',0,4800);break
+      case 'flame':note(1900,.35,.28,'noise',0,140);note(120,.25,.06,'triangle',0,50);break
+      case 'clang':note(1320,.12,.05,'triangle',0,300);break
       case 'pop':note(1560,.19,.16,'sine',0,145);chime([2093,1568,1175],.034,.058);break
       case 'wreck':note(2200,.38,.38,'noise',0,175);chime([335,238,172],.065,.13);break
       case 'hit':
@@ -136,10 +157,27 @@ export function musicBox(){
       if(t>=END-600&&Math.floor(t/60)!==Math.floor(before/60))note(t>=END-180?1300:920,.16,.06)
     }
     for(const key of signals(was,p,t,before))cue(key,p)
-    for(let i=p.passed;track.hazards[i]?.x<p.x+31;i++){
+    for(let i=p.passed;track.hazards[i]?.x<p.x+48;i++){
       const a=track.hazards[i]
-      if(a.x<=rocket||a.x<p.x||!['rocket','salvo'].includes(a.kind))continue
-      rocket=a.x;note(1047,.1,.04,'square');note(880,.13,.04,'square',.13)
+      if(!missile(a)||a.x<p.x||p.shot)continue
+      const type=flight(a,track.mode)
+      if(type==='dud')continue
+      const lock=lockDistance(a,track.mode)
+      if(a.x>rocket){
+        rocket=a.x;note(760,.1,.036,'square')
+      }
+      for(const [d,hz] of [[lock+4,920],[lock,1210],[3,0]]){
+        if(a.x-was.x<=d||a.x-p.x>d)continue
+        if(hz)note(hz,.11,.036,'square')
+        else if(ctx&&enabled&&globalThis.LANcadeAudio?.effects!==false&&ctx.createStereoPanner){
+          const pan=ctx.createStereoPanner()
+          pan.pan.setValueAtTime(.9,ctx.currentTime)
+          pan.pan.linearRampToValueAtTime(-.9,ctx.currentTime+.2)
+          pan.connect(bus)
+          note(4300,.23,.14,'noise',0,300,pan)
+          setTimeout(()=>pan.disconnect(),400)
+        }else note(4300,.23,.14,'noise',0,300)
+      }
     }
   }
   function play(t,p){

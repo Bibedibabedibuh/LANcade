@@ -1,3 +1,4 @@
+import {shortLabel} from '../bot-label.js'
 import {sparks} from './effects.js'
 import {monitor} from './monitor.js'
 import {palette} from './art.js'
@@ -162,7 +163,10 @@ export function renderer(canvas){
   const status=players.length+t(' SPIELER',' PLAYERS')
   if(v.options.hold&&!overview)reserve(v,w-194,u-36)
   else txt(status,w-36,u,22*f,white,'right')
-  if(v.team)center(v.team.map(i=>players.find(q=>q.field===i)?.name.slice(0,3).toUpperCase()).join(' + '),w/2,u+39,19,yellow)
+  if(v.team)center(v.team.map(i=>{
+   const q=players.find(q=>q.field===i)
+   return q&&shortLabel(q.name,q.level!=null,3).toUpperCase()
+  }).join(' + '),w/2,u+39,19,yellow)
   else if(reaction?.msg)center(reaction.msg,w/2,u+39,19,accent)
  }
  function mobile(v){

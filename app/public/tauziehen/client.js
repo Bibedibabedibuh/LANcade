@@ -1,5 +1,5 @@
 import {drawScene} from './scene.js'
-import {botControls} from '../bot-controls.js'
+import {botControls,botSeat} from '../bot-controls.js'
 import {gameReport} from '../ceremony.js'
 
 const party=window.parent.PARTY
@@ -91,11 +91,18 @@ function seat(p){
   name.textContent=p.name
   if(!p.bot)party.portrait(name,p.id)
   row.append(name)
+  const team=document.createElement('small')
+  team.textContent=$(p.team).previousElementSibling.textContent
+  row.append(team)
+  if(p.bot)name.classList.add('room-bot-name')
   if(!p.online||p.id===id||p.bot){
     const tag=document.createElement('small')
     tag.textContent=!p.online?'Offline':p.balance?'AUTO':p.bot?'BOT':'Du'
     row.append(tag)
   }
+  if(p.bot&&!p.balance)botSeat(row,{host:host(),name:p.name,level:p.botLevel,
+    change:level=>send({type:'bot',action:'level',id:p.id,level,round:state.round}),
+    remove:()=>send({type:'bot',action:'remove',id:p.id,round:state.round})})
   row.classList.toggle('me',p.id===id)
   row.classList.toggle('offline',!p.online)
   return row
@@ -173,7 +180,7 @@ function hud(){
 }
 function report(received){
   if(stopped||state?.phase!=='finished'||!state.report)return
-  const rows=state.players.map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':p.bot?'BOT':'',
+  const rows=state.players.map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':'',
     detail:teamName(p.team),amount:state.totals[p.team],values:[p.team==='left'?'Blau':'Orange',
       p.replacement?p.hits+' + '+p.replacement.hits+' BOT':p.hits]
   })).sort((a,b)=>(a.rank??3)-(b.rank??3)||b.hits-a.hits)
@@ -355,3 +362,7 @@ window.addEventListener('pagehide',()=>{
 })
 frame=requestAnimationFrame(paint)
 connect()
+
+parent.PARTY?.tv?.(window,()=>({...state,detail:p=>({
+  canvas,x:p.team==='left'?.24:.76,y:.6,fraction:.48,title:teamName(p.team)
+})}))

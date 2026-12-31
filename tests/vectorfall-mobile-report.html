@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTOR FALL · GPU-Zeit und P95</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b111b;color:#eff4fc;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1180px;padding:36px 24px;margin:auto}
+header,nav,.grid,.metrics{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-top:3px solid #fc6938;padding-top:20px}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,56px);font-weight:900;font-style:italic;letter-spacing:-.05em;line-height:1.04}
+h2{font-size:21px;margin:26px 0 10px}
+p,li{color:#becada}p{margin-top:10px}small,.tag{font-size:12px;text-transform:uppercase;letter-spacing:1.3px;font-weight:700;color:#9eb0ca}.tag{color:#ff935c;display:block;margin-bottom:8px}
+button,select{font:inherit;font-weight:650;border:1px solid #48566c;color:inherit;background:#182336;border-radius:4px;padding:9px 14px;cursor:pointer}
+button[aria-pressed=true]{color:#091725;background:#87ecd7;border-color:#87ecd7}
+.metrics{margin:20px 0;gap:2px}.metrics div{background:#152132;flex:1;padding:13px 18px;min-width:170px}.metrics strong{display:block;font-size:30px}
+.positive,#delta{color:#87ecd7}.grid{align-items:flex-start;gap:20px}.grid>div{flex:1 1 270px;min-width:0}.grid>figure{flex:2 1 540px;margin:0}
+#frame{position:relative;isolation:isolate;overflow:hidden;background:#05090f}img{display:block;width:100%}#after{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+#bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff}
+#frame span{position:absolute;top:10px;background:#09121ed9;font-size:12px;padding:4px 11px;font-weight:700}#l{left:10px}#r{right:10px}
+input{width:100%;margin:12px 0;accent-color:#87ecd7;cursor:ew-resize}select{width:100%;margin-top:6px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid #293549;padding:10px 12px}
+th{font-size:13px;color:#becada;background:#152132}th:first-child,td:first-child{text-align:left}
+tr.active{background:#19353e}tbody tr{cursor:pointer}tbody tr:hover{background:#243246}td button{font-size:15px;border:none;background:none;padding:0}
+#summary{font-size:26px;letter-spacing:-.6px;font-weight:bold;margin:16px 0 0}
+details{margin-top:24px;padding:18px;background:#152132}summary{cursor:pointer;font-weight:700}
+li{margin:8px 0}footer{margin-top:24px;color:#93a5c1;font-size:13px}
+@media(max-width:600px){main{padding:20px 12px}.metrics div{min-width:140px;padding:12px}.metrics strong{font-size:24px}button{font-size:14px;padding:9px}nav{gap:6px}}
+td.bad{color:#ffb58c}#stat{border-left:3px solid #ff935c;padding-left:14px}
+.metrics strong{font-size:clamp(18px,2.4vw,27px)}#mode{margin-top:22px}
+@media(max-width:600px){.metrics div{min-width:100%}}
+</style>
+<main>
+<header><div><span class="tag">LANcade &nbsp; / &nbsp; VECTOR FALL</span><h1>GPU-Zeit und P95</h1></div>
+<nav><button id="windows">Windows</button><button id="android">Android-Layout</button></nav></header>
+<p id="note"></p>
+<nav id="mode"><button id="paired">Benachbarte Intervalle</button><button id="single">Getrennte Läufe</button></nav>
+<section class="metrics" id="metrics"></section>
+<p id="stat"></p>
+<h2>GPU-Zeit je Szene in Millisekunden</h2>
+<div class="scroll"><table id="races"><thead><tr><th>Szene</th><th>P50 vorher</th><th>P50 neu</th><th>P95 vorher</th><th>P95 neu</th><th>Δ P95</th><th>P99 vorher</th><th>P99 neu</th></tr></thead><tbody></tbody></table></div>
+<p>Der Median (P50) zeigt die typische Zeit. 95 bzw. 99 Prozent der Messwerte liegen bei oder unter P95 bzw. P99. Kleinere Zeiten sind besser. Die Gesamtwerte gewichten jedes gemessene Bild gleich. Die Langstrecke enthält dreimal so viele Bilder wie eine einzelne Szene.</p>
+<h2>Bildkontrolle</h2>
+<div class="grid">
+<figure><div id="frame"><img id="before" alt="Szene vor der Optimierung"><img id="after" alt="Szene nach der Optimierung"><div id="bar"></div><span id="l">Vorher</span><span id="r">Nachher</span></div>
+<input type="range" min="0" max="100" id="slider" value="50" aria-label="Bildgrenze zwischen vorher und nachher">
+</figure>
+<div><label for="sector" class="tag">Bildvergleich</label><select id="sector"></select>
+<div id="summary"></div><p id="description"></p><p id="quality"></p><p>Die Vorschau nutzt WebP. Der Pixelvergleich basiert auf den unkomprimierten RGB-Werten aus WebGL.</p></div>
+</div>
+<h2>Streuung der getrennten Läufe</h2>
+<div class="scroll"><table><thead><tr><th>Lauf</th><th>GPU P50</th><th>GPU P95</th><th>GPU P99</th><th>Intervall P95</th><th>Vorschau¹</th><th>Programme²</th></tr></thead><tbody id="trials"></tbody></table></div>
+<p>¹ CPU-Zeit für den ersten Aufruf der Vorschau inklusive Vorbereitung in ms. ² Zahl der registrierten Shader-Programme nach der Vorschau und am Ende. Die Statistik trennt den Startaufwand von den Messungen während der Fahrt.</p>
+<h2>Wie belastbar sind die Ergebnisse?</h2>
+<p id="spread"></p>
+<p>Die GPU-Messung umfasst einen Aufruf der Welt- und Kantenglättungspässe einschließlich ihrer WebGL-Uploads. Der Timer läuft nach dem Aufbau der Szene über EXT_disjoint_timer_query_webgl2. Die Ergebnisse werden später abgefragt. Für jedes Browserintervall wird genau ein Bild in eine vom Dokument getrennte Zeichenfläche gerendert. Das hält die Präsentationswarteschlange aus dem Test heraus. Die Bildabstände sind Zeitstempel von requestAnimationFrame, keine Messung der tatsächlichen Bildausgabe.</p>
+<p>Bei getrennten Läufen startet jede Version in einer eigenen Seite in der Reihenfolge alt, neu, neu, alt. Der zweite Test wechselt die Version auf benachbarten Intervallen mit zwei unabhängigen WebGL-Kontexten. Die Reihenfolge dreht sich nach jedem Paar um. Schwankungen der Taktrate, andere Anwendungen und Treiber können beide Tests beeinflussen. Die Werte sind mit dem älteren Vierfach-Test nicht direkt vergleichbar.</p>
+<p>Die ersten zehn Szenen verwenden feste Kamerafahrten, danach folgen eine Retro-Fahrt und ein später Rennabschnitt mit vorgegebenem Startwert für die Streckengenerierung. Vorschaubild, Start und Aufwärmphase sind aus den Kennzahlen ausgeschlossen. P95 und P99 enthalten alle gültigen Spitzen.</p>
+<p id="visual"></p>
+<details><summary>Die acht Änderungen im Renderer und Test</summary><ol>
+<li>Der Android-Pfad verwirft die nicht mehr benötigte Tiefe vor dem Wechsel vom Szenenpuffer zur Kantenglättung.</li>
+<li>Die mobile FXAA-Variante verwendet nur die vorhandene Texturstufe und behält Filterstärke und Reichweite bei.</li>
+<li>Die Shader unterscheiden Fenster, leuchtende Einsätze und den Himmel ohne Sektorwechsel. Präzision und Materialdetails bleiben erhalten.</li>
+<li>Die Verdeckung folgt echten, undurchsichtigen Flächen. Nur vollständig dahinter liegende Bauteile werden übersprungen.</li>
+<li>Der Sprite-Atlas bestimmt den transparenten Rand. Kleine Effekte behalten den vollständigen Filterbereich.</li>
+<li>Auf Android wechseln Instanzen, Effekt- und Hindernisdaten zwischen zwei GPU-Puffern.</li>
+<li>Vorschau und Startphase bereiten die Shader für Ghosts, Reaktoren, Beleuchtung und Sektorwechsel vor.</li>
+<li>Die Bildplanung nutzt feste Zeitpunkte für 30 und 60 FPS. Separate Zeit- und Bildtests prüfen das Ergebnis.</li>
+</ol></details>
+<footer id="gpu"></footer></main>
+<script>
+const data=/*DATA*/,el=id=>document.getElementById(id)
+const num=(n,d=3)=>n.toFixed(d).replace('.',','),pc=n=>(n>0?'+':'')+num(n,1)+' %'
+let index=1,scene=0,mode='paired'
+function show(i){
+ scene=Number(i)
+ const r=data[index].rows[scene],m=r[mode]
+ el('sector').value=scene
+ el('before').src=r.images[0];el('after').src=r.images[1]
+ el('summary').textContent='P95  '+num(m.a.gpu[1])+' → '+num(m.b.gpu[1])+' ms'
+ el('description').textContent='Im Mittel '+Math.round(m.a.triangles).toLocaleString('de-DE')+' → '+Math.round(m.b.triangles).toLocaleString('de-DE')+' Dreiecke pro Bild. '+r.w+' × '+r.h+' Pixel.'
+ el('quality').textContent='In fünf Bildpaaren dieser Szene wichen höchstens '+num(r.error,4)+' % der Pixel um mehr als 8 von 255 Stufen in mindestens einem Farbkanal ab.'
+ document.querySelectorAll('#races tbody tr').forEach((row,k)=>row.classList.toggle('active',k===scene))
+}
+function render(i){
+ index=i
+ const d=data[i],m=d[mode]
+ const series=(a,b)=>num(a)+' → '+num(b)
+ el('windows').setAttribute('aria-pressed',!i);el('android').setAttribute('aria-pressed',!!i)
+ for(const key of ['paired','single'])el(key).setAttribute('aria-pressed',key===mode)
+ el('note').textContent=(i?'Simulierter Android-Renderpfad auf der Windows-GPU. Keine Messung am Handheld.':'Windows mit Hardwarebeschleunigung in Chrome über ANGLE.')+' Profil Hoch · '+d.rows[0].w+' × '+d.rows[0].h+' · '+(d.rows[0].aa?d.rows[0].aa+'× MSAA':'FXAA')+' · zusätzlich ein Retro-Test.'
+ el('metrics').innerHTML=['P50','P95','P99'].map((q,k)=>'<div><small>'+q+' in ms · '+pc(m.delta[k])+'</small><strong>'+series(m.a.gpu[k],m.b.gpu[k])+'</strong></div>').join('')
+ el('stat').textContent=m.a.count.toLocaleString('de-DE')+' Messwerte je Version. Mittlere Dreieckszahl '+pc(m.geometry)+'. P95 des Bildintervalls '+series(m.a.frame[1],m.b.frame[1])+' ms. CPU-Zeit für den Renderaufruf im P95 '+series(m.a.cpu[1],m.b.cpu[1])+' ms.'
+ el('sector').innerHTML=d.rows.slice(0,10).map((r,j)=>'<option value="'+j+'">'+r.name+'</option>').join('')
+ const body=document.querySelector('#races tbody')
+ body.innerHTML=d.rows.map(r=>{
+   const {a,b,delta}=r[mode]
+   const pair=k=>'<td>'+num(a.gpu[k])+'</td><td>'+num(b.gpu[k])+'</td>'
+   return '<tr><td>'+(r.id<10?'<button>'+r.name+'</button>':r.name)+'</td>'+pair(0)+pair(1)+'<td class="'+(delta[1]>0?'bad':'positive')+'">'+pc(delta[1])+'</td>'+pair(2)+'</tr>'
+ }).join('')
+ Array.from(body.rows).slice(0,10).forEach((row,j)=>row.onclick=()=>show(j))
+ el('trials').innerHTML=d.trials.map((t,j)=>'<tr><td>'+(j+1)+' · '+(t.version==='before'?'Vorher':'Nachher')+'</td>'+[...t.gpu,t.frame[1],t.cold[0]].map(v=>'<td>'+num(v)+'</td>').join('')+'<td>'+t.programs.join(' → ')+'</td></tr>').join('')
+ el('spread').textContent='Der P95 des Ausgangsstands lag in den beiden unabhängigen Läufen bei '+num(d.trials[0].gpu[1])+' und '+num(d.trials[3].gpu[1])+' ms. Der zeitnahe Vergleich ergibt '+pc(d.paired.delta[1])+', die getrennten Läufe ergeben '+pc(d.single.delta[1])+'. Angesichts der Streuung ist der Unterschied kein verlässlicher Nachweis einer Beschleunigung.'
+ el('visual').textContent='50 Bildpaare je Layout mit separaten Kontexten. Geprüft wurden zwei Zeitpunkte auf Hoch, Retro, die kompakte Einstellung und reduzierte Bewegung. Auflösung und Kantenglättung blieben gleich. Am stärksten abweichendes Bild nach Anteil der Pixel mit mehr als acht Stufen Unterschied in einem Kanal · '+num(d.error,4)+' %. Maximaler mittlerer absoluter Farbfehler · '+num(d.mae,5)+' von 255 Stufen.'
+ el('gpu').textContent=d.gpu
+ show(scene)
+}
+for(const key of ['paired','single'])el(key).onclick=()=>{mode=key;render(index)}
+el('slider').oninput=e=>{
+ const x=e.target.value+'%'
+ el('bar').style.left=x;el('after').style.clipPath='inset(0 0 0 '+x+')'
+}
+el('sector').onchange=e=>show(e.target.value)
+el('windows').onclick=()=>render(0);el('android').onclick=()=>render(1)
+render(1)
+</script></html>

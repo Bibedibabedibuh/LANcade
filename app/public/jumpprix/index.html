@@ -2,14 +2,14 @@
 <html lang="de">
 <head>
 <meta charset="utf-8"><script src="/language.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Jump Mania · LANcade</title>
+<title>Jump Prix · LANcade</title>
 <link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="./game.css"><link rel="stylesheet" href="./adventure.css">
 <script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="jumpprix">
 <main>
 <section id="stage">
-  <div id="cover"><div class="paper"><strong>JUMP <span>MANIA</span></strong>
+  <div id="cover"><div class="paper"><strong>JUMP <span>PRIX</span></strong>
   <div>Erobere Gebiete und verteidige deine Rekorde!</div></div></div>
   <div id="settings"><button id="audio" aria-pressed="true" title="Musik und Effekte">♫</button></div>
 </section>
@@ -17,7 +17,7 @@
   <section>
     <div class="eyebrow" id="distance">World Domination</div>
     <div class="row"><h2 class="lc-heading">Startfeld</h2><b class="lc-count" id="seats"></b></div>
-    <div id="bots" class="row" hidden><select id="level" aria-label="Bot-Stärke"><option>Leicht</option><option selected>Mittel</option><option>Schwer</option></select><button id="add">+ Bot</button><button id="fill">Auffüllen</button></div>
+    <div id="bots" class="row" hidden><select id="level" aria-label="Bot-Stärke" data-bot-level="1"></select><button id="add">+ Bot</button><button id="fill">Auffüllen</button></div>
     <div class="choose">
       <label for="zone">Spielgebiet</label><select id="zone" aria-describedby="trackDetail"></select>
       <div id="missionOptions">

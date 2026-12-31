@@ -4,7 +4,7 @@ import {canPick,voteScreen} from './course-vote.js'
 import {selectableCourse,selectableCup,cupBoardMs,seriesDefaults,seriesMax} from './track.js'
 import {celebratePodium} from './festivities.js'
 import {roomMenu} from '../room-menu.js'
-import {botControls} from '../bot-controls.js'
+import {botControls,botSeat} from '../bot-controls.js'
 import {weatherNames,climates,paintWeather} from './weather.js'
 import {raceHud,statusStrip} from './hud.js'
 import {englishHud} from './hud-language.js'
@@ -241,8 +241,8 @@ for(const key of Object.keys(seriesDefaults)){
 for(const key of ['mode','format','compactKnockout','cc','laps','mirror','coinLine','driftTurbo',...switches]){
   $(key).onchange=e=>option(key,e.target.type==='checkbox'?e.target.checked:key==='mode'?e.target.value:Number(e.target.value))
 }
-for(const action of ['add','remove','fill','clear','level']){
-  $(action)[action==='level'?'onchange':'onclick']=()=>send({type:'bot',action,level:Number($('level').value)})
+for(const action of ['add','remove','fill','clear']){
+  $(action).onclick=()=>send({type:'bot',action})
 }
 
 $('start').onclick=()=>send({type:'start'})
@@ -331,7 +331,7 @@ function setup(){
   if(driver)portrait($('driverPic'),driver.driver,driver.skin)
   $('botControls').hidden=!boss||trial
   botControls($('botBar'),{host:boss&&!trial,count:bot,limit:state.max-players.length+bot,
-    addButton:$('add'),removeButton:$('remove'),fillButton:$('fill')})
+    clearButton:$('clear'),addButton:$('add'),removeButton:$('remove'),fillButton:$('fill')})
   $('clear').hidden=!boss||trial
   $('clear').disabled=!bot
   $('count').textContent=players.length+' / '+state.max
@@ -340,8 +340,12 @@ function setup(){
     const row=document.createElement('div'),num=document.createElement('b'),name=document.createElement('span')
     if(p.bot==null)row.dataset.roomPlayer=p.id
     num.textContent=i+1;num.style.background=p.team?['','#ff635c','#53caff','#7af356'][p.team]:colors[i]
-    name.textContent=(p.team?'Team '+p.team+' · ':'')+p.name+(p.bot!=null?' · '+$('level').options[p.bot]?.textContent:p.id===id?' · Du':'')
+    name.textContent=p.name+(p.id===id?' · Du':'')
     name.translate=false;row.append(num,name);$('players').append(row)
+    if(p.team)row.append(Object.assign(document.createElement('small'),{textContent:'Team '+p.team}))
+    if(p.bot!=null)botSeat(row,{host:boss&&!trial,name:p.name,level:p.bot,
+      change:level=>send({type:'bot',action:'level',id:p.id,level}),
+      remove:()=>send({type:'bot',action:'remove',id:p.id})})
   })
   mask=s.enabled;showItems()
   $('items').disabled=trial
@@ -422,6 +426,23 @@ function updateWatch(players,focus){
   const seconds=state.end==null?'':' · max. '+Math.max(0,Math.ceil((state.end-state.tick)/60))+' s'
   text($('watchTime'),(mine()?.eliminated?'Ausgeschieden · ':'')+(rival?'vs. '+rival.name:'Zuschauen')+seconds)
 }
+const skipBots=$('skipBots')
+function updateSkip(rider){
+  const pending=state.botFinish==='running'
+  skipBots.hidden=!playing()||!state.botFinish||party.watching||!rider?.online||rider.bot!=null||
+    rider.dnf||rider.retired||rider.finish==null&&!rider.eliminated
+  if(skipBots.hidden)return
+  skipBots.disabled=pending
+  const en=englishHud()
+  const key=usingPad?party.keys.padLabel('kart95Watch','skipBots'):party.keys.label('kart95Watch','skipBots')
+  text(skipBots,pending?(en?'Finishing race…':'Rennen wird gewertet…'):
+    (en?'Skip rest of race':'Rest überspringen')+(key?' · '+key:''))
+}
+function skipRemaining(){
+  if(playing()&&synced&&!skipBots.hidden&&!skipBots.disabled&&state.botFinish==='available')
+    send({type:'skipBots',round:state.round})
+}
+skipBots.onclick=skipRemaining
 function setZoom(value){
   if(!$('tvCamera').hidden)setTV(false)
   zoomTarget=Math.max(0,Math.min(1,value))
@@ -445,6 +466,7 @@ $('race').addEventListener('wheel',e=>{
 },{passive:false})
 $('prev').onclick=()=>cycle(-1);$('next').onclick=()=>cycle(1)
 function press(action){
+  if(action==='skipBots')return skipRemaining()
   if(action==='camera')$('camera').click()
   if(action==='left')cycle(-1)
   if(action==='right')cycle(1)
@@ -454,6 +476,7 @@ addEventListener('keydown',e=>{
   if(!playing())return
   const key=party.keys.action(profile(),e.code)
   if(!key)return
+  if(key==='skipBots'&&(skipBots.hidden||e.target.closest?.('button,select,input')))return
   e.preventDefault()
   if(!e.repeat){usingPad=false;keys.add(e.code);press(key);transmit()}
 })
@@ -728,6 +751,8 @@ function snapshot(s,joining=false){
   if(s.settings.mode==='series')text($('seriesProgress'),'Rennen '+(s.ballot?.raceNumber??s.heat+1)+'/'+s.settings.seriesCount)
   if(volume&&(!playing()||fresh))volume.gain.value=0
   const rider=mine()
+  updateSkip(rider)
+  if(!playing())$('watch').hidden=true
   const heard=rider&&!rider.eliminated&&!rider.dnf&&(rider.finish==null||gpFinish(rider)||old?.finish==null||!playing())?rider:
     s.players.find(p=>p.id===follow&&!p.dnf&&!p.eliminated)||s.players.find(p=>p.rank===1)||s.players[0]
   soundtrack.update(s,heard,rider??null)
@@ -896,8 +921,10 @@ function render(now){
     graphics.value==='ultra'&&!reducedMotion.matches?shot?.yaw??focus.dir:undefined)
   mapView($('map').getContext('2d'),road,players,focus,graphics.value!=='classic')
   music(focus)
-  $('watch').hidden=!watch||gpFinish(focus)||focus.finishAge!=null||focus.duelAge!=null
-  if(!$('watch').hidden)updateWatch(players,focus)
+  const watchControls=watch&&!gpFinish(focus)&&focus.finishAge==null&&focus.duelAge==null&&state.botFinish!=='running'
+  $('watch').hidden=!watchControls&&skipBots.hidden
+  $('watch').classList.toggle('skipOnly',!watchControls)
+  if(watchControls)updateWatch(players,focus)
   const s=state.settings,tick=state.tick
   text($('rank'),(focus.rank||'–')+' / '+players.length)
   const battleTime=focus.balloons!=null?focus.balloons+(focus.balloons===1?' Ballon':' Ballons'):Math.ceil(Math.max(0,state.end-Math.max(0,tick))/60)+' s'
@@ -1021,3 +1048,7 @@ function connect(){
 }
 addEventListener('pagehide',()=>{stopped=true;soundtrack.reset();ws?.close();audio?.close()})
 if(party){loadKeys();connect();requestAnimationFrame(render)}
+
+parent.PARTY?.tv?.(window,()=>({...state,duelId:state?.players&&closestDuel(state.players).driver?.id}),p=>{
+  manual=true;follow=p.id
+})

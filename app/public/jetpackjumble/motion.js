@@ -73,7 +73,7 @@ export class Motion {
         m.launch=time
         event('dust',0,p.ride ? 1 : .55)
       }
-      if(p.y===TOP&&old.y<TOP&&p.ride===4)event('arc',TOP)
+      if(p.y===TOP&&old.y<TOP&&(p.ride===4||!p.ride))event('arc',TOP)
       if(p.ride===3&&p.vy-old.vy>2)m.wing=time
       if(p.ride!==old.ride){
         m.turn=-100
@@ -96,7 +96,7 @@ export class Motion {
     const power=p.down&&!p.ride&&p.y>0?1:0
     // At 60 Hz the exhaust falls below its draw threshold after ~85 ms.
     m.power+=(power-m.power)*(1-Math.exp(-dt/(power?1.6:1.8)))
-    const pitch=[.014,.011,.003,.017,0][p.ride]
+    const pitch=[.014,.011,.003,.017,0,0,.014,.012][p.ride]
     m.tilt+=(clamp(-p.vy*pitch,-.32,.32)-m.tilt)*(1-Math.exp(-dt/4))
     m.prev=p
     m.time=time

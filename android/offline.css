@@ -6,6 +6,12 @@ html[data-handheld=offline] :is(#scene,#role,#status,#miniInvite,#chatToggle,#sh
 #handheldAddress { gap:10px; padding:9px 14px; border:1px solid #34685f; background:#163432 }
 #handheldAddress span { color:#b5cbc9; font-size:14px }
 #handheldAddress b { color:#79ffd4; font:700 18px monospace; user-select:text }
+#handheldAddress[hidden] + #handheldTV { display:none !important }
+#handheldTV { padding:10px 14px; color:#79ffd4; white-space:nowrap; border:1px solid #34685f }
+html[data-handheld=lan] #home .title { flex-wrap:wrap }
+html[data-handheld=lan] #tvSettings summary { min-height:32px }
+html[data-handheld=lan] #tvSettings :is(select,label) { min-height:40px }
+html[data-handheld=lan] #tvSettings input { width:20px; height:20px }
 #gameCards article[data-incompatible] { filter:grayscale(1); border-color:#4b505b }
 #gameCards article[data-incompatible] .art { opacity:.54 }
 #gameCards article[data-incompatible] .enter:disabled { opacity:1; color:#e4e6ed; background:#343642; cursor:not-allowed }

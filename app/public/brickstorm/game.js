@@ -1,3 +1,4 @@
+import {botLevels as levels} from '../bot-levels.js'
 import {registerRoomSettings} from '../room-settings.js'
 import {rosterBots} from '../bot-controls.js'
 import {chaosOptions,availableEvents} from './chaos-options.js'
@@ -35,7 +36,7 @@ window.addEventListener('partyreadychange',()=>{
 })
 const goals={last:'Last Man Standing',team:'Team Battle',score:'Score Attack'}
 const rules={classic:'Klassisch',battle:'Battle',storm:'Power-ups'}
-const teamName=['Blau','Rot'],levels=['Leicht','Mittel','Schwer']
+const teamName=['Blau','Rot']
 const hints={classic:'Alle bauen für sich. Das Tempo steigt mit Zeit und Reihen.',
   battle:'Mehrere Reihen auf einmal schicken Störreihen zum Ziel.',
   storm:'Räume magische Kerne ✦ ab und sammle Extras für Angriff und Abwehr.'}
@@ -321,8 +322,8 @@ function menu(){
   $('bots').hidden=!host
   $('join').hidden=!host||session
   rosterBots($('add'),{host,players,isBot:p=>p.cpu!==undefined,
-    remove:id=>send('remove',{id}),fill:$('fill')})
-  const list=$('roster'),growing=list.childElementCount<players.length
+    clear:()=>send('clearBots'),remove:id=>send('remove',{id}),fill:$('fill')})
+  const list=$('roster')
   const focused=padHints&&list.contains(document.activeElement)?document.activeElement.getAttribute('aria-label'):null
   list.replaceChildren(...players.map((p,i)=>{
     const row=node('div'),icon=node('canvas')
@@ -373,7 +374,6 @@ function menu(){
     return row
   }))
   if(focused)list.querySelector('[aria-label="'+CSS.escape(focused)+'"]')?.focus({preventScroll:true})
-  if(growing)list.scrollTop=list.scrollHeight
   const short=players.length<2,missing=o.goal==='team'&&new Set(players.map(p=>p.team)).size<2
   $('start').hidden=!host
   $('start').disabled=short||missing
@@ -788,3 +788,8 @@ window.addEventListener('keydown',()=>showHints(false))
 window.addEventListener('lancade-keys',bindings)
 bindings()
 connect()
+
+parent.PARTY?.tv?.(window,()=>({...state,detail:(p,rival)=>{
+  const other=rival&&others.find(q=>q.id===rival.id)
+  if(other)return {canvas:other.c,title:rival.name}
+}}),p=>{if(state.phase==='running'&&(watching||focusId!==p.id))focus(p.id)})

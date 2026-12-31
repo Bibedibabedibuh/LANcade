@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {HZ,modes,finishMs,rocketReportTicks} from '../../public/jetpackjumble/rules.js'
 import {awardsFor} from './specials.mjs'
@@ -7,6 +8,7 @@ const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
+  const botName = createBotNames(() => clients.values(), () => bots)
   let game,epoch,closed=false,round=0,mode='party',repeat=false
   const rider=id=>game?.players.find(p=>p.id===id)
   const trim=()=>bots.splice(Math.max(0,12-clients.size))
@@ -108,7 +110,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
         while(bots.length+clients.size<12){
           let n=1
           while(bots.some(b=>b.id==='jj-ki-'+n))n++
-          bots.push({id:'jj-ki-'+n,name:'Bot '+n,bot:bots.at(-1)?.bot??msg.level})
+          bots.push({id:'jj-ki-'+n,get name(){return botName(this.id)},bot:bots.at(-1)?.bot??msg.level})
           if(msg.action==='add')break
         }
       }
@@ -189,5 +191,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     for(const c of clients.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
     clients.clear()
   }
-  return {status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
+  return {
+    debugState:()=>game,
+    status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
 }

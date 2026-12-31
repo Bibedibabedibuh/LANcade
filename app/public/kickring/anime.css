@@ -42,22 +42,12 @@
 .playing #bottom{color:#dbeaff}
 body.lc-pre[data-ui=kickring] .lc-wall>img{content:url('./volley.webp')}
 @media(min-width:960px) and (min-height:520px){
- /* The narrow strip between the tabs and title needs a vertical shot. */
- body.lc-ui.lc-pre[data-ui=kickring]>.room-rail::before{
-  content:"";flex:1;align-self:stretch;margin:-12px 2px -12px -14px;
-  background:center / min(100%,calc(60dvh - 210px)) auto no-repeat url('./drive.webp');
-  mask-image:linear-gradient(transparent,#000 9% 91%,transparent);
-  pointer-events:none;
+ body.lc-ui.lc-pre[data-ui=kickring] .lc-wall>img{
+  content:url('./drive.webp');width:var(--lc-left);object-fit:cover;object-position:center;transform:none
  }
- body.lc-ui.lc-pre[data-ui=kickring] .lc-wall>img{transform:none;object-position:center}
  body.lc-ui.lc-pre[data-ui=kickring] .lc-wall::after{
-  background:linear-gradient(90deg,#08183c var(--lc-left),transparent 46%),
+  background:linear-gradient(90deg,transparent,#08183c var(--lc-left)),
    linear-gradient(0deg,#060d25 0%,transparent 60%,#07204e66);
- }
-}
-@media(min-width:960px) and (min-height:520px) and (max-height:650px){
- body.lc-ui.lc-pre[data-ui=kickring]>.room-rail::before{
-  background-image:url('./volley.webp');background-size:contain;
  }
 }
 body.lc-pre[data-ui=kickring] .lc-identity h1 span{

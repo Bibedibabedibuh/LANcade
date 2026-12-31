@@ -388,7 +388,7 @@ function setup(){
   choice.setAttribute('aria-pressed',String(i===k))
  }
  rosterBots($('add'),{host,players:seats,isBot:p=>p.bot,
-   remove:id=>send('remove',{id}),fill:()=>send('bot',{fill:true})})
+   clear:()=>send('clearBots'),remove:id=>send('remove',{id}),fill:()=>send('bot',{fill:true})})
  const needsTeam=c.mode&&new Set(seats.map(p=>c.mode===1?p.slot:p.team)).size<2
  menu.update(host,c,seats.length+'/12',needsTeam?(seats.length<2?'Füge unter „Spieler“ einen Bot hinzu oder wähle eine gemeinsame Burg.':'Teile die Spieler auf zwei Teams auf.'):'')
  $('start').disabled=!host||!!needsTeam
@@ -1668,3 +1668,9 @@ function frame(now){
 }
 await ready
 connect();requestAnimationFrame(frame)
+
+parent.PARTY?.tv?.(window,()=>({players:room?.seats,round:state?.round}),(p,cut)=>{
+  if(cut)send('view',{slot:p.slot})
+  const hero=t?.heroes.find(a=>a.slot===p.slot)
+  if(hero&&field)field.center(hero)
+})

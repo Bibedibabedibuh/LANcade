@@ -11,9 +11,36 @@ import {Match} from '../app/games/bugbusters/match.mjs'
 import {createMatch as galaxyMatch,finalScores as galaxyScores,tick as galaxyTick} from '../app/games/galaxy/engine.mjs'
 import {defaults,choices,coop} from '../app/public/bugbusters/rules.js'
 
+import {match as vectorMatch,tick as vectorTick,result as vectorResult} from '../app/games/vectorfall/engine.mjs'
+
+test('VECTOR FALL transmits all four modes with stable identities and no unapproved Cup result',async()=>{
+  for(const mode of ['solo','standard','hard','pure']){
+    const people=Array.from({length:mode==='solo'?1:2},(_,i)=>({id:randomUUID(),name:'Test '+i,
+      dashboardProfile:{profileId:String(i+1).repeat(32)}}))
+    const g=vectorMatch(people,{mode,sector:0,tempo:100,protect:0,events:true},37)
+    while(!g.done&&g.t<3600)vectorTick(g)
+    assert.ok(g.done,mode)
+    const sent=[]
+    const api=new Dashboard({store:{load(){},save(){}},request:async body=>{
+      sent.push(body)
+      return {sessionId:body.sessionId,storedRevision:body.revision,result:'accepted'}
+    }})
+    api.schedule=()=>{}
+    api.data.event={connectionId:'test'}
+    const report=api.begin(['vectorfall'],people,null)
+    report.start(0,0,people.map(p=>p.id))
+    report.finish(vectorResult(g.players))
+    await api.flush()
+    const body=sent.at(-1)
+    assert.equal(body.grantId,null)
+    assert.equal(body.rounds[0].gameId,'vectorfall')
+    assert.deepEqual(body.rounds[0].awards.map(a=>a.place),people.map(()=>1))
+    assert.deepEqual(body.players.map(p=>p.totalPoints),people.map(()=>5))
+  }
+})
+
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 const lobby=[...read('app/public/index.html').matchAll(/<article\b[^>]*\bdata-game="([^"]+)"/g)].map(m=>m[1])
-const soloOnly=new Set(['castle','thronewars'])
 const schema=JSON.parse(read('docs/landashboard/session-v1.schema.json'))
 const single=schema.$defs.round.properties.gameId.enum
 const party=schema.allOf.find(rule=>rule.if?.properties?.mode?.const==='single').else.properties.rounds.items.properties.gameId.enum
@@ -192,10 +219,10 @@ test('Turbo Rally reports all twelve synthetic profiles and the podium in finish
 })
 
 test('LANdash contract covers every lobby card once and only supported party games',()=>{
-  assert.ok(lobby.length)
+  assert.equal(lobby.length,25)
   assert.equal(new Set(lobby).size,lobby.length)
   assert.deepEqual(single.toSorted(),lobby.toSorted())
-  assert.deepEqual(party.toSorted(),lobby.filter(id=>!soloOnly.has(id)).sort())
+  assert.deepEqual(party.toSorted(),lobby.filter(id=>!['castle','chaosconquer'].includes(id)).sort())
   const row=read('docs/LANDashboard.md').split('\n').find(line=>line.startsWith('| Spiele |'))
   assert.deepEqual([...row.matchAll(/`([a-z0-9]+)`/g)].map(m=>m[1]).sort(),single.toSorted())
 })
@@ -315,3 +342,65 @@ for(const pairs of [false,true])for(const mode of (pairs?['cup','last']:['cup','
   }
 })
 
+
+import {match as scrapMatch,tick as scrapTick,result as scrapResult} from '../app/games/chaosconquer/world.mjs'
+for(const teams of [true,false])for(const seats of [3,4,12])test(`Chaos & Conquer · ${teams?'teams':'ffa'} ${seats} synthetic seats share ranks without a Cup grant`,async()=>{
+ const people=Array.from({length:seats},(_,i)=>({id:randomUUID(),name:'Test '+i,team:i%2,online:true,
+  dashboardProfile:{profileId:(i+1).toString(16).repeat(32)}}))
+ if(!teams)people.forEach((p,i)=>p.team=i)
+ const g=scrapMatch(people),sent=[]
+ for(const h of g.homes)if(h.team)h.hp=0
+ g.sites[1].hp=0
+ scrapTick(g)
+ const api=new Dashboard({store:{load(){},save(){}},request:async body=>{
+  sent.push(body)
+  return {sessionId:body.sessionId,storedRevision:body.revision,result:'accepted'}
+ }})
+ api.schedule=()=>{}
+ api.data.event={connectionId:'test'}
+ const report=api.begin(['chaosconquer'],people,null)
+ report.start(0,0,people.map(p=>p.id))
+ report.finish(scrapResult(g))
+ await api.flush()
+ const body=sent.at(-1),round=body.rounds[0]
+ assert.equal(body.grantId,null)
+ assert.equal(round.gameId,'chaosconquer')
+ assert.deepEqual(round.participantIds,people.map(p=>p.id))
+ for(const p of people){
+  const u=body.players.find(u=>u.playerId===p.id)
+  assert.equal(u.profileId,p.dashboardProfile.profileId)
+  assert.equal(u.totalPoints,p.team?3:5)
+  assert.equal(round.awards.find(a=>a.playerId===p.id).place,p.team?2:1)
+ }
+})
+
+import {match as crownMatch,tick as crownTick,result as crownResult} from '../app/games/kronenkrawall/engine.mjs'
+import {modes as crownModes} from '../app/public/kronenkrawall/rules.js'
+for(const mode of Object.keys(crownModes))test('Clan Wars · '+mode+' exports exactly one synthetic result without a grant',async()=>{
+ const people=Array.from({length:3},(_,i)=>({id:randomUUID(),name:'Test '+i,dashboardProfile:{profileId:String(i+1).repeat(32)}}))
+ const g=crownMatch([...people,{id:'bot',name:'Test bot',bot:2}],{minutes:10,mode})
+ while(!g.done)crownTick(g)
+ const result=crownResult(g),sent=[]
+ const api=new Dashboard({store:{load(){},save(){}},request:async body=>{
+  sent.push(body)
+  return {sessionId:body.sessionId,storedRevision:body.revision,result:'accepted'}
+ }})
+ api.schedule=()=>{}
+ api.data.event={connectionId:'test'}
+ const report=api.begin(['kronenkrawall'],people,null)
+ report.start(0,0,people.map(p=>p.id))
+ report.finish(result)
+ await api.flush()
+ const body=sent.at(-1),round=body.rounds[0]
+ assert.equal(body.grantId,null)
+ assert.equal(body.rounds.length,1)
+ assert.equal(round.gameId,'kronenkrawall')
+ assert.deepEqual(round.participantIds,people.map(p=>p.id))
+ assert.deepEqual(body.players.map(p=>p.profileId),people.map(p=>p.dashboardProfile.profileId))
+ for(const p of people){
+  const rank=result.places.findIndex(group=>group.includes(p.id))+1
+  const score=[0,5,3,1][rank]??0
+  assert.equal(body.players.find(v=>v.playerId===p.id).totalPoints,score)
+  if(score)assert.equal(round.awards.find(a=>a.playerId===p.id).place,rank)
+ }
+})

@@ -78,7 +78,7 @@ async function run(){
     await host.click('#retroCancel')
   }
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(e=>e.dataset.game))
-  assert.equal(ids.length,23)
+  assert.equal(ids.length,25)
   for(const id of ids){
     if(process.env.RETRO_ONLY&&!process.env.RETRO_ONLY.split(',').includes(id))continue
     console.log('Retro',id)

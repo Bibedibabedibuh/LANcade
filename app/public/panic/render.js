@@ -1,10 +1,11 @@
+import {botLevels as levels} from '../bot-levels.js'
 import {scaledArt,colors,sparkle,random} from './art.js'
 import {tileArt} from './tile-sets.js'
 import {tileDetail} from '../personal-preview.js'
 import {roomForCaption,matchBadges} from './feedback.js'
 import {MAX_STOP,LOSS_MS,popAt,RISK_MS,RESCUE_MS} from './rules.js'
 export {LOSS_MS}
-export const levels=['Leicht','Mittel','Schwer','Profi']
+export {levels}
 
 function box(g,x,y,w,h,r,fill){
   g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill()

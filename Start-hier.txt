@@ -1,11 +1,29 @@
-LANcade 1.31.1 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
-23 Spiele mit bis zu zwölf Spielern auf Windows und Android
+LANcade 1.32.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+25 Spiele mit bis zu zwölf Spielern auf Windows und Android
+
+LANcade TV für Beamer und Fernseher
+Bei „LANcade TV“ und beim Beitritt zeigen Windows und Android den
+Spielernamen des Hosts über der Adresse an, sofern er ihn mitsendet.
+Unter Windows unten neben „Gastfenster“ auf „LANcade TV“ klicken.
+Wähle einen Host im LAN oder „Eigene Party zeigen“. TV startet in einem
+eigenen Vollbildfenster. Mit Esc zurück ins Fenster, auf den Beamer
+verschieben und mit F11 wieder ins Vollbild wechseln.
+Für die Übertragung im Browser kannst du den TV-Link kopieren.
+Öffne am Host „Netzwerk & Hosting“ und klappe „LANcade TV“ auf.
+Kopiere den TV-Link und öffne ihn am Beamer-PC im selben LAN.
+Ein Klick auf „Vollbild“ startet die Anzeige ohne Browserleisten.
+Auf Android wähle im Startmenü „LANcade TV“ und tippe auf den Host.
+Die Übertragung öffnet sich direkt im Vollbild. Mit B oder Zurück
+kommst du zur Host-Auswahl. Alternativ kannst du den TV-Link eingeben.
+Die Regie folgt automatisch der Party-Session. Im freien Spiel kannst
+du am Host einen Raum auswählen und die Übertragung verzögern.
 
 Updates für Windows und Android
 Windows prüft beim normalen Start auf Pflichtupdates. Beim Start über
 LANlib übernimmt LANlib die Aktualisierung. Auf Android ab 9 (ARM64)
 installiert ihr die Release-APK beim ersten Mal selbst. Danach lädt
-LANcade Updates von GitHub. Bestätigt die Installation in Android.
+LANcade Updates von GitHub. Die manuelle Prüfung startet über
+„Nach Updates suchen“. Bestätigt die Installation in Android.
 
 Grafik und Retro · F4
 Öffne „Grafik“ in der Party-Lobby für den globalen Standard.
@@ -83,6 +101,15 @@ Mit „Lobby“ oder F8 verlässt du nach Bestätigung eine laufende Partie.
 Die anderen spielen weiter. Du kannst dieselbe Runde als Zuschauer öffnen.
 In einer Party-Session zählt der Ausstieg als Aufgabe mit null Punkten.
 
+Debug & Cheats
+Als Server-Host öffnest du im freien Spiel mit F6 oder „Debug“ die
+Testwerkzeuge. Aktiviere den Testmodus und wähle während der Partie
+einen Spieler oder Bot. Die Live-Werte lassen sich im Spiel einblenden.
+Die Runde läuft weiter. Alle sehen die Markierung TEST. Der Raum bleibt
+bis zum Schließen ohne LANdash-Wertung, auch bei einer Revanche.
+In Party-Sessions und bei verbundener LANdash-Veranstaltung sind Cheats
+gesperrt. Schließe den Raum und öffne ihn neu, um wieder regulär zu spielen.
+
 Chat
 Die Sprechblase oder F3 im Spiel öffnet rechts den Chat. „Lobby“ erreicht
 alle. Im Spielraum und während der Runde öffnet sich der Chat direkt
@@ -128,9 +155,9 @@ Strecken, Grafiken und Ton der Zusatzpakete werden mit den Gästen geteilt.
 Über „Ton“ schaltest du Musik und Effekte auf deinem Gerät um.
 
 Aim Gott, BRICKSTORM, Castle Carnage, Dagestan Octagon, Galaxy Brawl, Galopp Blitz,
-Jetoni Wars Finale, Kickring, Panel panic und Castle Wars sind weiter dabei.
+Jetoni Wars Finale, Kickring und Panel panic sind weiter dabei.
 
-Die neun Spiele Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Mania, Minigolf
+Die neun Spiele Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf
 Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Squad sind
 Testkandidaten und noch nicht fertig entwickelte Prototypen. Regeln,
 Balance und Bedienung können sich ändern.
@@ -206,7 +233,7 @@ Stufe drei startet automatisch. Weiche roten Ziellinien aus. Zehn Münzen
 geben Schub. Wer nach 120 Sekunden am weitesten fliegt, gewinnt.
 Achievements bei der Siegerehrung geben keine zusätzlichen Punkte.
 
-Jump Mania
+Jump Prix
 Die gemeinsame Welt ist in der EXE und der Android-App enthalten.
 Wähle World Domination, Nur Bestzeiten oder Missionsrunde.
 Erobere Level in World Domination. Jedes Gebiet bringt zehn Punkte
@@ -323,6 +350,36 @@ passt du die Empfindlichkeit mit Steuerkreuz links/rechts an.
 Fadenkreuze und Treffernamen haben die Farbe des jeweiligen Spielers.
 Wer in sechs Runden die meisten Punkte sammelt, gewinnt.
 
+CLAN WARS · 2 BIS 12 KÖNIGREICHE
+
+Wähle 10 bis 60 Minuten. Zum Üben genügt ein Bot als Gegner.
+Setze das kostenlose Sägewerk auf ein freies Feld. Baue Goldmine,
+Hof und Kaserne. Nach der ersten Miliz wählst du selbst den nächsten
+Bauplan. Zwei verschiedene neue Gebäudetypen erlauben den Burgausbau.
+In der Festung genügt einer. Unter Heimat findest du die aktuellen
+Baupläne und kannst die bisherigen Freischaltungen nachlesen.
+Öffne mit M die Weltkarte. Der Stern empfiehlt ein Ziel. Wähle eine
+Insel, stelle deine Truppen zusammen und klicke auf Entsenden.
+Lass eine Reserve daheim. Am Ziel kämpfen deine Truppen automatisch.
+Du kannst Verstärkung schicken oder deine Soldaten zurückrufen.
+Beim Angriff auf eine Burg zeigt der goldene Pfeil die Anmarschseite.
+Unter Heimat zeigt Burg verteidigen die vier Zugänge. Baue Mauern
+quer zum Anmarsch und decke die Enden mit Türmen. Tippe bei Gefahr
+auf die rote Warnung, um die Gegner zu prüfen und Truppen zurückzurufen.
+H bringt dich heim. Baue die Burg aus, um den Rat freizuschalten.
+Clan Wars läuft lokal ohne LANdash-Wertung. Für Party-Sessions
+mit diesem Spiel darf kein LANdash-Event verbunden sein.
+
+VECTOR FALL · 1 BIS 12 PILOTEN
+Wechsle mit A/D oder links/rechts die Spur. Springe bei Gelb mit W,
+Pfeil hoch oder Leertaste. Halte S oder Pfeil runter bei Cyan.
+Q wechselt die Fähigkeit, E setzt sie ein. Auf dem Gamepad lenkst du
+mit Stick oder Steuerkreuz. A springt, B senkt ab, Y wählt und X aktiviert.
+Im Solo-Modus zählt die Distanz. Wiederhole in der Aufstellung den Seed
+für eine Fahrt gegen deinen Ghost. In der Gruppe gewinnt, wer zuletzt
+noch fliegt. Pure Skill sperrt Fähigkeiten. Hardcore entfernt zusätzlich
+den Schild. Lücken beenden die Fahrt auch mit Schild. WebGL 2 erforderlich.
+
 SIEGEREHRUNG IN ALLEN 23 SPIELEN
 Nach den Platzierungen deckt „Weiter“ die Titel für alle im Raum auf.
 „Statistik“ zeigt die Spielwerte. Im freien Spiel kann die Raumleitung
@@ -338,9 +395,9 @@ Auf eine Aktion klicken und eine Taste drücken oder einen Stick bewegen.
 
 LANDASHBOARD · OPTIONAL
 
-LANdash kann die Ergebnisse aller 23 Einzelspiele und der 21 Spiele
-für Party-Sessions übernehmen. Castle Carnage und Castle Wars sind
-nur als Einzelspiele verfügbar.
+LANdash kann Ergebnisse der freigegebenen Einzelspiele und Spiele
+für Party-Sessions übernehmen. Castle Carnage ist
+nur als Einzelspiel verfügbar.
 
 Wähle „Anmelden“ und dann „Mit LANDashboard anmelden“. Öffne den
 Link im Browser. Melde dich auf
@@ -368,60 +425,6 @@ die Kopplung widerrufen.
 
 Bei Ausstieg während einer Cup-Partie prüft die Spielleitung das
 Ergebnis vor der Wertung. Zuschauer zählen nicht mit.
-
-CASTLE WARS
-
-Schnellstart für die erste Runde
-Baue eine Kaserne oder Kriegerhütte. Ein Angriffsziel ist schon gewählt.
-Deine Truppen marschieren und kämpfen selbstständig.
-In der Kopfleiste siehst du Gold, Truppen und die Zeit bis zur nächsten
-Welle. Ein Klick auf die Burg oben links zentriert die Kamera.
-„Ton an“ und „Ton aus“ schalten Musik, Stimmen und Geräusche gemeinsam um.
-
-Der Host stellt unter „Spieler“ 2 bis 12 Plätze ein. Bots füllen freie
-Plätze. Unter „Regeln“ wählt ihr die Anzahl der Teams und gemeinsame
-oder einzelne Burgen. Klickt auf „Aufteilung anwenden“. Danach lassen
-sich unter „Spieler“ Volk, Team und Burg einzeln anpassen. Eine Burg
-kann mehrere Spieler desselben Teams beherbergen.
-
-Unter „Spiel“ wählt ihr Grafikset und Startverteilung. Alle spielen
-auf einer gemeinsamen Karte. Baut auf euren vier Plätzen Gebäude für
-Nahkampf, Fernkampf, schwere Truppen, Unterstützung oder Belagerung.
-Alle 15 Sekunden gibt es Gold und Nachschub. Das „i“ erklärt die
-Spezialfähigkeit. Wählt ein Gebäude erneut für den Ausbau auf Stufe II.
-Außerhalb des Heldenreiters setzt ein Rechtsklick auf eine Burg die Flagge.
-Neue Truppen verteidigen die eigene Burg, unterstützen Verbündete oder
-greifen Gegner an. Bereits marschierende Verbände behalten ihren Befehl.
-
-Mit dem ersten eigenen Gebäude auf Stufe II wählt ihr unter „Held“
-kostenlos einen von drei Helden eures Volks für die Runde. Dort bewegt
-ihr ihn per Rechtsklick auf den Boden, verfolgt angeklickte Feinde
-oder greift eine Burg an. „Halten“ stoppt den Marsch. Seine Fähigkeit
-löst ihr im selben Reiter aus. Ein Klick auf den Helden wählt ihn erneut.
-Nach dem Tod kehrt er nach 30 Spielsekunden an die eigene Burg zurück.
-Begleitet eure Truppen, kämpft oder heilt, um Erfahrung zu sammeln.
-Bei jedem Aufstieg bis Stufe 6 gibt es einen Punkt. Unter „Held“ und
-„Ausbau“ könnt ihr die Wirkung, eine Besonderheit der Fähigkeit oder
-die Abklingzeit verbessern. Die fünf Punkte gelten für diese Runde.
-
-Öffnet „Held → Inventar“ oder klickt den Händler an einer eigenen oder
-verbündeten Burg an. Im goldenen Kreis könnt ihr mit eurem Baugold
-handeln und Waffe, Rüstung oder Schmuck wechseln. Im Rucksack ist Platz
-für drei Gegenstände. Heiltränke könnt ihr auch unterwegs trinken.
-
-Unter „Zauber“ könnt ihr eigene Truppen unterwegs mit dem Feldboten
-umlenken. Wachen und kämpfende Truppen bleiben im Einsatz. Nach 45 s
-ist der Bote wieder bereit. Der Belagerungsschutz halbiert zehn Sekunden
-lang den Schaden an einer eigenen oder verbündeten Burg. Er lädt für
-Spieler und Burg 90 Sekunden lang auf. Beide Zauber kosten kein Gold.
-
-Mit F wechselt ihr zur Übersicht, mit der Leertaste zur eigenen Burg.
-Karte ziehen, am Rand scrollen oder mit dem Mausrad zoomen.
-Umschalt + Mausrad neigt die Kamera wie in Castle Carnage. Beide Spiele
-merken sich denselben Winkel. Wetter und Tageslicht ändern sich mit der
-Spielzeit und haben keinen Einfluss auf den Kampf.
-Das letzte Team mit einer Burg gewinnt. Bei Zeitablauf entscheidet
-der Anteil verbliebener Lebenspunkte aller Burgen eines Teams.
 
 CASTLE CARNAGE
 
@@ -482,6 +485,10 @@ SO STARTET IHR
    Microsoft Edge WebView2 Runtime.
 
 3. Gäste öffnen den Link oder die Gästeadresse samt Port am PC im Browser.
+   Wer LANcade unter Windows nutzt, kann oben „Party beitreten“ wählen.
+   Die Suche zeigt zehn Sekunden lang Hosts im selben LAN an. Klickt auf
+   den gewünschten Namen oder gebt die Adresse ein. Mit Alt+Pos1 kommt
+   ihr zur eigenen Party zurück.
    Auf erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC.
    Name und Figur auswählen. Die Gäste brauchen keine App.
 
@@ -851,7 +858,7 @@ legt eine zweite Taste fest. Mit Entf könnt ihr die zweite Taste löschen.
 Beim Gamepad könnt ihr auch ohne Controller aus der Liste wählen.
 LS und RS stehen für den linken und rechten Stick. Je nach Spiel könnt
 ihr Menü, Spiel, Zuschauen und Siegerehrung getrennt belegen.
-Castle Carnage und Castle Wars unterstützen das Gamepad im Menü.
+Castle Carnage unterstützt das Gamepad im Menü.
 „Standard“ setzt nur den geöffneten Bereich zurück.
 
 Die Belegung bleibt pro Name in diesem Browser für diese Party-Adresse

@@ -91,14 +91,10 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
     const attempt={...result,credit:creditFor(run,s)}
     const report=p.lastFinish={id,t,attempt,reference:s.best,owner:s.owner}
     delete p.missed
-    if(s.rule==='ride'&&!run.mounted){
-      report.status='yoshi'
-      p.missed={id,t,reason:'Yoshi fehlt am Ziel'}
-      return
-    }
     if(!st.personal[id]||compare(result,st.personal[id])<0)st.personal[id]=result
     p.personal=st.personal
     if(s.best&&compare(attempt,s.best)>=0){
+      p.missed={id,t}
       report.status='miss'
       return
     }
@@ -188,7 +184,9 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
       const ghost=records.get(id)?.[Math.floor(elapsed/4)]
       if(ghost&&ghost.room===p.room&&site.owner!==p.id)p.ghost=ghost
       else delete p.ghost
-      run.mounted=p.mounted
+      // Like the other disciplines, compare the primary value before time.
+      // A finish on foot is valid, but cannot beat a mounted finish.
+      run.ride=Number(!!p.mounted)
       const plan=plans.get(p.id)
       if(plan?.next&&plan.id===id)plan.equipped=id===21?p.power===2:p.mounted
       const collecting=elapsed<=collectionLimit
@@ -293,7 +291,13 @@ export function domination(zone,{minutes,mode,events,count=1},rng=Math.random){
     plans.set(p.id,plan)
     return plan
   }
-  return {match,botPlan,forget(id){runs.delete(id);plans.delete(id)},tick(frame,players,updates){
+  function debugCapture(p){
+    const id=ids.find(i=>!owner(i)&&!arrivals.has(i))
+    if(id==null)return false
+    // Let the next regular tick adjudicate simultaneous arrivals and update standings.
+    collect(p,{id,start:t-clock(60),path:[],credit:0})
+  }
+  return {match,botPlan,debugCapture,debugBonus(id,points){get(id).bonus+=points},forget(id){runs.delete(id);plans.delete(id)},tick(frame,players,updates){
     if(match.done)return false
     t=Math.min(frame,end)
     match.seconds=Math.max(0,Math.ceil((end-t)/fps))

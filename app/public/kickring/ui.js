@@ -1,8 +1,8 @@
 import {gameReport,statistics} from '../ceremony.js'
-import {botControls} from '../bot-controls.js'
+import {botControls,botSeat} from '../bot-controls.js'
 const podium=gameReport('Kickring')
 import { hypot, clamp, sizes, obstacleTypes, TEAM_SIZE, TACKLE_STUN_MS, MAX_TEAMS, colors, mult, CLASSIC_GOAL_MS, SHORT_GOAL_MS, POWER_CHARGE } from './game.js'
-import { $, scene, me, faces, setFrame, playEvents, pressAction, tackleBlock, observeProbeDraw } from './render.js'
+import { $, scene, me, faces, setFrame, playEvents, pressAction, tackleBlock, observeProbeDraw, ballCamera } from './render.js'
 import { createTiming } from './timing.js'
 import { readPad } from './gamepad.js'
 import {kickringPortraits,displayPortrait} from './portraits.js'
@@ -198,18 +198,26 @@ function row(t,k,live){
 
  d.append(avatar)
  if(mine&&!live&&!party.linked){
-  let inp=document.createElement('input');inp.value=t.name;inp.maxLength=14;inp.id='nick';inp.setAttribute('aria-label','Dein Name')
+  const nick=document.createElement('span')
+  nick.className='nick'
+  nick.textContent=t.name
+  party.portrait(nick,t.partyId)
+  d.append(nick)
+  let inp=document.createElement('input');inp.value=t.name;inp.className='room-seat-extra';inp.maxLength=14;inp.id='nick';inp.setAttribute('aria-label','Dein Name')
   inp.onfocus=()=>inp.select()
   inp.onblur=()=>{setTimeout(()=>{if(scene&&!scene.p&&document.activeElement?.id!='nick')receive(scene)},0)}
   inp.onchange=()=>send({name:inp.value.trim()})
   inp.onkeydown=e=>{if(e.key=='Enter')inp.blur()}
   d.append(inp)
-  let pen=document.createElement('label');pen.htmlFor='nick';pen.innerHTML=icon('pen',15,'#99aac5');d.append(pen)
+  let pen=document.createElement('label');pen.className='room-seat-extra';pen.htmlFor='nick';pen.innerHTML=icon('pen',15,'#99aac5');d.append(pen)
  }else{
   let n=document.createElement('span');n.className='nick';n.textContent=pick?pick.name+' · '+t.name:t.name;party.portrait(n,t.partyId);d.append(n)
  }
  if(live)d.insertAdjacentHTML('beforeend','<span class="times '+(t.c>=2?'hot':'')+'">×'+mult(t)+'</span><span class="score">'+t.pts+'</span>')
  else d.insertAdjacentHTML('beforeend','<span class="tag '+(mine?'me':'')+'">'+(mine?'DU':t.id==-1?'BOT':'LAN')+'</span>')
+ if(!live&&t.id===-1)botSeat(d,{host,name:t.name,level:t.botLevel,
+  change:level=>send({type:'bot',action:'level',botKey:t.botKey,level}),
+  remove:()=>send({type:'bot',action:'remove',name:t.name}),removeDisabled:scene.num<=2})
  return d
 }
 function roundStats(rows){
@@ -546,3 +554,8 @@ function resume(){
  }
 }
 resume()
+
+parent.PARTY?.tv?.(window,()=>({
+  players:scene?.teams?.map((t,slot)=>({...t,id:slot,slot})),
+  ballOwner:Math.floor((scene?.balls?.find(b=>b[2]>=0)?.[2]??-1)/TEAM_SIZE),detail:ballCamera
+}))

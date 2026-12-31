@@ -1,5 +1,5 @@
 import {gameReport,statistics} from '../ceremony.js'
-import {botControls} from '../bot-controls.js'
+import {botControls,removeBotButton} from '../bot-controls.js'
 import {BUG,H,stride,remaining,goal,coop,survival,newModes,closingMs,swapMs} from './rules.js'
 import {inputTracker} from './inputs.js'
 import {sample,renderer} from './render.js'
@@ -86,41 +86,6 @@ const modeHelp={
  rush:['Entferne vor Ablauf der Zeit die meisten Viren. Alle sieben Sekunden kommen zwei hinzu. Bei Gleichstand gewinnt, wer seltener überläuft.','Clear the most viruses before time runs out. Two more appear every seven seconds. Fewer overloads break ties.'],
  royale:['Überlebe Störwellen und die sinkende rote Grenze. Mit jedem Ausfall steigen Falltempo und Angriffsstärke.','Survive waves and the descending red zone. Each elimination increases speed and attack strength.']
 }
-const modeTips={
- sprint:['Wer zuerst alle Viren entfernt, gewinnt.','Be the first to clear all viruses.'],
- short:['Räume dein Feld zuerst. Alle spielen ihren Platz bis zum eigenen Abschluss oder Zeitlimit aus. Ketten wehren Störchips ab.','Clear your board first. Everyone plays for their place until they finish or time runs out. Chains block incoming chips.'],
- focus:['Entferne die drei nummerierten Viren. Alle anderen sind optional.','Clear the three numbered viruses. The others are optional.'],
- last:['Überlebe als Letzter die Störwellen und die sinkende rote Grenze.','Be the last survivor as waves hit and the red ceiling drops.'],
- rush:['Entferne die meisten Viren vor Ablauf der Zeit. Alle sieben Sekunden kommen zwei hinzu.','Clear the most viruses before time runs out. Two more arrive every seven seconds.'],
- royale:['Bleib als Letzter im Spiel. Jeder Ausfall erhöht Tempo und Angriffsstärke.','Be the last one standing. Each elimination speeds up play and strengthens attacks.'],
- shared:['Spielt gleichzeitig auf einem gemeinsamen Feld und entfernt alle Viren.','Play on one shared board at the same time and clear every virus.'],
- swap:['Bereinigt alle Felder. Alle 15 Sekunden übernehmt ihr das nächste Feld samt Chip.','Clean every board. Every 15 seconds you inherit the next board and its falling chip.'],
- boss:['Besiegt den Boss in drei Phasen. Viren und Ketten verursachen Schaden.','Defeat the boss across three phases. Clear viruses and build chains to deal damage.']
-}
-const modeSelect=$('mode'),modeInfo=$('modeInfo')
-modeInfo.ariaLabel=t('Spielmodi vergleichen','Compare game modes')
-function describeModes(){
- const groups=Array.from(modeSelect.children,group=>{
-  const rows=Array.from(group.children,option=>{
-   const tip=t(...modeTips[option.value])
-   if(option.title!==tip)option.title=tip
-   return option.textContent+' – '+tip
-  })
-  return group.label+'\n'+rows.join('\n')
- })
- modeInfo.dataset.tip=groups.join('\n\n')
- const selected=modeSelect.selectedOptions[0]
- if(!selected)return
- modeSelect.dataset.tip=selected.textContent+'\n'+selected.title
- modeSelect.setAttribute('aria-description',selected.title)
-}
-modeSelect.addEventListener('input',describeModes)
-// The shared tooltip normally opens on hover or keyboard focus. A click
-// also gives the comparison button keyboard focus on touch devices.
-modeInfo.onclick=()=>{
- modeInfo.blur()
- modeInfo.focus({focusVisible:true,preventScroll:true})
-}
 function objectives(state){
  const {options:{mode},progress}=state,team=coop(mode),heat=survival(mode)
  const unit=mode==='boss'?t('Schaden','Damage'):t('Beseitigt','Cleared')
@@ -188,7 +153,6 @@ function lobby(){
   if($(key).type==='checkbox')$(key).checked=o[key]
   else $(key).value=o[key]
  }
- describeModes()
  describeTime(o,players.length)
  const details=describeRules(o,players.length)
  const focus=o.mode==='focus',blocked=o.mode!=='sprint'&&players.length<2
@@ -211,6 +175,7 @@ function lobby(){
    el.dataset.bot=p.id;el.removeAttribute('id');el.value=p.level;el.disabled=!host
    el.onchange=()=>send({type:'bot',action:'level',id:p.id,level:+el.value})
    row.append(el)
+   if(host)removeBotButton(row,p.name,()=>send({type:'bot',action:'remove',id:p.id}))
   }
   return row
  }))
@@ -520,3 +485,5 @@ function poll(now){
  padHeld=next;padBlocked=false
 }
 if(party){connect();poll()}
+
+parent.PARTY?.tv?.(window,()=>state,p=>{overview=false;viewId=p.id})

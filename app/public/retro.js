@@ -4,8 +4,8 @@
 const fields={
   aimgott:'range',bugbusters:'field',brickstorm:'field',cableclash:'grid',castle:'world',dagebaem:'gameCanvas',
   galaxy:'game',galopp:'track',hoehenrausch:'tower',jetoni:'board',jetpackjumble:'race',
-  jumpprix:'scene',kart95:'screen',kickring:'pitch',funtracks:'race',motocross:'race',panic:'field',
-  rohrkrepierer:'field',rtminigolf:'course',tauziehen:'canyon',thronewars:'world',
+  jumpprix:'scene',kart95:'screen',kickring:'pitch',kronenkrawall:'realm',vectorfall:'race',funtracks:'race',motocross:'race',panic:'field',
+  rohrkrepierer:'field',rtminigolf:'course',tauziehen:'canyon',
   toyboxtnt:'board',triggerfriends:'board'
 }
 // Galopp renders its own pixel grid directly, without a second filter frame.

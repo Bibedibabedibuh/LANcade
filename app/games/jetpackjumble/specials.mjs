@@ -1,4 +1,5 @@
-import {END,achievements,comboTiers,stageOf,trailAt,hallTicks,powerFor,sprintOpen,lockTicks} from '../../public/jetpackjumble/rules.js'
+import {beam} from '../../public/jetpackjumble/director.js'
+import {END,achievements,comboTiers,stageOf,trailAt,hallTicks,powerFor,sprintOpen,lockTicks,nearRadius} from '../../public/jetpackjumble/rules.js'
 
 export function flash(p,t,text){
   p.flash=text;p.flashAt=t
@@ -39,9 +40,17 @@ function warp(p,t,length){
   p.guard=Math.max(p.guard,t+46)
   p.warpAt=t
 }
-export function launch(players,p,t){
+// No second attack during a laser sequence, a handover or a transport exit.
+export function clearApproach(p,hazards,t){
+  for(let i=p.passed;hazards[i]?.x<p.x+65;i++){
+    const a=hazards[i]
+    if(a.x>p.x-7&&(beam(a)||a.kind==='press'||a.flight==='chase'||a.flight==='target'||a.flight==='fan'))return false
+  }
+  return !p.ride||p.until>t+125
+}
+export function launch(players,p,t,hazards=[]){
   const target=players.filter(o=>o!==p&&o.x>p.x&&o.x-p.x<=65&&!o.shot&&
-    o.immune<=t&&o.guard<=t&&o.ghost<=t&&o.drive<=t).sort((a,b)=>a.x-b.x)[0]
+    clearApproach(o,hazards,t)&&o.immune<=t&&o.guard<=t&&o.ghost<=t&&o.drive<=t).sort((a,b)=>a.x-b.x)[0]
   if(!target||t>END-110){
     p.deflect=true
     flash(p,t,'RAKETENABWEHR')
@@ -61,7 +70,7 @@ export function projectile(p,t,impact){
   p.shot=null
   if(Math.abs(p.y-shot.y)>2.35){
     p.dodges++;p.escapes++
-    if(Math.abs(p.y-shot.y)<3.5&&p.guard<=t)closeCall(p,{kind:'rocket'},t)
+    if(Math.abs(p.y-shot.y)<nearRadius(p)+.65&&p.guard<=t)closeCall(p,{kind:'rocket'},t)
     else flash(p,t,'AUSGEWICHEN!')
     return 'dodged'
   }else{
@@ -123,7 +132,7 @@ export function prepare(g,players,t,event){
     p.catchup=g.mode!=='party'?0:gap>=80?4:gap>=50?3:gap>=25?2:gap>=10?1:0
     if(event==='turbo')p.turbo=g.events.find(e=>e.kind==='turbo').end
     if(event==='storm'&&(t-g.events.find(e=>e.kind==='storm').start)%165===0&&
-       !p.shot&&p.guard<=t&&p.immune<=t){
+       clearApproach(p,g.hazards,t)&&!p.shot&&p.guard<=t&&p.immune<=t){
       p.shot={at:t+98,y:p.y,source:-1}
       p.immune=t+160
     }

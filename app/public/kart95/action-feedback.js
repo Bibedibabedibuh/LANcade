@@ -1,3 +1,4 @@
+import {shortLabel} from '../bot-label.js'
 import {BACK,FIRE,classicItems} from './track-core.js'
 import {canPressItem,canTrail,itemLocked} from './item-input.js'
 import {turboColors} from './item-catalog.js'
@@ -23,7 +24,8 @@ const numberSpace=17
 export function kartNames(players){
   const names=new Map(),first=new Map()
   for(const [i,p] of players.entries()){
-    const raw=p.bot!=null&&/^bot [0-9]{2}$/i.test(p.name)?p.name.replace(' ',''):p.name||'CPU'
+    let raw=p.name||'CPU'
+    if(p.bot!=null)raw=/^bot [0-9]{2}$/i.test(raw)?raw.replace(' ',''):shortLabel(raw,true,5)
     let name=Array.from(raw.normalize('NFC')).slice(0,5).join('').trimEnd()
     // Some characters expand on the pixel font's uppercase pass (ß → SS).
     const cells=Array.from(name.toUpperCase())

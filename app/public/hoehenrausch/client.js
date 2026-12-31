@@ -1,4 +1,5 @@
-import {rosterBots} from '../bot-controls.js'
+import {botLevels as levels} from '../bot-levels.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {HZ,tower,score,names,bad,distance,goal,marks,zone,altitude,activeAid,command,ranked,fly,bounce,courseCode,decodeCourse,FINAL,DOCK,timeRate,crownGap,
   powerAction,POWER_COOLDOWN} from './rules.js'
 import {painter,color,symbols,courseMap} from './paint.js'
@@ -30,7 +31,6 @@ function controlGuide(){
     :'Ziele mit den Punkten und feuere die Kanone 10 m hoch. Ohne Kanone nutzt du ein Jetpack für bis zu 8 m oder ein Taschenportal zur höchsten sichtbaren festen Plattform. Beide teilen sich eine Sperrzeit von '+POWER_COOLDOWN/HZ+' Sekunden.')
 }
 controlGuide()
-const levels=['Bambus','Bergfloh','Gipfelstürmer']
 // Use the same centimetre precision as the authoritative personal best.
 const meters=(m,d=1)=>{
   const cm=Math.round(m*100)
@@ -134,7 +134,7 @@ function menu(){
   $('count').textContent=all.length+' / 12'
   $('bots').hidden=$('start').hidden=!host
   rosterBots($('add'),{host,players:all,isBot:p=>p.bot!=null,
-    remove:id=>bot('remove',id),fill:$('fill')})
+    clearButton:$('clear'),remove:id=>bot('remove',id),fill:$('fill')})
   $('clear').disabled=!all.some(p=>p.bot!=null)
   $('start').disabled=n<2
   $('waiting').textContent=!host?'Warte auf den Host':n<2?'Lade jemanden ein oder füge einen Bot hinzu.':''
@@ -155,7 +155,7 @@ function menu(){
         remove.setAttribute('aria-label',p.name+' entfernen')
         remove.onclick=()=>bot('remove',p.id)
         row.append(select,remove)
-      }else row.append(element('small',levels[p.bot]))
+      }else row.append(botLevelValue(levels[p.bot]))
     }else if(p.id===state.hostId)row.append(element('small','Host'))
     return row
   })
@@ -548,3 +548,5 @@ function connect(){
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);ws?.close();sound.close()})
 requestAnimationFrame(draw)
 connect()
+
+parent.PARTY?.tv?.(window,()=>state,p=>{follow=p.id})

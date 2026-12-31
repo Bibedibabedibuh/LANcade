@@ -4,6 +4,12 @@ import {roomSettings} from './room-settings.js'
 // These selectors identify the original controls, including dynamically filled
 // lists. Keep their listeners and their game-specific network validation.
 export const rooms={
+  chaosconquer:{pane:'#setup',goal:'Erobere Stahlhafen allein oder im Team.',tip:'Die Panzerfabrik baut Kampfpanzer. Infanterie kann auch über die Stege angreifen.',
+    game:'#modeRow,#alliance,#rotateRow,#format,#duration,#landscapeRow,#dayNightRow,#weatherRow,#preview',guide:'#pilot',players:'#count,#roster,#bots',footer:'#waiting'},
+  kronenkrawall:{pane:'#setup',goal:'Baue dein Reich aus und erobere die Königsfestung.',tip:'Schicke deine Armee über die Weltkarte los.',
+    game:'#format,#duration,#terrain',rules:'#tuning',choice:'#heroRow',players:'#count,#roster,#bots',footer:'#waiting'},
+  vectorfall:{pane:'#setup',goal:'Weiche aus, springe über Lücken und bleib als letzter Pilot auf der Strecke.',tip:'Gelb bedeutet springen, Cyan bedeutet absenken.',
+    game:'#format,#sectorRow,#sectorPreview',rules:'#tuning',choice:'#pilot',players:'#count,#roster,#bots',footer:'#waiting'},
   castle:{pane:'#setup',custom:true},
   galaxy:{pane:'#hangar',custom:true},
   kart95:{pane:'#setup',custom:true},
@@ -64,7 +70,7 @@ export const rooms={
   jumpprix:{
     pane:'#panel',visible:'body:not(.playing)',
     goal:globalThis.document?.body?.dataset.race?'Erreiche zuerst das Ziel.':'Erobert Gebiete und verteidigt eure Rekorde.',
-    choice:'.choose',game:'#distance,label[for=track],#track,label[for=zone],#zone,#trackDetail',rules:'#missionOptions,#rules,#panel details',
+    choice:'.choose',game:'#distance,label[for=track],#track,label[for=zone],#zone,#trackDetail',rules:'#missionOptions,#rules,#panel details:not(.personal-gallery)',
     players:'#panel section > .row,#bots,#players',footer:'#waiting'
   },
   kickring:{
@@ -105,13 +111,7 @@ export const rooms={
     localTools:'header #settings',
     base:'.hangar',goal:'Triff die gegnerischen Panzer und bleibe im Spiel.',
     choice:'.brief',game:'.fields',rules:'.fields label:has(#wind,#bounty,#tiebreak),#help',
-    players:'.seats > .line:has(#count),#lineup,#bots,#roster',footer:'#waiting'
-  },
-  thronewars:{
-    pane:'main',visible:'body.setup',
-    side:'#setup',preview:'#field',goal:'Erobere die gegnerischen Burgen.',
-    choice:'#playerRaceSetting',game:'#visionSettings,#admin',rules:'#rules,#setup > p:not(#guide),#setup > small',
-    players:'#setup > .row:has(#size),#botControls,#seats',footer:'#guide'
+    players:'.seats > .line:has(#count),#positionRule,#lineup,#bots,#roster',footer:'#waiting'
   },
   toyboxtnt:{
     pane:'#menu',

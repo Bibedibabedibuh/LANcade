@@ -395,6 +395,7 @@ test('Hot Potato transfers on touch, keeps the fuse, prevents bounce and elimina
   run(s,RATE-1);assert(q.carrying&&!p.carrying)
   s.t=deadline-1;tick(s)
   assert(p.alive&&!q.alive);assert.equal(s.players.filter(v=>v.carrying).length,1)
+    assert.equal(s.events.find(e=>e.kind==='blast').owner,q.slot)
   assert.equal(p.kills,1)
 })
 test('Hot Potato keeps every post until the last fuse for all lobby sizes',()=>{
@@ -849,6 +850,42 @@ for(const n of [1,2]){
   })
 }
 
+test('bomb and blast styles belong to the sending seat and the selected animal',t=>{
+  let viewer
+  const {host,peers,join,room}=teamRoom(t,2,{broadcastView:data=>viewer=JSON.parse(data).state})
+  const guest=peers[1]
+  host.input('mode',{mode:'classic'})
+  host.input('add',{level:1})
+  const choice={avatar:1,bomb:2,blast:1}
+  const looks=()=>host.state.players.map(p=>[p.bombStyle??0,p.blastStyle??0])
+  guest.input('look',{...choice,id:'id0'})
+  host.input('look',{avatar:0,bomb:1,blast:2})
+  for(const value of [-1,3,1.2,'1',null]){
+    guest.input('look',{...choice,bomb:value})
+    host.input('look',{avatar:0,bomb:0,blast:value})
+  }
+  guest.input('look',{avatar:0,bomb:0,blast:0})
+  assert.deepEqual(looks(),[[1,2],[2,1],[0,0]])
+  guest.input('figure',{avatar:2})
+  guest.input('look',{...choice,blast:0})
+  assert.deepEqual(looks(),[[1,2],[0,0],[0,0]])
+  guest.input('figure',{avatar:1})
+  const back=join(1)
+  host.input('start')
+  back.input('look',{...choice,bomb:0})
+  room.watch({send(){}},{id:'watch'})
+  assert.deepEqual(looks(),[[1,2],[2,1],[0,0]])
+  assert.deepEqual(back.state.players,viewer.players)
+  assert.deepEqual(host.state.players,viewer.players)
+})
+test('every blast in a mixed chain and each revenge throw retain their own source',()=>{
+  const s=setup(4,'revenge')
+  s.bombs=[{k:40,owner:0,range:2,at:1},{k:42,owner:1,range:2,at:120}]
+  s.throws=[{k:80,owner:2,range:1,at:1,ghost:true}]
+  s.t=1
+  explode(s)
+  assert.deepEqual(view(s).events.filter(e=>e.kind==='blast').map(e=>[e.k,e.owner]),[[40,0],[80,2],[42,1]])
+})
 test('personal animal choices are exclusive, survive profile updates and replace bot picks',t=>{
   const [host,guest]=roster(2)
   const room=createGame({host})

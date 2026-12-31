@@ -13,7 +13,7 @@ test('seeded courses cover all vehicles, gifts and hazards with clear separation
     assert.deepEqual(c,course(seed))
     assert.equal(new Set(c.events.map(e=>e.kind)).size,4)
     assert.equal(new Set(c.hazards.map(a=>a.kind)).size,9)
-    assert.equal(new Set(c.items.map(a=>a.ride??0)).size,5)
+    assert.equal(new Set(c.items.map(a=>a.ride??0)).size,8)
     assert.equal(new Set(c.items.map(a=>a.kind)).size,11)
     assert.equal(new Set(c.items.filter(a=>a.kind==='power').map(a=>a.power)).size,5)
     assert.ok(c.items.every(a=>a.y>=0&&a.y<=TOP))

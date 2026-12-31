@@ -15,8 +15,8 @@ sealed class Desktop : Form {
     readonly WebView2 view = new WebView2();
     readonly Uri home;
     readonly string profile;
-    readonly bool guest, testMode;
-    Desktop guestWindow;
+    readonly bool guest, testMode, television;
+    Desktop guestWindow, tvWindow;
     FormWindowState previousState;
     Rectangle previousBounds;
     readonly System.Windows.Forms.Timer mouseTimer = new System.Windows.Forms.Timer { Interval = 100 };
@@ -81,14 +81,15 @@ sealed class Desktop : Form {
         return Environment.ExitCode;
     }
 
-    Desktop(int port, bool test, bool asGuest = false) {
+    Desktop(int port, bool test, bool asGuest = false, Uri broadcast = null) {
         guest = asGuest;
         testMode = test;
+        television = broadcast != null;
         // The server grants host rights only to the numeric loopback origin.
-        home = new Uri((guest ? "http://localhost:" : "http://127.0.0.1:") + port + "/");
+        home = broadcast ?? new Uri((guest ? "http://localhost:" : "http://127.0.0.1:") + port + "/");
         profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                               "LANcade", (test ? "WebView2-Test" : "WebView2") + (guest ? "-Gast" : ""));
-        Text = AppTitle + (guest ? " · Gast am selben PC" : " · Server startet …");
+                               "LANcade", (test ? "WebView2-Test" : "WebView2") + (television ? "-TV" : guest ? "-Gast" : ""));
+        Text = television ? "LANcade TV · " + home.Authority : AppTitle + (guest ? " · Gast am selben PC" : " · Server startet …");
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(9,12,24);
         StartPosition = FormStartPosition.CenterScreen;
@@ -120,8 +121,36 @@ sealed class Desktop : Form {
         guestWindow.Activate();
     }
 
+    // Match only the receiver route. A LAN page cannot request a new window,
+    // and the TV profile cannot navigate back to the privileged host origin.
+    bool ShowTV(string address) {
+        Uri target;
+        IPAddress ip;
+        if (!Uri.TryCreate(address, UriKind.Absolute, out target) || target.Scheme != "http" ||
+            target.UserInfo.Length != 0 || target.AbsolutePath != "/tv" || target.Port < 1 ||
+            target.Query.Length != 0 || target.Fragment.Length != 0) return false;
+        if (target.Host == "localhost") {
+            if (target.Port != home.Port) return false;
+        } else {
+            if (!IPAddress.TryParse(target.Host, out ip)) return false;
+            var a = ip.GetAddressBytes();
+            if (a.Length != 4 || !(a[0] == 10 || a[0] == 192 && a[1] == 168 ||
+                a[0] == 172 && a[1] >= 16 && a[1] <= 31)) return false;
+        }
+        if (tvWindow != null && !tvWindow.IsDisposed && tvWindow.home != target) tvWindow.Close();
+        if (tvWindow == null || tvWindow.IsDisposed) {
+            tvWindow = new Desktop(home.Port, testMode, false, target);
+            tvWindow.Show();
+        }
+        if (tvWindow.WindowState == FormWindowState.Minimized) tvWindow.WindowState = FormWindowState.Normal;
+        tvWindow.FullScreen(true);
+        tvWindow.Activate();
+        return true;
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e) {
         if (guestWindow != null && !guestWindow.IsDisposed) guestWindow.Close();
+        if (tvWindow != null && !tvWindow.IsDisposed) tvWindow.Close();
         base.OnFormClosed(e);
     }
 
@@ -157,6 +186,7 @@ sealed class Desktop : Form {
 
     // Keep the existing “Party beitreten” flow for other private LAN hosts.
     bool Allowed(string address) {
+        if (television) return address == home.AbsoluteUri;
         Uri uri;
         IPAddress ip;
         if (!Uri.TryCreate(address, UriKind.Absolute, out uri) || uri.Scheme != "http" ||
@@ -200,10 +230,10 @@ sealed class Desktop : Form {
     async void Start(object sender, EventArgs args) {
         int dark = 1;
         DwmSetWindowAttribute(Handle, 20, ref dark, 4);
-        if (!guest) new Thread(WatchServer) { IsBackground = true }.Start();
+        if (!guest && !television) new Thread(WatchServer) { IsBackground = true }.Start();
         try {
             // WebView2 permits setting the loader path only before the first environment.
-            if (!guest) CoreWebView2Environment.SetLoaderDllFolderPath(AppDomain.CurrentDomain.BaseDirectory);
+            if (!guest && !television) CoreWebView2Environment.SetLoaderDllFolderPath(AppDomain.CurrentDomain.BaseDirectory);
             var env = await CoreWebView2Environment.CreateAsync(null, profile);
             if (IsDisposed) return;
             await view.EnsureCoreWebView2Async(env);
@@ -217,8 +247,10 @@ sealed class Desktop : Form {
             web.NavigationStarting += (s,e) => { loginRequest++; ReleaseMouse(); if (!Allowed(e.Uri)) e.Cancel = true; };
             web.NewWindowRequested += (s,e) => {
                 e.Handled = true;
-                if (!e.IsUserInitiated) return;
+                if (television || !e.IsUserInitiated) return;
                 loginRequest++;
+                if (!guest && view.Source != null && view.Source.GetLeftPart(UriPartial.Authority) ==
+                    home.GetLeftPart(UriPartial.Authority) && ShowTV(e.Uri)) return;
                 if (!guest && view.Source != null && view.Source.Authority == home.Authority &&
                     e.Uri == home.AbsoluteUri + "#lancade-guest") {
                     ShowGuest();
@@ -229,6 +261,24 @@ sealed class Desktop : Form {
                 else OpenDashboard(e.Uri);
             };
             web.DownloadStarting += (s,e) => { e.Cancel = true; };
+            if (television) {
+                web.Settings.AreBrowserAcceleratorKeysEnabled = false;
+                web.Settings.UserAgent += " LANcadeTV/1";
+                view.KeyDown += (s,e) => {
+                    if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.F11) {
+                        e.Handled = true;
+                        FullScreen(e.KeyCode == Keys.F11 && FormBorderStyle != FormBorderStyle.None);
+                    }
+                };
+                web.NavigationCompleted += (s,e) => {
+                    if (IsDisposed || e.IsSuccess || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                    FullScreen(false);
+                    MessageBox.Show(this, "TV nicht erreichbar. Prüfe den Host und die TV-Freigabe.", "LANcade TV");
+                    Close();
+                };
+                web.Navigate(home.AbsoluteUri);
+                return;
+            }
             web.ContainsFullScreenElementChanged += (s,e) => FullScreen(web.ContainsFullScreenElement);
             web.DocumentTitleChanged += (s,e) => {
                 if (guest) {
@@ -250,7 +300,7 @@ sealed class Desktop : Form {
             if (!IsDisposed) { mouseTimer.Start(); web.Navigate(home.AbsoluteUri); }
         } catch (Exception ex) {
             if (IsDisposed) return;
-            if (!guest) Environment.ExitCode = 1;
+            if (!guest && !television) Environment.ExitCode = 1;
             MessageBox.Show(this, "Das Spielfenster konnte nicht starten. Bitte prüfe die Microsoft Edge WebView2-Laufzeit.\n\n" +
                 ex.Message, "LANcade", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();

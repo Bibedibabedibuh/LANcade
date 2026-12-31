@@ -4,6 +4,8 @@ import {Dashboard,profileColor} from '../app/dashboard.mjs'
 
 const accounts=new Map()
 async function request(data,token){
+  if(data.action==='status'&&token==='a'.repeat(32)+'.'+'b'.repeat(64))
+    return {connectionId:token.split('.')[0],eventId:1,title:'Synthetic debug event'}
   if(data.action==='pair'){
     const id=data.code.at(-1)
     const profileToken=id.repeat(64)

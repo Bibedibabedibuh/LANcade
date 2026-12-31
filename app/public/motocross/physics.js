@@ -2,8 +2,9 @@
 // radians. Positive y is up. A positive rotation lifts the front wheel.
 export const HZ=60, WHEELBASE=1.5, RADIUS=.36
 const dt=1/HZ, turn=2*Math.PI, gravity=20, maxSpin=8.5
-// About the velocity gained by 1.35 s of normal airborne thrust at 2.5 m/s².
-const airImpulse=3.4
+// Keep the level boost at 1.35 s of normal thrust. A near-vertical
+// ignition early in a jump can buy time for one more rotation.
+const airImpulseX=3.4, airImpulseY=8
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
 const smooth=t=>t*t*(3-2*t)
 export const sector=90
@@ -320,8 +321,8 @@ export function step(p,input={},mode='classic'){
     // the forward thrust of a boost carried over from a ramp.
     if(!p.grounded){
       p.airBoost=true
-      p.vx+=airImpulse*Math.cos(p.angle)
-      p.vy+=airImpulse*Math.sin(p.angle)
+      p.vx+=airImpulseX*Math.cos(p.angle)
+      p.vy+=airImpulseY*Math.sin(p.angle)
     }
   }
   if(p.grounded){

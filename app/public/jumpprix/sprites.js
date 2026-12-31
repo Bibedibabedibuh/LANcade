@@ -111,7 +111,8 @@ export function spriteLayer(){
         match.ids.map(id=>id+'='+match.sites[id].owner).join(','),
         players.map(p=>[p.id,p.profileColor,p.online&&p.run?.id].join('/')).join(',')].join('|')
     }
-    const key=[me.map,me.cx,me.cy,revision].join('|')
+    const standing=me.x%16===8&&me.y%16===8
+    const key=[me.map,me.cx,me.cy,standing&&me.x,standing&&me.y,revision].join('|')
     if(signature!==key){
       marks=[]
       base.fill(0)

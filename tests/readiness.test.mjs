@@ -51,8 +51,8 @@ test('every game waits for all human players, including the host',async t=>{
     launch()
     await until(()=>room().phase==='running')
     assert.equal(room().ready,null)
-    if(game==='jetoni'||game==='thronewars'){
-      owner.send(game==='jetoni'?{cmd:'restart'}:{type:'reset'})
+    if(game==='jetoni'){
+      owner.send({cmd:'restart'})
       await until(()=>room().ready?.players.length===2)
       assert.notEqual(room().ready.key,key)
       assert.ok(room().ready.players.every(p=>!p.ready))

@@ -1,4 +1,5 @@
 import {roomMenu} from '../room-menu.js'
+import {modeGroups} from '../room-modes.js'
 import {rosterBots} from '../bot-controls.js'
 import {defaults as ruleDefaults,levels,ships,pilotColor,difficulties,modes,catchup,ai,W,sabotageTarget,levelNumber,canLaunch} from './rules.js'
 import {ceremony,bonus,statistics} from '../ceremony.js'
@@ -163,11 +164,12 @@ function updateChoices(s,host,solo){
       'Alle starten in „'+sector+'“. Der Endboss heißt '+boss+'. Nach Sektor 10 folgt wieder Sektor 1.')
   }
   for(const btn of modeButtons){
-    const goal=modes[btn.value][1]
-    let text=window.lancadeText?.(goal)??goal
-    if(btn.value==='team')text+=en?' Each team needs at least one pilot.':' Beide Teams brauchen mindestens einen Piloten.'
-    if(solo&&btn.value==='sabotage')text+=en?' No sabotage targets in solo play.':' Solo gibt es keine Sabotageziele.'
-    tip(btn,text)
+    const goal=modeGroups.galaxy['#modeChoices button'][btn.value][en?1:0]
+    let note=''
+    if(btn.value==='team')note=en?' Each team needs at least one pilot.':' Beide Teams brauchen mindestens einen Piloten.'
+    if(solo&&btn.value==='sabotage')note=en?' No sabotage targets in solo play.':' Solo gibt es keine Sabotageziele.'
+    btn.dataset.modeNote=note
+    tip(btn,goal+note)
   }
 }
 el('ships').closest('section .column').classList.add('room-choice')
@@ -234,6 +236,7 @@ function hangar(){
     }
     if(a.bot>=0){
       select(line,'Schiff '+a.name,list(ships.map(a=>a.name)),a.ship,update('ship'),!host,shipTips[a.ship])
+      line.lastElementChild.dataset.role='ship'
       select(line,'Stufe '+a.name,list(ai),a.bot,update('ai'),!host,'Je stärker der Bot, desto schneller reagiert er und desto genauer zielt er. Das gilt nur für diesen Piloten.')
       if(host){
         const btn=node('button','×',line)
@@ -243,7 +246,7 @@ function hangar(){
     }else node('small',ships[a.ship].name,line)
   }
   rosterBots(el('bot'),{host,players:rows,isBot:p=>p.bot>=0,
-    remove:id=>send('remove',{id}),fill:()=>send('bot',{fill:true})})
+    clear:()=>send('clearBots'),remove:id=>send('remove',{id}),fill:()=>send('bot',{fill:true})})
   el('start').hidden=!host
   el('start').disabled=!canLaunch(rows,s.mode)
   el('hint').textContent=!p?'Alle Plätze belegt. Du schaust zu.':!host?'Warte auf den Host':
@@ -536,3 +539,5 @@ function frame(now){
 }
 connect()
 requestAnimationFrame(frame)
+
+parent.PARTY?.tv?.(window,()=>({players:state?.rows,subject:state?.rows.find(p=>p.slot===state.world?.slot)}))

@@ -88,7 +88,7 @@ export const difficulties=['Gemütlich','Konsole','Veteran','Bullet Hell']
 export function canLaunch(rows,mode){
   return rows.length>0&&(mode!=='team'||new Set(rows.map(p=>p.team)).size===2)
 }
-export const ai=['Leicht','Mittel','Schwer']
+export {botLevels as ai} from '../bot-levels.js'
 export const catchup=['Aus','Bessere Beute','Sabotage nach Rang','Beides']
 // A leader has four times the weight of the last pilot. Ties share weight.
 export function sabotageTarget(rows,roll){

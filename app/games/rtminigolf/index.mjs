@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation,honors} from '../../presentation.mjs'
 import {match,step,nextHole,shoot,place,giveUp,standings,result,botsOnly} from './match.mjs'
 import {HZ,tours} from '../../public/rtminigolf/courses.js'
@@ -8,6 +9,7 @@ const validLevel=n=>Number.isInteger(n)&&n>=0&&n<3
 
 export function createGame({host,session=false,beforePractice,onChange,beforeStart,onStart,onResult,broadcastView,clock=()=>performance.now(),random=Math.random}){
   const people=new Map([[host.id,seat(host)]]),bots=[],podium=new Presentation(session)
+  const botName = createBotNames(() => people.values(), () => bots)
   let m,closed=false,round=0,seconds=80,tour=0,contacts=true,epoch=0,ticks=0,botId=0,training=false
   let scoring='strokes'
   const running=()=>m&&m.phase!=='finished'
@@ -132,12 +134,13 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
       else if(msg.type==='contacts'&&typeof msg.enabled==='boolean')contacts=msg.enabled
       else if(msg.type==='bot'){
         const i=bots.findIndex(b=>b.id===msg.id)
-        if(msg.action==='remove'&&i>=0)bots.splice(i,1)
+        if(msg.action==='clear')bots.length=0
+        else if(msg.action==='remove'&&i>=0)bots.splice(i,1)
         else if(validLevel(msg.level)){
           if(msg.action==='level'&&i>=0)bots[i].level=msg.level
           if(msg.action==='fill'||msg.action==='add'){
             const n=Math.min(12-people.size-bots.length,msg.action==='fill'?11:1)
-            for(let j=0;j<n;j++)bots.push({id:'rtminigolf-'+(++botId),name:'Bot '+botId,level:bots.at(-1)?.level??msg.level})
+            for(let j=0;j<n;j++)bots.push({id:'rtminigolf-'+(++botId),get name(){return botName(this.id)},level:bots.at(-1)?.level??msg.level})
           }
         }
       }else return
@@ -230,5 +233,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     viewers.clear();deferred.clear()
     people.clear()
   }
-  return {connect,watch,close,status,updateUser,leave,presentationDone:podium.finished}
+  return {
+    debugState:()=>m,
+    connect,watch,close,status,updateUser,leave,presentationDone:podium.finished}
 }

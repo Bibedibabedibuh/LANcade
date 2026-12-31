@@ -1,3 +1,4 @@
+import {validBotLevel} from '../../public/bot-levels.js'
 import {alpineRace} from './alpine.mjs'
 import {draftStep} from './draft.mjs'
 import {nitroField,roadBottles} from './nitro.mjs'
@@ -62,7 +63,9 @@ const script='50000 end\n'
 const seats=12, statusBytes=(2+7*seats)*4, cameraBytes=seats*32
 const fixed=statusBytes+cameraBytes+768
 
-export function launch({models,total,track,difficulty,obstacles,lapCount=3,slipstream=true,boostMode='classic'},frame,fail,interval=28) {
+export function launch({models,total,track,difficulty=1,botLevels=Array(total-models.length).fill(difficulty),obstacles,lapCount=3,slipstream=true,boostMode='classic'},frame,fail,interval=28) {
+  if(!Array.isArray(botLevels)||botLevels.length!==total-models.length||!Array.from(botLevels).every(validBotLevel))
+    throw new RangeError('Turbo Rally requires one skill per bot')
   const expanded=boostMode==='expanded'
   const alpine=track===7
   const folder=mkdtempSync(join(tmpdir(),'LANcade-FT-'))
@@ -104,6 +107,7 @@ export function launch({models,total,track,difficulty,obstacles,lapCount=3,slips
       ...(expanded?{LANCADE_NITRO:'1'}:{}),
       ...(alpine?{LANCADE_ALPINE:'1'}:{}),
       LANCADE_LAPS:String(lapCount),
+      LANCADE_BOT_LEVELS:botLevels.join(''),
       LANCADE_RACE:[models.length,total,alpine?2:track,difficulty,+obstacles].join(','),
       LANCADE_MODELS:models.map(n=>String.fromCharCode(65+n)).join('')
     }})
@@ -113,7 +117,7 @@ export function launch({models,total,track,difficulty,obstacles,lapCount=3,slips
   child.stdout.on('error',abort)
   child.on('close',code=>{abort(Error('Turbo Rally exit '+code));cleanup()})
   const wake=Buffer.alloc(seats)
-  // After loading the grid, Alpine sends 14 doubles per driver
+  // After loading the grid, Alpine sends 14 doubles plus five barrier segments
   // and receives 10 (bridge.c, alpine_loop). Only one tick is in flight.
   const motion=alpine?Buffer.alloc(total*10*8):null
   function advance(input,done){
@@ -181,7 +185,7 @@ export function launch({models,total,track,difficulty,obstacles,lapCount=3,slips
           car.corners=corners
         }
         const grid={cars,poses,meshes,palette:packet.subarray(fixed-768,fixed),pages:packet.subarray(fixed,fixed+pageBytes)}
-        stopPass=alpineRace(grid,{models,total,difficulty,lapCount,obstacles,slipstream,boostMode},frame,abort,interval,advance)
+        stopPass=alpineRace(grid,{models,total,botLevels,lapCount,obstacles,slipstream,boostMode},frame,abort,interval,advance)
       }catch(error){abort(error)}
       return
     }

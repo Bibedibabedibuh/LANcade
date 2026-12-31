@@ -55,7 +55,7 @@ export const settings={
  base:['Burgleben',[500,1000,2000,3000,5000,10000,20000],3000,
   'Mit so vielen Lebenspunkten startet jede Burg. Bei null fällt sie. Im Wettkampf zählen die übrigen Lebenspunkte für die Endwertung.']
 }
-export const botLevels=['Leicht','Mittel','Schwer']
+export {botLevels} from '../bot-levels.js'
 export const defaultBotLevel=1
 export const defaults=Object.fromEntries(Object.entries(settings).map(([k,v])=>[k,v[2]]))
 export function valid(k,v){

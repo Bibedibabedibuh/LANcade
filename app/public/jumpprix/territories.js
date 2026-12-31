@@ -1,4 +1,4 @@
-import {zones} from './zones.js'
+import {zones,zoneBorders} from './zones.js'
 
 // Translevel -> overworld, tile X, tile Y. Entries outside the home zone use their actual submap.
 export const points={
@@ -31,7 +31,7 @@ export function areaFor(zone,count=1){
   const selected=zone==='all'?keys:Array.from({length:count},(_,i)=>keys[(start+i)%keys.length])
   const levels=selected.flatMap(k=>zones[k].levels).filter(stage=>stage!==3) // supply stop, never a territory
   const ids=levels.map(v=>Array.isArray(v)?v[1]:v)
-  return {...zones[zone],levels:zone==='all'?undefined:levels,selected,ids,nodes:Object.fromEntries(ids.map(id=>[id,points[id]]))}
+  return {...zones[zone],levels:zone==='all'?undefined:levels,selected,blocked:zoneBorders(selected),ids,nodes:Object.fromEntries(ids.map(id=>[id,points[id]]))}
 }
 export function atPoint(p,ids){
   if(p?.scene!=='map')return p?.level
@@ -46,5 +46,6 @@ export function clock(seconds){
 }
 export function resultText(rule,run){
   if(!run)return 'Frei'
-  return (['speed','boss','ride'].includes(rule)?'':run.value+' · ')+(run.time/60.0988).toFixed(2).replace('.',',')+' s'
+  const prefix=rule==='ride'?(run.value?'Mit Yoshi':'Zu Fuß')+' · ':['speed','boss'].includes(rule)?'':run.value+' · '
+  return prefix+(run.time/60.0988).toFixed(2).replace('.',',')+' s'
 }

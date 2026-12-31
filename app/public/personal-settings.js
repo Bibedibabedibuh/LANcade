@@ -43,6 +43,18 @@ export function personalSettings({id,party,personal,make,t}){
   let saved={}
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
   const values=window.lcPersonal={},links=[],native=[],paint=[]
+  const scoped=defs.filter(d=>d.perFigure)
+  const byFigure=scoped.length?{...saved.byFigure}:undefined
+  let figure
+  function selectFigure(index){
+    if(index<0||index===figure)return
+    figure=index
+    for(const def of scoped){
+      const value=byFigure[index]?.[def.key]
+      values[def.key]=valid(def,value)?value:def.initial
+    }
+    if(!restoring)refresh()
+  }
   const group={castle:'#roster [data-cmd^="choose "]',jumpprix:'#cast button',toyboxtnt:'#characters button'}[id]
   let chosen=saved.chosen,original
   const stop=new AbortController()
@@ -57,6 +69,15 @@ export function personalSettings({id,party,personal,make,t}){
     const active=buttons.findIndex(b=>b.ariaPressed==='true')
     if(active<0)return
     original=active
+    if(byFigure){
+      // Bind legacy selections to the previously chosen animal only.
+      if(!saved.byFigure&&saved.values)byFigure[chosen??active]=Object.fromEntries(scoped.map(d=>[d.key,saved.values[d.key]]))
+      selectFigure(active)
+      // Use the server-confirmed selection. A requested animal may be taken.
+      const selected=new MutationObserver(()=>selectFigure(buttons.findIndex(b=>b.ariaPressed==='true')))
+      for(const button of buttons)selected.observe(button,{attributes:true,attributeFilter:['aria-pressed']})
+      stop.signal.addEventListener('abort',()=>selected.disconnect())
+    }
     if(Number.isInteger(chosen))pick(chosen)
     personal.addEventListener('click',e=>{
       const button=e.target.closest(group)
@@ -74,7 +95,15 @@ export function personalSettings({id,party,personal,make,t}){
   function save(){
     if(restoring)return
     const fields=Object.fromEntries(native.map(([el])=>[el.id,read(el)]))
-    try{localStorage.setItem(key,JSON.stringify({values,fields,chosen}))}catch{}
+    const profileValues={...values}
+    if(figure!=null){
+      byFigure[figure]={}
+      for(const {key} of scoped){
+        byFigure[figure][key]=values[key]
+        delete profileValues[key]
+      }
+    }
+    try{localStorage.setItem(key,JSON.stringify({values:profileValues,fields,chosen,byFigure}))}catch{}
   }
   function refresh(){
     for(const fn of paint)fn()
@@ -165,10 +194,10 @@ export function personalSettings({id,party,personal,make,t}){
   }
   const headers={
     brickstorm:'Spielfeld|Playfield',triggerfriends:'Zieltest|Aim test',aimgott:'Fadenkreuz anpassen|Crosshair style',
-    jetoni:'Dein Automat|Your cabinet',panic:'Spielfeld|Playfield',funtracks:'Rennansicht|Race view',motocross:'Rennansicht|Race view',
-    rtminigolf:'Dein Ball|Your ball',rohrkrepierer:'Dein Panzer|Your tank',toyboxtnt:'Deine Bomben|Your bombs',
+    jetoni:'Dein Automat|Your cabinet',panic:'Spielfeld|Playfield',kronenkrawall:'Dein Reich|Your kingdom',vectorfall:'Dein Gleiter|Your glider',funtracks:'Rennansicht|Race view',motocross:'Rennansicht|Race view',
+    rtminigolf:'Dein Ball|Your ball',rohrkrepierer:'Dein Panzer|Your tank',toyboxtnt:'Farben deiner Figur|Character colours',
     kart95:'Rennansicht|Race view',jumpprix:'Darstellung|Display',castle:'Darstellung|Display',
-    thronewars:'Darstellung|Display',bugbusters:'Darstellung|Display'
+    bugbusters:'Darstellung|Display'
   }
   if(headers[id])pane.prepend(node('h3','personal-label',local(headers[id])))
   const reset=node('button','personal-reset',t('Standard','Default'))
@@ -177,8 +206,10 @@ export function personalSettings({id,party,personal,make,t}){
     for(const def of defs)values[def.key]=def.initial
     for(const [d,el] of links)apply(el,d.initial)
     for(const [el,v] of native)apply(el,v)
-    if(original!=null)pick(original)
-    chosen=undefined
+    if(!byFigure){
+      if(original!=null)pick(original)
+      chosen=undefined
+    }
     refresh();save()
   }
   // Keep the native gallery/map in place, below the short controls.

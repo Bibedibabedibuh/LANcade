@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {defaults,choices,closingMs} from '../../public/bugbusters/rules.js'
 import {Match} from './match.mjs'
@@ -6,6 +7,7 @@ import {Series} from './series.mjs'
 
 export function createGame({host,session,beforeStart,onStart,onChange,onAbort,onResult,broadcastView}){
  const options={...defaults},clients=new Map(),bots=[],show=new Presentation(session)
+ const botName = createBotNames(() => clients.values(), () => bots)
  const trace=localTrace()
  let match,series,round=0,closed=false,previous=0,carry=0,frame=0,resumeAt=0
  const seats=()=>[...clients.values()].sort((a,b)=>Number(b.id===host.id)-Number(a.id===host.id)).concat(bots).slice(0,12)
@@ -68,10 +70,19 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
    if(options.mode==='rush'&&!options.seconds)options.seconds=120
   }
   else if(m.type==='bot'){
-   if(m.action==='remove')bots.pop()
+   if(m.action==='remove'){
+     const i=m.id===undefined?bots.length-1:bots.findIndex(b=>b.id===m.id)
+     if(i<0)return
+     bots.splice(i,1)
+   }
+   else if(m.action==='clear')bots.length=0
    else if(['add','fill'].includes(m.action)&&[0,1,2].includes(m.level)){
     const max=m.action==='fill'?12:Math.min(12,seats().length+1)
-    while(seats().length<max)bots.push({id:'bugbot'+bots.length,name:'Bot '+(bots.length+1),level:bots.at(-1)?.level??m.level})
+    while(seats().length<max){
+     let i=0
+     while(bots.some(b=>b.id==='bugbot'+i))i++
+     bots.push({id:'bugbot'+i,get name(){return botName(this.id)},level:bots.at(-1)?.level??m.level})
+    }
    }else if(m.action==='level'&&[0,1,2].includes(m.level)){
     const b=bots.find(b=>b.id===m.id)
     if(b)b.level=m.level
@@ -134,6 +145,7 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
   publish(true)
  }
  return {
+   debugState:()=>match,
   presentationDone:show.finished,leaderChanged:()=>publish(true),
   connect(ws,user){
    const c={id:user.id,name:user.name,ws}

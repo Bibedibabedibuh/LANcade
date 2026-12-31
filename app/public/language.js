@@ -18,8 +18,8 @@
   // Keep the title of each game, player names and input codes intact.
   const names=new Set(['Dagestan Octagon','Mini Motocross','Gib ihm Tauziehen','Galopp Blitz','Aim Gott','Kickring',
     'Pixel Plague','BRICKSTORM','Panel panic','LANcade','Jetoni Wars','Minigolf Mayhem','POGO RUSH',
-    'Jetpack Jumble','Galaxy Brawl','Castle Wars','Toybox TNT','Jump Mania','Trigger Squad',
-    'Cable Clash','Tank Tantrum','Castle Carnage'])
+    'Jetpack Jumble','Galaxy Brawl','Toybox TNT','Jump Prix','Trigger Squad',
+    'Cable Clash','Chaos & Conquer','Clan Wars','Tank Tantrum','Castle Carnage'])
   const keys=new Map()
   for(const key of Object.keys(dict)){
     if(!words.test(key))continue

@@ -28,7 +28,7 @@ body.lc-ui {
 .lc-ui :where(kbd) {font:700 .88em var(--lc-body);color:var(--lc-ink);background:var(--lc-raised);border:1px solid var(--lc-edge);border-radius:5px;padding:2px 6px}
 .lc-ui :is(dialog,.modal,.card,.setup-panel,.arena-panel,
   #series,#menu .shell,#menu #setup>section,#menu>footer,#hangar>.column,#setup .frame,#app .panel,
-  .lc-card),.lc-ui:is([data-ui=kickring],[data-ui=thronewars]) main>aside,
+  .lc-card),.lc-ui[data-ui=kickring] main>aside,
   .lc-ui:is([data-ui=galopp],[data-ui=aimgott]) #panel {
   background:var(--lc-panel);color:var(--lc-ink);border:1px solid var(--lc-edge);
   border-radius:var(--lc-radius);box-shadow:var(--lc-shadow);
@@ -57,7 +57,7 @@ body.lc-ui {
   font-family:var(--lc-display);font-weight:800;letter-spacing:.035em;color:var(--lc-ink)
 }
 .lc-ui :is(#waiting,#role,#status,.hint,.note,.mode-help,#objective,#description) {font-family:var(--lc-body)}
-.lc-ui :is(#riders li,[data-ui=aimgott] .line,#roster .who,#seats .seat,#targets .target,#roomPlayers>div,#names span,.rankRow) {
+.lc-ui :is(#riders li,[data-ui=aimgott] .line,#roster .who,#targets .target,#roomPlayers>div,#names span,.rankRow) {
   border-radius:var(--lc-control);font-family:var(--lc-body)
 }
 .lc-ui :is(.steps,.choices,.segmented) {border-color:var(--lc-edge);border-radius:var(--lc-control)}

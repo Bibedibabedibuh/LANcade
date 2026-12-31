@@ -79,10 +79,12 @@ body:has(>#chatPanel:not([inert])){--dock:var(--chat-width)}
 /* POGO RUSH has a full-height course map on the right. */
 #stage:has(iframe[src="/hoehenrausch/"]:not(.room-open)) #chatToggle{top:auto;height:min(40px,7vh)}
 /* Keep the score column on the right of the Cable Clash arena unobstructed. */
+#stage:has(iframe[src="/kronenkrawall/"]:not(.room-open)) #chatToggle,
 #stage:has(iframe[src="/cableclash/"]:not(.room-open)) #chatToggle{
   left:0;right:auto;border:1px solid #465477;border-left:0;border-radius:0 13px 13px 0;
   padding:0;width:38px
 }
+#stage:has(iframe[src="/kronenkrawall/"]:not(.room-open)) #chatUnread,
 #stage:has(iframe[src="/cableclash/"]:not(.room-open)) #chatUnread{left:auto;right:-7px}
 @media (max-width:950px){
   #stage:has(iframe[src="/cableclash/"]:not(.room-open)) #chatToggle{top:116px;bottom:auto;height:36px}

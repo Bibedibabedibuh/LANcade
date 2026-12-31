@@ -19,7 +19,6 @@
   </optgroup><optgroup label="Koop">
    <option value="shared">Shared Memory</option><option value="swap">Hot Swap</option><option value="boss">Boss Infection</option>
   </optgroup></select></label>
-  <button type="button" id="modeInfo" aria-label="Spielmodi vergleichen">i</button>
   </div>
   <label><span id="winsLabel">Rundensiege zum Gesamtsieg</span><select id="wins"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
   <label>Besatz<select id="bugs"><option value="9">9 Viren</option><option value="15" selected>15 Viren</option><option value="24">24 Viren</option></select></label>
@@ -38,7 +37,7 @@
  </div>
  <div id="guide"><p id="playHint"></p><p id="modeHint"></p><p id="fuseHelp">Ist der Eingang blockiert, leert die Sicherung nach drei Sekunden die obersten vier Reihen. Bei Zeitablauf zählen erst die Restviren, dann die Überläufe.</p></div>
  <button type="button" id="practiceStart" aria-haspopup="dialog"></button>
- <div id="botSetup"><select id="botLevel" aria-label="Bot-Stärke"><option value="0">Leicht</option><option value="1" selected>Mittel</option><option value="2">Schwer</option></select><div id="botControls"></div></div>
+ <div id="botSetup"><select id="botLevel" aria-label="Bot-Stärke" data-bot-level="1"></select><div id="botControls"></div></div>
  <div id="roster"></div>
  <div id="waiting"></div>
  <button id="start" class="lc-start">Runde starten</button>

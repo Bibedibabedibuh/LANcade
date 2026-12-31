@@ -418,7 +418,10 @@ export function territoryPixels(state,me,placed,masked,write){
     const attacked=p&&players.some(a=>a.online&&a.id!==p.id&&a.run?.id===id)
     const hot=match.event?.targets.includes(id)
     const castle=castles.includes(id)
-    const ground=marker.get(id)??small
+    // At rest the avatar can cover the entire coloured part of a small rim.
+    // Use the wider native rim until the player steps off the entrance.
+    const occupied=me.x===tx*16+8&&me.y===ty*16+8
+    const ground=marker.get(id)??(occupied?largeRing:small)
     if(p)ownedGround(pixel,x,y,paint(p,players),masked?null:me,ground)
     if(castle){
       // Bowser has two roof heights. Larry’s crown sits one pixel lower

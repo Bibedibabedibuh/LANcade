@@ -1,4 +1,5 @@
-import {rosterBots} from '../bot-controls.js'
+import {botLevels as levels} from '../bot-levels.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {Renderer,colors,symbols,collectible} from './renderer.js'
 import {Sound} from './audio.js'
 import {setupArena,configure,competition,showClock,showTurns,showSpeed,atBuzzer,crashText,crashSummary,shieldText} from './hud.js'
@@ -24,7 +25,7 @@ document.querySelectorAll('.loot canvas').forEach((canvas,i)=>{
   g.translate(22,22)
   collectible(g,i+1)
 })
-const levels=['Leicht','Mittel','Schwer'],dirs=['right','down','left','up']
+const dirs=['right','down','left','up']
 const create=(tag,text,cls)=>{
   const el=document.createElement(tag)
   el.textContent=text
@@ -86,7 +87,7 @@ function menu(){
   show('start',host)
   $('start').disabled=n<2
   rosterBots($('add'),{host,players,isBot:p=>p.botLevel!=null,
-    remove:id=>send({type:'remove',id}),fill:$('fill')})
+    clear:()=>send({type:'clearBots'}),remove:id=>send({type:'remove',id}),fill:$('fill')})
   $('duration').value=settings.duration
   $('speed').value=settings.speed
   $('mode').value=settings.mode
@@ -114,7 +115,8 @@ function menu(){
       remove.setAttribute('aria-label',p.name+' entfernen')
       remove.onclick=()=>send({type:'remove',id:p.id})
       row.append(select,remove)
-    }else row.append(create('small',p.botLevel!=null?levels[p.botLevel]:!p.online?'Offline':p.id===state.hostId?'Host':'Verbunden'))
+    }else if(p.botLevel!=null)row.append(botLevelValue(levels[p.botLevel]))
+    else row.append(create('small',!p.online?'Offline':p.id===state.hostId?'Host':'Verbunden'))
     return row
   }))
   $('players').scrollTop=scroll
@@ -431,3 +433,8 @@ function connect(){
 }
 addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);ws?.close();sound.ctx?.close()})
 connect()
+
+parent.PARTY?.tv?.(window,()=>({...state,detail:p=>{
+  const head=p.body[0]
+  return {canvas:$('grid'),x:(head%state.w+.5)/state.w,y:(Math.floor(head/state.w)+.5)/state.h,fraction:.4,title:p.name}
+}}))

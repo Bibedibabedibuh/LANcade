@@ -1,7 +1,15 @@
 'use strict'
-const titles={kickring:'Kickring',dagebaem:'Dagestan Octagon – Jeder gegen jeden',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel panic',bugbusters:'Pixel Plague',brickstorm:'BRICKSTORM'}
+const isTV=/^\/tv\/?$/.test(location.pathname)
+if(isTV)document.documentElement.classList.add('television')
+const titles={kickring:'Kickring',dagebaem:'Dagestan Octagon – Jeder gegen jeden',jetoni:'Jetoni Wars',galopp:'Galopp Blitz',aimgott:'Aim Gott',galaxy:'Galaxy Brawl',panic:'Panel Panic',bugbusters:'Pixel Plague',brickstorm:'BRICKSTORM'}
 const genres={kickring:'Arena-Fußball',dagebaem:'Jeder gegen jeden',jetoni:'Münzschieber',galopp:'Rhythmusrennen',aimgott:'Reflex-Shooter',galaxy:'Arcade-Shooter',panic:'Puzzle-Battle',bugbusters:'Pixel-Puzzle',brickstorm:'Block-Battle'}
-titles.jumpprix='Jump Mania'
+titles.chaosconquer='Chaos & Conquer'
+genres.chaosconquer='Strategie · Solo oder Teams'
+titles.kronenkrawall='Clan Wars'
+genres.kronenkrawall='Echtzeitstrategie'
+titles.vectorfall='VECTOR FALL'
+genres.vectorfall='3D-Endless-Runner'
+titles.jumpprix='Jump Prix'
 titles.kart95='Super Kart ’95'
 genres.kart95='Kartrennen'
 genres.jumpprix='Jump & Run'
@@ -26,8 +34,6 @@ titles.triggerfriends='Trigger Squad'
 genres.triggerfriends='Taktik · Arena · Koop'
 titles.toyboxtnt='Toybox TNT'
 genres.toyboxtnt='Bomben & Cartoon-Blut'
-titles.thronewars='Castle Wars'
-genres.thronewars='Teamstrategie · Burgenkampf'
 genres.castle='Hero Defence · PC'
 const cards=[...document.querySelectorAll('[data-game]')]
 cards.sort((a,b)=>titles[a.dataset.game].localeCompare(titles[b.dataset.game],'de'))
@@ -112,7 +118,7 @@ const party=window.PARTY={
     if(!card)return
     const canvas=card.querySelector('.art canvas')
     return {title:titles[id],genre:genres[id],range:card.dataset.playerRange??'1–12',
-      wallpaper:canvas.dataset.wallpaper??(id==='thronewars'?'/thronewars/duel.png':'/'+canvas.id+'.webp')}
+      wallpaper:canvas.dataset.wallpaper??('/'+canvas.id+'.webp')}
   },
   // Match this document's party socket to its game frames, even after
   // reconnects. A second tab shares the cookie, but gets its own tag.
@@ -199,6 +205,7 @@ function send(data){
   socket.send(JSON.stringify(data))
 }
 const inviteUI=window.createInvites({send,openGame,copy,titles,show})
+const adminDebug=window.createAdminDebug({send,show,titles})
 const chat=window.createLobbyChat({send,connected:()=>socket?.readyState===1,player:id=>state?.users.find(p=>p.id===id)})
 
 function iconPicker(i){
@@ -288,6 +295,8 @@ function renderServer(){
   $('#serverNetwork').textContent=!up?'':internet?'Internet':state.hostingMode==='both'?'LAN + Internet':adapter?.name||'Nur lokal'
   $('#serverGuests b').textContent=!up?'–':count===1?'1 Gast':count+' Gäste'
   $('#localGuest').disabled=!up||internet
+  $('#watchTV').disabled=!up
+  $('#ownTV').hidden=internet||!state?.tv?.enabled
   $('#localGuest').title=internet?'Für das Gastfenster LAN oder LAN + Internet wählen':'Als zweiter Spieler an diesem PC beitreten'
   $('#guestAddress').hidden=!url
   $('#guestAddress b').textContent=url?new URL(url).host:''
@@ -310,6 +319,22 @@ function renderInvites(){
   $('#status span').textContent=!up?'Verbinde …':internet?'Internet':remote?'HTTPS':!url?'Kein LAN':'Verbunden'
   $('#status').classList.toggle('bad',!up||!url&&!remote)
   inviteUI.render({game,state,me,url})
+  const tv=state.tv
+  $('#tvSettings').hidden=!me.host||!tv||internet
+  if(me.host&&tv&&!internet){
+    const list=$('#tvGame'),ids=Object.keys(state.active)
+    if(list.dataset.games!==ids.join()){
+      list.dataset.games=ids.join()
+      list.replaceChildren(new Option('Automatisch',''),...ids.map(id=>new Option(titles[id],id)))
+    }
+    list.value=tv.game
+    list.disabled=!!state.series||!tv.enabled
+    $('#tvEnabled').checked=tv.enabled
+    $('#tvDelay').value=tv.delay
+    $('#tvCount').textContent=tv.enabled?'· '+tv.screens+' verbunden':'· Aus'
+    $('#tvLink b').textContent=(state.chosen||location.origin+'/')+'tv'
+    $('#tvLink').disabled=!tv.enabled
+  }
   const select=$('#network')
   const origins=me.host&&!internet?state.origins||[]:[]
   select.hidden=origins.length<2
@@ -348,7 +373,7 @@ function render(){
   for(const card of cards){
     const id=card.dataset.game,room=state.active[id]
     if(card.hasAttribute('data-incompatible'))continue
-    if(id==='castle'||id==='thronewars')card.hidden=building||!!state.series
+    if(id==='castle'||id==='chaosconquer')card.hidden=building||!!state.series
     if(card.hidden)continue
     const btn=card.querySelector('.enter'),sub=card.querySelector('.facts span'),watch=card.querySelector('.watch')
     watch.hidden=true
@@ -368,7 +393,7 @@ function render(){
     const running=room?.phase==='running',full=room?.count>=room?.max&&!room?.replaceable
     const own=room&&ownsSeat(room)
     card.classList.toggle('open',!!room)
-    sub.textContent=room?running?'Runde läuft':room.phase==='finished'?'Runde beendet':full?'Voll':room.training?'Training · offen':'Offen':genres[id]
+    sub.textContent=room?.debug?'TEST · Debug':room?running?'Runde läuft':room.phase==='finished'?'Runde beendet':full?'Voll':room.training?'Training · offen':'Offen':genres[id]
     card.querySelector('.end').hidden=!room||!(me.host||room.leaderId===me.id)
     const viewOnly=room?.quitIds?.includes(me.id)||room?.watchOnly&&!own
     btn.toggleAttribute('data-watch',!!viewOnly)
@@ -504,6 +529,7 @@ function gameSocket(source){
   ws.addEventListener('close',({code})=>{
     if(!current())return
     view.received=false
+    adminDebug.update(game,false,!!state.active[game]?.debug)
     if(code===4002){
       view.displaced=true
       chat.channel(null)
@@ -520,6 +546,7 @@ function gameSocket(source){
 }
 function gameUrl(){return '/?spiel='+game+(watching?'&zuschauen=1':'')}
 function renderAudience(){
+  adminDebug.update(game,!!me.host&&!state.series&&!!roomView?.received,!!state.active[game]?.debug)
   renderReadiness()
   const keys=state.active[game]?.viewerKeys||[]
   if(roomView?.received&&!watching&&keys.includes(me.portraitKey)){
@@ -662,6 +689,7 @@ function mountGame(id){
   frame.onload=()=>{
     if(view!==roomView||!frame.contentDocument)return
     frame.contentWindow.addEventListener('keydown',leaveShortcut,true)
+    frame.contentWindow.addEventListener('keydown',adminDebug.shortcut,true)
     LANcadeRetro.attach(frame)
     chat.room(frame)
     party.mouse?.attach(frame)
@@ -674,6 +702,7 @@ function mountGame(id){
 const pendingLeaves=[]
 function exit(notify=true,rendering=false){
   if(!game)return
+  adminDebug.update('',false,false)
   parkReady()
   chat.channel(null)
   chat.room(null)
@@ -822,6 +851,8 @@ async function copy(value=party.url){
   }else toast('Link kopiert!')
 }
 $('#network').onchange=e=>send({type:'network',url:e.target.value})
+$('#tvLink').onclick=()=>copy($('#tvLink b').textContent)
+$('#tvSettings').onchange=()=>send({type:'tv',enabled:$('#tvEnabled').checked,game:$('#tvGame').value,delay:Number($('#tvDelay').value)})
 $('#localGuest').onclick=()=>window.open(location.origin+'/#lancade-guest','_blank','noopener')
 $('#guestAddress').onclick=()=>{
   if(party.url)copy(new URL('/',party.url).href)
@@ -857,7 +888,26 @@ $('#readLicences').onclick=async()=>{
   try{text.textContent=await (await fetch('/lizenzen.txt')).text()}
   catch{text.textContent='Lizenzen konnten nicht geladen werden.'}
 }
-$('#other').onclick=()=>show('joinParty')
+let partySearch,tvPicker
+$('#other').onclick=async()=>{
+  $('#invalid').textContent=''
+  show('joinParty')
+  if(!window.LANcadeDesktop||!me?.host)return
+  const {createHostSearch}=await import('/desktop-search.js')
+  if(!$('#joinParty').open)return
+  $('#partySearch').hidden=false
+  partySearch??=createHostSearch($('#joinParty'),send,'findParty',host=>{
+    $('#server').value=host
+    $('#addressForm').requestSubmit()
+  })
+  partySearch.scan()
+}
+$('#watchTV').onclick=async()=>{
+  if(!window.LANcadeDesktop||!me?.host)return
+  const {createTVPicker}=await import('/desktop-tv.js')
+  tvPicker??=createTVPicker(send)
+  tvPicker.open()
+}
 $('#addressForm').onsubmit=async e=>{
   e.preventDefault()
   try{
@@ -882,7 +932,7 @@ for(const el of document.querySelectorAll('dialog:not(#roomLoad)')){
 }
 $('#cancel').onclick=()=>$('#confirm').close()
 function connect(){
-  if(pageHidden||socket?.readyState<2)return
+  if(isTV||pageHidden||socket?.readyState<2)return
   clearTimeout(reconnect)
   const scheme=location.protocol==='https:'?'wss://':'ws://'
   const ws=socket=new WebSocket(scheme+location.host+'/socket/party',party.tabProtocol)
@@ -898,7 +948,13 @@ function connect(){
     if(socket!==ws)return
     lastPong=Date.now()
     const m=JSON.parse(e.data)
-    if(m.type==='brawl'){
+    if(m.type==='partyHost'){
+      partySearch?.receive(m)
+    }else if(m.type==='tvHost'){
+      tvPicker?.receive(m)
+    }else if(m.type==='adminDebug'){
+      adminDebug.receive(m)
+    }else if(m.type==='brawl'){
       brawler.frame(m)
     }else if(m.type==='me'){
       me=m
@@ -971,7 +1027,10 @@ function connect(){
   ws.onclose=e=>{
     if(socket!==ws||pageHidden)return
     exitRating.close()
+    adminDebug.update(game,false,!!state?.active[game]?.debug)
     dashboardUI.offline()
+    partySearch?.close()
+    tvPicker?.close()
     inviteUI.offline()
     chat.offline()
     brawler.stop()
@@ -1001,4 +1060,14 @@ import('./mouse.js').then(({setupMouse})=>{
   const frame=$('#game iframe')
   if(frame?.contentDocument?.readyState==='complete')party.mouse.attach(frame)
 })
-skyline($('#skyline'));covers();connect()
+skyline($('#skyline'))
+if(isTV){
+  watching=true
+  me={id:'tv',name:'LANcade TV',host:false}
+  party.invite=party.back=party.openKeys=()=>{}
+  import('./tv.js').then(({startTV})=>startTV({party,titles,brawler,avatarFor,update(data){
+    game=data.game
+    state={users:data.users,series:data.series,active:game?{[game]:data.room}:{}}
+    updatePictures(data.users)
+  }}))
+}else{covers();connect()}

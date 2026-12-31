@@ -51,7 +51,13 @@ partial class Game {
         foreach(var p in players){
             if(!p.bot||p.bosses==0||p.botAttack>time||CurrentRaid(p)!=null)continue;
             var opponents=players.Where(a=>a!=p&&a.cash>0&&CurrentRaid(a)==null).ToArray();
-            if(opponents.Length>0)Boss(p,new Input{cmd="attack",target=opponents[rng.Next(opponents.Length)].id});
+            if(opponents.Length>0){
+                Player target;
+                if(p.botLevel==2)target=opponents.OrderByDescending(q=>q.cash+Math.Max(0,Score(q)-Score(p))).First();
+                else if(p.botLevel==1&&rng.Next(3)!=0)target=opponents.OrderByDescending(q=>q.cash).First();
+                else target=opponents[rng.Next(opponents.Length)];
+                Boss(p,new Input{cmd="attack",target=target.id});
+            }
             p.botAttack=time+10000;
         }
     }

@@ -25,7 +25,7 @@ async function run(){
   host.setDefaultTimeout(7500)
   await host.goto(url)
   await host.waitForSelector('#profile')
-  for(const game of ['kickring','dagebaem','jetoni','galopp','aimgott','galaxy','panic','brickstorm','bugbusters','castle','thronewars','tauziehen']){
+  for(const game of ['kickring','dagebaem','jetoni','galopp','aimgott','galaxy','panic','brickstorm','bugbusters','castle','tauziehen']){
     await host.setViewportSize({width:1366,height:768})
     await host.click('[data-game='+game+'] .enter')
     const frame=host.frameLocator('#game iframe')

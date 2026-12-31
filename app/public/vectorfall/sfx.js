@@ -1,0 +1,259 @@
+// Authored one-shots. Render each into a reusable stereo sample, so even a
+// full teardown of the ship only needs one source during a race.
+export const sampleRate=24000
+// Each approach peaks at the predicted crossing, with a short pass-by tail.
+export const warningTicks=74
+export const warningLevels={traffic:.27,convoy:.24,drone:.18,collapse:.26,
+  rotor:.23,wave:.23,cargo:.19,girder:.22,laser:.17,hydraulic:.17}
+export function signature(g){
+  if(g.hazard)return g.hazard
+  switch(g.k){
+    case 3:case 5:return 'cargo'
+    case 4:return 'drone'
+    case 8:return 'laser'
+    case 10:case 11:case 12:case 13:return 'hydraulic'
+    case 14:case 15:case 17:return 'rotor'
+  }
+}
+export const lengths={pickup:1.04,boost:1.03,brake:.81,hit:.72,blast:1.96,
+  jump:.61,land:.39,low:.41,up:.36,shield:1.06,activate:.63,perfect:1.23}
+for(const key of Object.keys(warningLevels))lengths[key]=1.57
+const {sin,PI}=Math,tau=2*PI
+export function synthesize(kind){
+  const n=Math.ceil(lengths[kind]*sampleRate)
+  if(!n)throw Error('Unknown VECTOR FALL sound '+kind)
+  const dry=new Float32Array(n)
+  let seed=341+n
+  // Exponential frequency sweeps with a separately controlled attack,
+  // body and decay. Noise runs through a swept state-variable bandpass.
+  function layer(wave,delay,life,level,start,end,attack=.004,hold=.04,fall=2){
+    let phase=0,lo=0,band=0
+    const base=Math.round(delay*sampleRate),size=Math.round(life*sampleRate)
+    const stop=Math.min(n-base,size),a=attack*sampleRate,h=(attack+hold)*sampleRate
+    const scale=(end/start)**(1/size)
+    let step=start*tau/sampleRate
+    const noise=wave==='air'||wave==='grit'||wave==='ring'
+    const damp=wave==='ring'?.21:wave==='grit'?.62:1.18
+    for(let i=0;i<stop;i++,step*=scale){
+      const tail=Math.max(0,(i-h)/(size-h))
+      const env=i<a?i/a:(1-tail)**fall
+      let v
+      if(noise){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0
+        const w=seed/2147483648-1
+        // Two half steps keep the integrator stable at the bright end.
+        const k=step*.5
+        lo+=k*band;band+=k*(w-lo-damp*band)
+        lo+=k*band;band+=k*(w-lo-damp*band)
+        v=band*Math.sqrt(damp/(.02+step))
+      }else{
+        phase+=step
+        v=sin(phase)
+        if(wave==='drive')v+=.46*sin(phase*2.013)+.22*sin(phase*3.03)
+        if(wave==='steel')v=sin(phase+2.7*sin(phase*1.41))
+      }
+      dry[i+base]+=v*level*env
+    }
+  }
+  function punch(level,hz=180){
+    layer('drive',0,.23,level,hz,52,.003,.009)
+    layer('grit',0,.079,level*.72,5100,520,.001,.005)
+  }
+  if(kind==='traffic'){
+    layer('drive',0,1.29,.49,121,383,1.13,.052)
+    layer('steel',.13,1.16,.22,218,429,.99,.06)
+    layer('grit',.23,1.12,.43,522,2900,.92,.026)
+    layer('drive',1.208,.33,.41,378,92,.021,.015)
+    layer('air',1.16,.385,.64,3300,229,.061,.014)
+  }else if(kind==='convoy'){
+    layer('drive',0,1.52,.62,56,71,.52,.62)
+    layer('drive',0,1.49,.33,112,147,.95,.18)
+    layer('air',.08,1.47,.38,145,307,.91,.2)
+    for(let i=0;i<6;i++)layer('steel',.16+i*.185,.2,.17,131,83,.022,.024)
+  }else if(kind==='drone'){
+    for(let i=0;i<5;i++){
+      const t=.096+i*.225
+      layer('ring',t,.24,.31,1020+i*114,2440,.043,.033)
+      layer('steel',t+.046,.19,.16,458,728+i*23,.016,.06)
+    }
+    layer('drive',.32,1.13,.21,184,309,.67,.13)
+  }else if(kind==='collapse'){
+    layer('air',0,1.53,.61,93,164,.74,.36)
+    layer('drive',.09,1.41,.4,66,33,.52,.41)
+    for(let i=0;i<14;i++){
+      const t=.1+.072*i+.035*sin(11*i)
+      layer('grit',t,.14,.53,3700-i*119,225,.002,.003)
+      layer('steel',t,.26,.23,178+i*8,57,.005,.02)
+    }
+  }else if(kind==='rotor'){
+    for(let i=0;i<4;i++){
+      const t=.052+i*.309
+      layer('air',t,.3,.43,357,2010,.13,.024)
+      layer('drive',t+.046,.213,.31,306,81,.082,.009)
+      layer('steel',t+.154,.124,.23,479,136,.006,.02)
+    }
+  }else if(kind==='wave'){
+    layer('sine',0,1.33,.4,79,397,1.12,.028)
+    layer('steel',.12,1.21,.23,172,654,.96,.04)
+    layer('ring',.14,1.22,.44,361,4370,.97,.061)
+    layer('drive',1.185,.36,.53,201,48,.032,.01)
+    layer('grit',1.181,.27,.54,3530,279,.035,.01)
+  }else if(kind==='cargo'){
+    layer('drive',0,1.47,.37,149,82,.41,.69)
+    layer('ring',.23,1.2,.26,1650,402,.53,.26)
+    layer('steel',.56,.74,.22,162,94,.28,.16)
+  }else if(kind==='girder'){
+    layer('steel',.12,1.13,.32,447,108,.32,.49)
+    layer('grit',.19,1.02,.37,3410,537,.32,.46)
+    for(const f of [172,397,823])layer('sine',.834,.68,.26,f,f*.94,.002,.027)
+    layer('steel',.826,.43,.57,219,64)
+  }else if(kind==='laser'){
+    layer('drive',0,1.4,.21,359,621,.49,.5)
+    layer('ring',.1,1.3,.24,1347,2700,.77,.27)
+    for(let i=0;i<3;i++)layer('sine',.11+i*.37,.26,.26,1832,874,.015,.04)
+  }else if(kind==='hydraulic'){
+    layer('grit',0,1.12,.4,630,2170,.29,.45)
+    layer('drive',.07,1.13,.32,82,138,.44,.38)
+    layer('steel',.88,.5,.49,313,72,.009,.023)
+  }else if(kind==='shield'){
+    // Charge from the low coil into a sustained, stable field.
+    layer('drive',0,.66,.42,83,319,.14,.26)
+    layer('ring',0,.65,.36,295,3900,.32,.045)
+    layer('sine',.018,.66,.31,178,1012,.16,.28)
+    layer('sine',.047,.62,.18,274,1515,.17,.22)
+    layer('air',.14,.42,.28,610,5300,.22,.03)
+    layer('grit',.487,.078,.28,1360,3900,.002,.003)
+    for(const f of [844,1266,1688]){
+      layer('sine',.486,.56,.2,f*.982,f,.012,.073,1.65)
+    }
+    layer('drive',.49,.51,.26,207,211,.019,.082)
+  }else if(kind==='perfect'){
+    // Compact original podium sting. The accent lands early so the next
+    // obstacle warning has the road to itself.
+    for(const [at,f] of [[0,392],[.112,494],[.212,587]]){
+      layer('drive',at,.21,.31,f*.99,f,.008,.046)
+      layer('sine',at,.25,.19,f*2,f*2,.011,.036)
+      layer('grit',at,.073,.22,2850,740,.002,.007)
+    }
+    for(const f of [196,392,494,587,784]){
+      layer('drive',.345,.84,f===196?.36:.18,f*.99,f,.012,.125,1.65)
+      layer('sine',.352,.72,.083,f*2.005,f*2.005,.014,.078)
+    }
+    layer('air',.253,.67,.33,7250,2500,.095,.028)
+    layer('drive',.343,.38,.48,135,56,.004,.016)
+    layer('sine',.45,.64,.105,2349,2349,.01,.05)
+  }else if(kind==='pickup'){
+    punch(.4,263)
+    layer('ring',0,.31,.51,350,3800,.025,.045)
+    layer('drive',.012,.27,.26,174,710,.008,.072)
+    layer('sine',.075,.37,.19,410,1240,.043,.033)
+    layer('ring',.04,.61,.41,490,4700,.12,.018)
+    layer('grit',.085,.51,.27,1300,211,.041,.087)
+    layer('drive',.11,.45,.28,207,75,.045,.02)
+    layer('ring',.14,.42,.3,3100,660,.008,.04)
+    layer('sine',.17,n/sampleRate-.18,.17,1590,1760,.006,.035,3)
+    layer('sine',.17,.52,.13,1580,1728)
+  }else if(kind==='boost'){
+    punch(.69)
+    layer('drive',.01,.71,.32,74,222,.05,.22)
+    layer('air',0,.69,.89,280,4900,.085,.12,1.6)
+    layer('grit',.09,.84,.59,1840,158,.078,.09,1.6)
+    layer('ring',.015,.65,.31,400,3200,.051,.035)
+    layer('sine',.068,.66,.15,195,1190,.07,.07,2.4)
+    layer('air',.28,.72,.61,940,93,.13,.04)
+    layer('air',.23,.71,.47,4500,160,.065,.09)
+  }else if(kind==='brake'){
+    punch(.46,270)
+    layer('air',0,.63,.54,4300,230,.009,.08)
+    layer('steel',0,.46,.24,690,88,.018,.02)
+    layer('drive',.035,.64,.46,276,51,.01,.095)
+    layer('ring',.05,.44,.28,2130,490,.008,.02)
+    layer('grit',.23,.52,.43,480,88)
+  }else if(kind==='blast'||kind==='hit'){
+    const big=kind==='blast',span=big?1.46:.63
+    punch(.86,big?152:227)
+    layer('grit',.003,span,big?.84:.96,big?3950:4750,68,.002,.023,3.8)
+    layer('air',.018,span,.96,560,60,.014,.025,1.85)
+    layer('drive',.013,span*.78,.62,119,38,.006,.062,2.7)
+    layer('steel',.003,.26,.41,495,109,.003,.012)
+    layer('ring',.042,span*.81,.38,1760,214,.016,.047)
+    if(big){
+      layer('air',.12,1.31,.86,1270,92,.021,.103,2.8)
+      layer('drive',.112,.87,.62,86,34,.007,.08)
+      layer('grit',.32,1.14,.59,454,70,.01,.045)
+      layer('air',.46,.98,.46,980,83,.045,.02)
+      layer('grit',.294,.7,.54,880,99,.015,.048,2.8)
+      layer('air',.22,1.61,.71,238,53,.083,.05,1.73)
+      layer('grit',.61,1.23,.43,214,78,.123,.082,1.83)
+    }
+    for(let i=0;i<(big?11:5);i++){
+      const delay=.035+(big?.87:.33)*(i/11)**1.37
+      const f=1150+(i*1877)%3900
+      layer('ring',delay,.105+i*.008,.39-i*.021,f,f*.35,.001,.002)
+      layer('steel',delay,.094+i*.011,(big?.102:.17)-i*.009,f*.47,big?f*.41:390+i*27,.001,.001)
+    }
+  }else if(kind==='land'){
+    layer('drive',0,.32,.72,111,46,.005,.018)
+    layer('air',.007,.23,.48,1630,90)
+    layer('steel',.051,.16,.27,202,72)
+    layer('grit',.057,.117,.32,2650,426,.002,.007)
+  }else if(kind==='jump'){
+    layer('sine',0,.33,.61,78,185,.018,.02)
+    layer('air',0,.48,.69,420,4250,.065,.037)
+    layer('ring',.055,.46,.38,740,2670,.045,.009)
+    layer('sine',.052,.42,.24,334,912,.035,.02)
+    layer('air',.107,.46,.39,2700,370,.028,.02)
+  }else if(kind==='activate'){
+    // Relay click followed by two upward steps into a bright ready tone.
+    layer('grit',0,.06,.36,1350,4280,.001,.004)
+    layer('drive',0,.19,.38,221,446,.008,.044)
+    layer('ring',.017,.28,.3,700,3900,.032,.037)
+    layer('sine',.064,.176,.28,480,925,.009,.038)
+    layer('drive',.129,.43,.33,632,660,.01,.068)
+    layer('sine',.136,.48,.21,1280,1320,.013,.028)
+    layer('sine',.147,.46,.18,1938,1980,.011,.018)
+  }else{
+    const down=kind==='low'
+    layer('ring',0,.24,.46,down?2810:730,down?530:2590,.008,.02)
+    layer('steel',0,.21,.23,down?238:124,down?91:204,.007,.026)
+    layer('grit',.094,.12,.58,3600,317,.002,.003)
+    layer('drive',.096,.25,.52,down?145:83,down?61:154,.002,.021)
+    layer('grit',.145,.171,.35,1510,172,.001,.012)
+  }
+  // Diffuse early reflections, mono-compatible bass and soft saturation.
+  const left=new Float32Array(n),right=new Float32Array(n)
+  const gain=kind==='blast'||kind==='hit'?.90:kind in warningLevels?1.47:1.15
+  for(let i=0;i<n;i++){
+    const fade=Math.min(1,(n-i)/1100),body=dry[i]+(dry[i-1821]||0)*.13
+    const l=(left[i-2179]||0)*.19+(right[i-3121]||0)*.17
+    const r=(right[i-2467]||0)*.19+(left[i-3503]||0)*.17
+    left[i]=fade*Math.tanh(gain*(body+.21*(dry[i-577]||0)+.13*(dry[i-2713]||0))+l)
+    right[i]=fade*Math.tanh(gain*(body+.21*(dry[i-883]||0)+.13*(dry[i-3331]||0))+r)
+  }
+  if(kind==='blast')pressureWave(left,right)
+  return [left,right]
+}
+
+// Keep the pressure component centred. The stereo debris above stays wide.
+// A fast front, delayed detonation and filtered turbulent tail, with upper
+// partials that survive small speakers and mono downmixing.
+function pressureWave(left,right){
+  let phase=0,after=0,seed=713,rumble=0,drift=0
+  for(let i=0;i<left.length;i++){
+    const t=i/sampleRate,u=Math.max(0,t-.164)
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    rumble+=.024*(seed/2147483648-1-rumble)
+    drift+=.009*(rumble-drift)
+    const turbulence=rumble-drift
+    phase+=tau*(46+104*Math.exp(-t*28)+10*Math.exp(-t*3)+9*turbulence)/sampleRate
+    after+=tau*(39+61*Math.exp(-u*17)+12*turbulence)/sampleRate
+    const front=Math.min(1,t*185)*Math.exp(-t*3.16)
+    const back=Math.min(1,u*66)*Math.exp(-u*2.25)
+    const weight=Math.min(1,(left.length-i)/3200)
+    const shock=front*(1.36*sin(phase)+.55*sin(phase*2)+.34*sin(phase*3.02))
+      +back*(1.08*sin(after)+.42*sin(after*3)+.26*sin(after*4.02))
+      +turbulence*(front*1.25+back*4.7)
+    left[i]=weight*Math.tanh(.94*left[i]+shock)
+    right[i]=weight*Math.tanh(.94*right[i]+shock)
+  }
+}

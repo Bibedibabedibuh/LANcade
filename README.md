@@ -1,12 +1,21 @@
-# LANcade 1.31.1 · 23 Spiele für eure LAN-Party
+# LANcade 1.32.0 · 25 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.31.1?](docs/releases/1.31.1.md) · [So startet ihr](#so-startet-ihr)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.32.0?](docs/releases/1.32.0.md) · [So startet ihr](#so-startet-ihr)
 
 **Android ab 9 (ARM64)** · Im gemeinsamen Release findet ihr die signierte Android-APK neben dem Windows-ZIP. Die App prüft beim Start GitHub und lädt erforderliche Updates selbst. Bestätigt die Installation in Android. [Installation, Testversionen und Offline-Modus](android/README.md)
 
 Ein Windows-PC oder ein Android-Handheld kann die Lobby hosten. Bis zu zwölf Leute spielen im selben Netzwerk mit. Gäste öffnen den Einladungslink auf einem PC oder Laptop im Browser. Bei erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.32.0
+
+- **Neue Spiele** · In VECTOR FALL weicht ihr Hindernissen aus, in Clan Wars baut ihr ein Königreich auf und in Chaos & Conquer verteidigt ihr euer Werk. VECTOR FALL und Clan Wars sind auch in Party-Sessions spielbar. Castle Wars entfällt in dieser Version. Seine bisherigen Ergebnisse bleiben in LANdash erhalten.
+- **LANcade TV** · Zeigt eine laufende Party auf einem weiteren Bildschirm. Die Regie folgt der Session. Für ein Einzelspiel wählt der Host den Raum.
+- **LAN-Suche** · Windows und Android finden verfügbare Sessions und TV-Übertragungen im selben Netz. Die manuelle Adresseingabe bleibt verfügbar.
+- **Android** · Im Startmenü könnt ihr offline gegen Bots spielen, eine Session starten oder beitreten und nach Updates suchen. Nach der Freigabe im Anmeldetab kehrt LANcade zur Lobby zurück und zeigt den LANdash-Namen und das Profilbild an.
+- **LANdash** · Alle 25 Spiele unterstützen Einzelwertungen. Für 23 davon sind auch Party-Wertungen möglich. Cup-Punkte setzen eine passende Freigabe voraus.
+- **Spiele und Bedienung** · Überarbeitete Bot-Einstellungen und Spielerliste sowie Verbesserungen an Jump Prix, Jetpack Jumble, Super Kart ’95 und Turbo Rally.
 
 ## Neu in 1.31.1
 
@@ -16,7 +25,7 @@ In **Galopp Blitz** haben alle nach einem Verbindungsabbruch 15 Sekunden Zeit f�
 
 ## Neu in 1.31.0
 
-Turbo Rally mit acht Strecken und der Originalmusik ist im Windows-Vollpaket und in der Android-APK enthalten. Android bietet alle 23 Spiele offline und als LAN-Host. Auf dem AYN THOR lässt sich die Lobby auf dem zweiten Display bedienen. Galaxy Brawl verwendet die mitgelieferte Raptor-Musik und die Soundeffekte.
+Seit Version 1.31.0 ist Turbo Rally mit acht Strecken und der Originalmusik im Windows-Vollpaket und in der Android-APK enthalten. Android bietet alle Spiele offline und als LAN-Host. Auf dem AYN THOR lässt sich die Lobby auf dem zweiten Display bedienen. Galaxy Brawl verwendet die mitgelieferte Raptor-Musik und die Soundeffekte.
 
 ## Neu in 1.30.0
 
@@ -32,7 +41,7 @@ Die Anmeldung, Avatarbilder und Ergebnisübertragung laufen jetzt über [landash
 
 ## Neu in 1.28.2
 
-LANdash kann die Ergebnisse aller 23 Einzelspiele und aller 21 Spiele für Party-Sessions übernehmen. Castle Carnage und Castle Wars bleiben Einzelspiele. [So verbindet ihr LANcade mit LANdash](#landashboard).
+Alle 25 Spiele sind einzeln spielbar. Party-Sessions unterstützen 23 davon. Castle Carnage und Chaos & Conquer spielt ihr als Einzelspiel. [So verbindet ihr LANcade mit LANdash](#landashboard).
 
 ## Neu in 1.28.1
 
@@ -60,7 +69,7 @@ Beim Einladen wählt ihr zwischen LAN, Internet und beiden Zugängen. Tank Tantr
 
 Jedes Spiel öffnet direkt sein vollständiges Hauptmenü mit den jeweiligen Einstellungen. Über das Tastatursymbol oder **F2** änderst du deine Tastenbelegung.
 
-Alle 23 Spiele zeigen der Raumleitung und den Gästen dieselben drei Bereiche. Genre, Titel, Spielerzahl und Kurzbeschreibung stehen auf breiten Bildschirmen unten links und sind rechtsbündig ausgerichtet. Das Seitenmenü schließt oben direkt an die erste Spalte an. Links stehen **Einstellungen**, **Regeln** und **Hilfe**. Unter **Hilfe** findest du das Ziel, zwei Schritte zum Spielen und die Wertung. Weitere Tipps, Regeln und Erklärungen kannst du aufklappen. Jede Spiellobby hat ihre eigene Musik. Der Lounge-Jazz läuft ausschließlich in der Party-Lobby. Unter den Tabs öffnest du die Tastenbelegung oder schaltest mit dem Lautsprecher die Lobbymusik für dieses Spiel ein und aus. Die Auswahl wird auf deinem Gerät gespeichert. Soundeffekte bleiben beim Umschalten hörbar. In der Mitte bearbeitest du deine persönlichen Einstellungen. Rechts siehst du die Spieler und ihre Bereitschaft. Die Raumleitung verwaltet hier auch die Bots und startet die Runde.
+Die Spiele zeigen der Raumleitung und den Gästen dieselben drei Bereiche. Genre, Titel, Spielerzahl und Kurzbeschreibung stehen auf breiten Bildschirmen unten links und sind rechtsbündig ausgerichtet. Das Seitenmenü schließt oben direkt an die erste Spalte an. Links stehen **Einstellungen**, **Regeln** und **Hilfe**. Unter **Hilfe** findest du das Ziel, zwei Schritte zum Spielen und die Wertung. Weitere Tipps, Regeln und Erklärungen kannst du aufklappen. Jede Spiellobby hat ihre eigene Musik. Der Lounge-Jazz läuft ausschließlich in der Party-Lobby. Unter den Tabs öffnest du die Tastenbelegung oder schaltest mit dem Lautsprecher die Lobbymusik für dieses Spiel ein und aus. Die Auswahl wird auf deinem Gerät gespeichert. Soundeffekte bleiben beim Umschalten hörbar. In der Mitte bearbeitest du deine persönlichen Einstellungen. Rechts siehst du die Spieler und ihre Bereitschaft. Die Raumleitung verwaltet hier auch die Bots und startet die Runde.
 
 Nur der Host verwaltet Bots. **+ Bot** fügt einen Bot hinzu, **− Bot** nimmt den letzten heraus und **Auffüllen** besetzt freie Plätze. Alle können selbst **Bereit** drücken. Mit **Alle bereitstellen** und **Runde starten** kann der Host sofort loslegen.
 
@@ -68,13 +77,25 @@ Mit **Pizza für alle** bringt ihr die ganze Lobby nach sechs Bier wieder auf di
 
 [Alle Änderungen in 1.25.0](docs/releases/1.25.0.md) · [Burgwache und Kart-Updates aus 1.24.0](docs/releases/1.24.0.md) · [Karten und Helden in Castle Carnage](docs/Castle-Carnage-2.md)
 
-Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Mania, Minigolf Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Squad sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
+Super Kart ’95, Cable Clash, Jetpack Jumble, Jump Prix, Minigolf Mayhem, POGO RUSH, Tank Tantrum, Toybox TNT und Trigger Squad sind spielbare Prototypen. Regeln, Balance und Bedienung können sich noch ändern.
+
+## Clan Wars · Echtzeitstrategie
+
+Zwei bis zwölf Königreiche kämpfen gleichzeitig über 10 bis 60 Minuten. Menschen und Bots teilen sich die zwölf Plätze. Für eine erste Partie eignen sich **Kampf um die Krone**, zehn Minuten und zwei Bots. Du startest nur mit deiner Burg. Setze das kostenlose Sägewerk auf ein freies Feld. Baue anschließend Goldmine, Hof und Kaserne. Bilde deine erste Miliz aus und öffne mit **M** die Weltkarte. Auf der Goldinsel sicherst du dir mehr Einkommen. Die Königsfestung bringt im Finale doppelten Ruhm.
+
+Unter **Heimat** siehst du nach der ersten Miliz die nächsten Baupläne und ihren Nutzen. Wähle zum Beispiel ein Heerlager und einen Schießplatz. Damit kannst du Bogenschützen ausbilden und die Burg zum Dorf ausbauen. Unter **Freischaltungen** kannst du alle bisherigen Hinweise nachlesen.
+
+[Regeln, Steuerung und Spielmodi](docs/Kronenkrawall.md)
+
+## VECTOR FALL · 3D-Endless-Runner
+
+Fliege durch Metroplex, Foundry und Meltdown. Wechsle mit A/D die Spur, springe mit W oder der Leertaste über gelbe Hindernisse und halte S für cyanfarbene Durchlässe. Im freien Spiel startet eine Einzelperson mit Endless Solo. Mit Gästen oder Bots steht Last Pilot Standing bereit. [Regeln, Steuerung und Technik](docs/Vector-Fall.md)
 
 ## So startet ihr
 
 **Zweiter Spieler am selben Windows-PC** · Klicke als Host unten auf **Gastfenster**. Wähle im zweiten Fenster einen eigenen Namen oder ein anderes Profil und tritt demselben Spiel bei. Dafür reicht **LAN** oder **LAN + Internet**. Du brauchst keine IP-Adresse einzugeben. Ein weiterer Klick aktiviert das vorhandene Gastfenster. Tastatureingaben gehen an das aktive Fenster. Du kannst den Gast separat schließen. Beim Beenden des Hauptfensters endet die Party für beide.
 
-1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** das Vollpaket `Windows-LANcade-1.31.1-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
+1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** das Vollpaket `Windows-LANcade-1.32.0-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
 2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
 3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Im freien Spiel kann jeder mit **Spiel öffnen** einen Raum leiten. Weitere Spieler wählen **Beitreten** oder **Zuschauen**.
 4. Direkt über dem Startknopf bestätigt ihr einzeln mit **Bereit** oder die Raumleitung wählt **Alle bereitstellen**. Jeder kann seine Zusage vor dem Start zurücknehmen. Neue und wiederverbundene Spieler brauchen eine neue Bestätigung. Bots und Zuschauer stimmen nicht ab. Sobald alle bereit sind und die Mindestbesetzung stimmt, kann die Raumleitung starten.
@@ -84,6 +105,22 @@ Mit **DE / EN** im Hauptmenü oder bei der Anmeldung wählst du die Sprache für
 **Lobby-Chat** · Die Sprechblase öffnet rechts eine Seitenleiste über die volle Fensterhöhe. Ziehe am linken Rand, um die Breite zu ändern. Ein Doppelklick auf den Rand stellt die automatische Breite wieder her. LANcade merkt sich pro Spielerprofil auf diesem Gerät die Breite und ob der Chat offen oder geschlossen ist. Beim Raumwechsel bleibt die Seitenleiste in diesem Zustand. Links kannst du weiterspielen oder zuschauen. Im Reiter **Lobby** schreibst du an die ganze Party. Im Spielraum und während der Runde ist bei jedem Öffnen der Reiter mit dem Spielnamen vorausgewählt. Dort lesen und schreiben nur die Spieler und Zuschauer dieses Raums. Beide Chats haben eigene Entwürfe und Zähler für ungelesene Nachrichten. Enter oder der Sendepfeil sendet an den gewählten Chat. Beim Spielen und Zuschauen klappt **F3** den Chat ein und aus, auch wenn das Spiel die Maus festhält. Zum Schließen kannst du auch den Pfeil oben rechts oder im Eingabefeld Esc nutzen. Bei wenig Platz schiebt der Chat die Ansicht zur Seite. Ein Klick auf den linken Rand holt sie zurück. Der Server speichert die letzten 50 Nachrichten je Chat im Arbeitsspeicher. Der Raumverlauf endet beim Schließen des Spielraums, der Lobbyverlauf beim Beenden des Servers.
 
 
+## LANcade TV am Beamer
+
+Unter Windows unten neben **Gastfenster** auf **LANcade TV** klicken. Die Suche zeigt zehn Sekunden lang die TV-Ankündigungen von Windows- und Android-Hosts im selben LAN an. Wähle einen Host oder **Eigene Party zeigen**. Das separate TV-Fenster startet im Vollbild und belegt keinen Spielerplatz. Mit **Esc** kannst du das Fenster auf einen zweiten Bildschirm verschieben und dort mit **F11** wieder ins Vollbild wechseln. **Alt+F4** schließt das TV-Fenster. Die eigene Party läuft weiter. Bei älteren Hosts oder gesperrten Broadcasts kannst du den TV-Link oder die lokale Gästeadresse direkt eingeben.
+
+Auf Android kannst du direkt im Startmenü **LANcade TV** wählen. Die App sucht im LAN nach Hosts mit freiem TV-Platz. Wähle den Host für die Vollbildansicht. Mit **B** oder **Zurück** wechselst du wieder zur Host-Auswahl. Alternativ funktioniert auch der TV-Link im Browser.
+
+1. Öffne am Host **Netzwerk & Hosting → LANcade TV**. Klicke auf die TV-Adresse, um sie zu kopieren. Der Link besteht aus der internen Gästeadresse mit Port und dem Pfad `/tv`.
+2. Öffne den TV-Link im selben LAN am Beamer-PC oder in Chrome auf einem Android-Handheld. Nutze auf dem Handheld das Querformat und achte auf den Zusatz `/tv`. Tippe ins Bild, um **Vollbild** einzublenden. Mit **Zurück** auf Android oder **Esc** am PC verlässt du das Vollbild. Der Browser zeichnet das Spiel selbst und braucht dieselbe Grafikunterstützung wie ein normaler Zuschauer.
+3. Im freien Spiel folgt **Automatisch** einem besetzten Spielraum und bevorzugt laufende Partien. Wähle am Host bei Bedarf einen bestimmten offenen Raum. Die Party-Session übernimmt automatisch die Regie von der Priowahl über Spielvorbereitung, Spiel und Siegerehrung bis zur Gesamtwertung.
+
+Bis zu zwölf TV-Browser können dasselbe Programm empfangen. Sie benötigen weder Profil noch Spielerplatz. Die Anzeige nimmt weder am Chat noch an Bereitschaft, Priowahl oder Wertung teil. Im LAN ist TV standardmäßig eingeschaltet. Du kannst es am Host für alle Bildschirme ausschalten. Der externe HTTPS-Zugang bietet kein TV an.
+
+Die Regie wechselt in der Regel nach 8 bis 11 Sekunden, bei wichtigen Aktionen oder einem Ausfall früher. Einige Spiele verwenden ihre eigene Renn- oder Zuschauerregie. Gemeinsame Arenen zeigen das ganze Spielfeld und eine Nahaufnahme. Die Perspektiven beruhen auf den verfügbaren Zuschauerdaten und können von der lokalen Spielersicht abweichen. Bei Aim Gott richtet sich die Kamera nach den übertragenen Zielpunkten und ersatzweise nach der Zielscheibe.
+
+Bei taktischen Spielen kannst du **5, 10 oder 20 Sekunden** Verzögerung wählen. Der Host puffert auch Spielwechsel und Ergebnisse. Beim Umschalten verbinden sich die Fernseher erneut. Die Einstellung gilt nur für LANcade TV, der normale Zuschauermodus bleibt live.
+
 ## Spiel einrichten und Mitspieler einladen
 
 Auf dem Startbildschirm jedes Spiels stehen links Titel, Genre und Spielerzahl vor dem Spielmotiv. Rechts findest du die Einstellungen und den Startknopf. Auf schmalen Bildschirmen stehen die Bereiche untereinander.
@@ -92,6 +129,10 @@ Mit **Einladen** im Spielraum hast du zwei Möglichkeiten.
 
 - **Lobby** · Klicke neben einem wartenden Spieler auf **Einladen**. Die Person kann innerhalb von 30 Sekunden annehmen oder ablehnen. Bei einer laufenden oder vollen Runde können Gäste ohne Platz zuschauen.
 - **IP-Adresse** · Kopiere den internen Link für das gewählte Netz oder den externen HTTPS-Link für Gäste von außerhalb. Der Link öffnet das ausgewählte Spiel. In der Party-Lobby führt er zur Lobby.
+
+### Debug & Cheats
+
+Im freien Spiel öffnet der Server-Host mit **F6** oder **Debug** die [Testwerkzeuge für jedes Spiel](docs/Admin-Debug.md). Nach der Aktivierung sehen alle die Markierung **TEST**. Der Raum bleibt bis zum Schließen ohne LANdash-Wertung.
 
 ### Hosting-Modus und Ping
 
@@ -183,9 +224,13 @@ Für den ersten Start nach dem Klonen das Repository in PowerShell öffnen und m
 
 ## Ausführen und bauen
 
-Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und alle 23 Spielmodule. Gäste brauchen nur ihren Browser.
+Auf dem Party-PC werden Windows x64, .NET Framework 4.8 und die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) benötigt. Die EXE enthält Node.js, die WebView2-Anbindung, alle lokalen Spielressourcen und die Spielmodule. Gäste brauchen nur ihren Browser.
 
 Ein Doppelklick öffnet das Spielfenster. Die Leiste unten zeigt den Serverstatus, die Host-Adresse, die gewählte Netzwerkschnittstelle, die Gästezahl und die kopierbare LAN-Adresse. Im Vollbild wird sie ausgeblendet. Beim Minimieren läuft die Party weiter. Ein zweiter Start aktiviert das vorhandene Fenster. Schließen beendet die Party für alle. Nach „Party beitreten“ führt Alt+Pos1 zurück zur eigenen Party.
+
+Mit **Party beitreten** sucht die Windows-App zehn Sekunden lang nach Windows- und Android-Hosts im selben LAN. Die Suche funktioniert auch bei ausgeschaltetem LANcade TV. **Erneut suchen** aktualisiert die Liste. Bei gesperrten UDP-Broadcasts kannst du die Adresse oder den Einladungslink eingeben.
+
+Für den Beitritt und **LANcade TV** senden Hosts ihren aktuellen Spielernamen zusammen mit Gästeport und Version im LAN. Windows und Android zeigen den Namen über der Adresse an. So kannst du auch gleichnamige Hosts anhand der Adresse unterscheiden. Bei älteren Hosts erscheinen nur Adresse und Version.
 
 Die Titelleiste des Programmfensters zeigt die installierte LANcade-Version. Oben beim Logo steht die Version der verbundenen Lobby. Bei einer fremden Party können sich die beiden Nummern unterscheiden.
 
@@ -206,11 +251,11 @@ Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu no
 
 Im freien Spiel kann pro Spiel ein Raum geöffnet sein. Verschiedene Gruppen können parallel spielen. Wer den Raum öffnet, verwaltet Regeln, Bots und Rundenstart. Verlässt diese Person den Raum, übernimmt die am längsten anwesende verbundene Person mit Spielplatz. Bei einem Verbindungsabbruch wartet LANcade dafür fünf Sekunden. Zuschauer übernehmen nie die Leitung. Ein leerer Raum bleibt eine Minute für die Rückkehr offen. Die Party-Session und Servereinstellungen steuert weiterhin nur der Server-Host.
 
-Die Spielkarten bleiben alphabetisch sortiert. Mint zeigt offene Räume, Gold laufende Runden, Rot volle Räume, Blau den eigenen Raum und Violett Einladungen. Die ersten drei Avatare zeigen Mitspieler, die Raumleitung steht vorne. Auf schmalen Karten öffnet das Auge die Zuschaueransicht. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Unter **Audio** oben rechts schaltest du Musik und Soundeffekte für die Party-Lobby und alle Spiele unabhängig voneinander ein oder aus. Unter **Musik der Party-Lobby** stehen Jazz Lounge und zehn bearbeitete Aufnahmen zur Wahl. Bei Einzeltiteln siehst du die Herkunft und die Länge der Schleife. Nach dem Intro wiederholt sich der Titel automatisch. **Zufallswiedergabe** spielt alle elf Stücke einmal und mischt sie dann neu. Die Zeile darunter zeigt den aktuellen Titel. Mit **Jazzfassungen** spielt ein virtuelles Ensemble die zehn Titel mit Klavier, E-Piano, Gitarre, Vibrafon, Holzbläsern, Bass und Schlagzeug. Grundlage sind die aus den Aufnahmen erkannten Noten. Jazz Lounge bleibt unverändert. Beim Spielwechsel pausiert die Wiedergabe. Der Browser speichert deine Auswahl. Die persönlichen Einstellungen der einzelnen Spiele bleiben erhalten. In Jump Mania liegen Musik und Effekte als gemeinsame Tonspur vor. Sie läuft nur, wenn beide Schalter an sind. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
+Die Spielkarten bleiben alphabetisch sortiert. Mint zeigt offene Räume, Gold laufende Runden, Rot volle Räume, Blau den eigenen Raum und Violett Einladungen. Die ersten drei Avatare zeigen Mitspieler, die Raumleitung steht vorne. Auf schmalen Karten öffnet das Auge die Zuschaueransicht. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Unter **Audio** oben rechts schaltest du Musik und Soundeffekte für die Party-Lobby und alle Spiele unabhängig voneinander ein oder aus. Unter **Musik der Party-Lobby** stehen Jazz Lounge und zehn bearbeitete Aufnahmen zur Wahl. Bei Einzeltiteln siehst du die Herkunft und die Länge der Schleife. Nach dem Intro wiederholt sich der Titel automatisch. **Zufallswiedergabe** spielt alle elf Stücke einmal und mischt sie dann neu. Die Zeile darunter zeigt den aktuellen Titel. Mit **Jazzfassungen** spielt ein virtuelles Ensemble die zehn Titel mit Klavier, E-Piano, Gitarre, Vibrafon, Holzbläsern, Bass und Schlagzeug. Grundlage sind die aus den Aufnahmen erkannten Noten. Jazz Lounge bleibt unverändert. Beim Spielwechsel pausiert die Wiedergabe. Der Browser speichert deine Auswahl. Die persönlichen Einstellungen der einzelnen Spiele bleiben erhalten. In Jump Prix liegen Musik und Effekte als gemeinsame Tonspur vor. Sie läuft nur, wenn beide Schalter an sind. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
 
-**Zuschauen** funktioniert in allen 23 Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
+**Zuschauen** funktioniert in allen Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
 
-Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu sehen. Zuschauer belegen keinen Platz, erhalten keine Punkte und bleiben beim Neustart im selben Raum Zuschauer. Zum Mitspielen kehrst du in die Lobby zurück und wählst vor dem nächsten Start „Beitreten“. In Castle Wars siehst du als Zuschauer die Aufstellung des Hosts. In Jetoni Wars siehst du die Bahn des Hosts. Private Anfragen und Kreditlisten bleiben ausgeblendet.
+Das Auge oben zeigt die Zuschauerzahl. Tippe darauf, um die Namen und Rollen zu sehen. Zuschauer belegen keinen Platz, erhalten keine Punkte und bleiben beim Neustart im selben Raum Zuschauer. Zum Mitspielen kehrst du in die Lobby zurück und wählst vor dem nächsten Start „Beitreten“. In Jetoni Wars siehst du die Bahn des Hosts. Private Anfragen und Kreditlisten bleiben ausgeblendet.
 
 Beim Öffnen eines Spiels zeigt die Lobby den Namen des Spielraums an, bis die Spielseite geladen ist und die ersten Spieldaten eintreffen. Nach acht Sekunden kannst du mit „Erneut versuchen“ die Verbindung neu aufbauen. „Zur Lobby“ bringt dich zur Spielkarte oder zum Session-Spielplan zurück. Während einer laufenden Runde erklärt die Rückfrage, was mit deinem Platz passiert. Über das × auf der Spielkarte können die Raumleitung und der Server-Host den Raum für alle schließen.
 
@@ -237,46 +282,12 @@ Klickt auf die Online-Anzeige, um alle Namen und laufenden Spiele zu sehen. Wer 
 
 Danach gibt es keine Punkte. Bei Gleichstand gibt es für den geteilten Platz gleich viele Basispunkte. Teilen sich zwei den ersten Platz, folgt Platz drei. Bei Dagestan Octagon zählt im Teammodus der Platz des Teams für jedes Mitglied. Bots können Plätze belegen, erhalten aber keine Session-Punkte.
 
-Es gibt 21 Session-Spiele. In einer Session können bis zu zwölf Personen mitspielen. Castle Carnage und Castle Wars bleiben Einzelspiele. Auch allein kannst du eine Session öffnen und vor dem Rundenstart Bots hinzufügen. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
+Es gibt 22 Session-Spiele. In einer Session können bis zu zwölf Personen mitspielen. Castle Carnage bleibt ein Einzelspiel. Auch allein kannst du eine Session öffnen und vor dem Rundenstart Bots hinzufügen. In der Pause können neue Gäste bei freien Plätzen eine der verbleibenden Runden als Prio wählen. Bei kurzen Aussetzern im gleichen Browser mit derselben Adresse zurückkommen. Der Server behält die Wertung bis zum Ende der Session oder bis die EXE geschlossen wird.
 
 - **Prio ändern.** Wer in der Pause einsteigt, kann die Wahl bis zum Öffnen der nächsten Runde ändern. Überspringt der Host deine Prio, rückt sie automatisch auf die nächste Runde. Du kannst sie in dieser Pause noch verschieben. Nach dem Finale gibt es keine Ersatzrunde.
 - **Platz freigeben.** Bei der Priowahl und in Pausen kann der Host den Platz eines Offline-Gasts freigeben. Bisherige Punkte bleiben in der Tabelle. Im selben Browser ist bei freiem Platz ein Wiedereinstieg mit der bisherigen Wertung möglich. Fehlt vor dem Spielstart jemand im Spielraum, fragt LANcade beim Host nach.
 - **Rundenergebnis öffnen.** Klappe im Spielplan eine gewertete Runde auf. Du siehst pro Person die Platzierung, soweit vom Spiel gemeldet, die Prio, den Punktegewinn und den damaligen Gesamtstand. Wer nicht angetreten ist oder die Runde nicht beendet hat, erhält null Punkte. Ist der Grund bekannt, steht dort „Aufgegeben“ oder „Verbindung verloren“. Hängt die Siegerehrung, kann der Host sie nach 30 Sekunden in der Lobby abschließen. Die Punkte bleiben erhalten.
 - **LANDashboard.** Die Schnittstelle erfasst insgesamt bis zu zwölf Personen, auch nach einer Platzfreigabe. Für einen dreizehnten Teilnehmer kann der Host nach Rückfrage lokal weiterspielen. Die Session gilt dann im Dashboard als abgebrochen.
-
-## Castle Wars · 2 bis 12 Spieler
-
-**Schnellstart** – Das erste Angriffsziel ist schon ausgewählt. Baue eine Kaserne oder Kriegerhütte. Deine Truppen marschieren und kämpfen selbstständig. Mit dem Mausrad zoomst du, mit Umschalt + Mausrad neigst du die Kamera. Castle Wars und Castle Carnage merken sich gemeinsam den letzten Winkel. Mit F siehst du die ganze Karte von oben. Wetter und Tageszeit folgen der Spielzeit und haben keinen Einfluss auf Kämpfe.
-
-Die Befehlsleiste mit Minikarte und Bauplätzen steht links. Oben siehst du Gold, Truppen und die Zeit bis zur nächsten Welle. Ein Klick auf deine Burg in der Kopfleiste bringt dich zurück nach Hause. „Ton an“ und „Ton aus“ schalten die Musik, Stimmen und Geräusche aus Castle Carnage gemeinsam um. Mehr zu [Kampf und Darstellung](docs/throne-wars/castle-wars-stufe-6.md).
-
-Wähle im Einzelspiel unter **Spieler** die Zahl der Plätze. Freie Plätze spielen als Bots. Unter **Regeln** verteilst du die Plätze auf Teams und gibst jedem Team oder jedem Spieler eine Burg. „Aufteilung anwenden“ ersetzt die Einzelzuordnung. Unter **Spieler** kannst du danach Volk, Team und Burg für jeden Platz ändern. Mehrere Spieler dürfen eine Burg teilen, wenn sie im selben Team sind. Mindestens zwei Teams müssen antreten.
-
-Unter **Spiel** wählst du eines der sechs Grafiksets aus Castle Carnage, die Zeit und die Verteilung. „Zusammen“ setzt verbündete Burgen nebeneinander, „Frei verteilt“ mischt alle Standorte. Alle Teams spielen auf derselben Karte. Eine neue Karte ändert die Vorschau für alle.
-
-**Bauen** – Du startest mit 150 Gold und vier eigenen Bauplätzen. Alle 15 Sekunden erhältst du 25 Gold. Jedes fertige Gebäude entsendet pro Welle eine Einheit, solange weniger als drei seiner Truppen im Feld sind. Über das „i“ siehst du die Fähigkeit und die Werte vor dem Bau.
-
-| Gold | Menschen | Orks |
-| ---: | --- | --- |
-| 100 | Kaserne · Schwertkämpfer blockt den ersten Geschosstreffer zur Hälfte | Kriegerhütte · Axtkrieger verstärkt den ersten Hieb pro Ziel |
-| 100 | Schießplatz · Bogenschütze mit Weitschuss | Wurflager · Axtwerfer trifft ein zweites Ziel |
-| 150 | Stall · Ritter unterbricht und betäubt beim Ansturm | Ogerlager · Oger trifft bei jedem dritten Hieb einen weiteren Gegner |
-| 150 | Kapelle · Heiler versorgt Verwundete | Tempel · Schamane beschleunigt zwei Verbündete |
-| 200 | Werkstatt · Balliste mit fünffachem Burgschaden | Schmiede · Katapult mit dreifachem Burgschaden und Flächenwirkung |
-
-**Stufe II** – Wähle den bebauten Platz erneut. Der Ausbau kostet genauso viel wie der Bau. Beides dauert fünf Sekunden und belegt den Baumeister. Neue Truppen erhalten rund 30 % mehr LP und Grundschaden. Bei Heiler und Schamane steigt statt des Schadens die Wirkungsstärke. Verkauf erstattet die Hälfte der gesamten Investition. Vorhandene Truppen bleiben unverändert.
-
-**Zauber** – Der Feldbote lenkt deine marschierenden Truppen vom bisherigen Ziel zu einer anderen Burg um. Die Flagge für die nächste Welle bleibt unverändert. Wachen und kämpfende Einheiten bleiben im Einsatz. Nach 45 Sekunden ist der Bote erneut bereit. Belagerungsschutz halbiert für zehn Sekunden den Schaden an einer eigenen oder verbündeten Burg. Die Abklingzeit von 90 Sekunden gilt sowohl für den Spieler als auch für die geschützte Burg. Beide Zauber sind von Anfang an verfügbar und kosten kein Gold.
-
-**Held** – Sobald dein erstes Gebäude Stufe II erreicht, wählst du im Reiter „Held“ kostenlos einen von drei Helden deines Volks. Die Wahl gilt für diese Runde. Im Heldenreiter führt ein Rechtsklick auf den Boden zum Ziel, auf einen Feind zur Verfolgung und auf eine Burg zum Angriff oder zur Unterstützung. „Halten“ beendet den Marsch. In Reichweite kämpft dein Held selbstständig. Die Spezialfähigkeit löst du im Reiter aus. Ein Linksklick auf deinen Helden öffnet den Reiter erneut. Nach seinem Tod kehrt der Held nach 30 Spielsekunden an deine Burg zurück, solange sie steht. [Alle sechs Helden und ihre Fähigkeiten](docs/throne-wars/castle-wars-stufe-3.md)
-
-**Erfahrung** – Dein Held sammelt bis zu 40 EP pro Welle durch Begleitschutz, Gefechte, Belagerung und Heilung. Jeder Aufstieg bis Stufe 6 verbessert seine Lebenspunkte und seinen Grundschaden. Unter **Held → Ausbau** gibst du pro Aufstieg einen Punkt für die Wirkung, eine Besonderheit deiner Fähigkeit oder eine kürzere Abklingzeit aus. Jeder Weg hat drei Ränge. Deine Wahl gilt für diese Runde, auch nach Tod oder Verbindungsabbruch. [EP und Ausbauwerte](docs/throne-wars/castle-wars-stufe-4.md)
-
-**Inventar** – Klicke neben einer eigenen oder verbündeten Burg auf den Händler oder öffne **Held → Inventar**. Im goldenen Kreis kannst du für dein persönliches Gold kaufen, verkaufen und die Ausrüstung wechseln. Dein Held trägt eine Waffe, eine Rüstung und ein Schmuckstück. Drei Rucksackplätze nehmen Reserven und einen Heiltrank auf. Trinken geht auch im Feld. [Alle Gegenstände und Preise](docs/throne-wars/castle-wars-stufe-5.md)
-
-**Flagge** – Wechsle aus „Held“ in einen anderen Reiter. Wähle ein Ziel in der Liste oder per Rechtsklick auf eine Burg auf der Karte oder Minikarte. Eigene Burg bedeutet Verteidigung, verbündete Burg Unterstützung und gegnerische Burg Angriff. Bereits marschierende Truppen behalten ihren Auftrag. Die Leertaste zentriert die eigene Burg und F wechselt zur Übersicht. Ziehen, Mausrad, Bildschirmrand und Minikarte bewegen die Kamera.
-
-**Sieg** – Das letzte Team mit mindestens einer Burg gewinnt. Nach 6, 12 oder 20 Spielminuten entscheidet der Anteil der verbliebenen Burg-LP am Anfangswert des gesamten Teams. Ausgeschiedene Teams werden nach der Zeit ihres letzten Burgverlusts gewertet. Beim Verbindungsabbruch übernimmt ein Bot bis zur Rückkehr.
 
 ## Castle Carnage · PC
 
@@ -366,7 +377,9 @@ Die Modulkennung ist `triggerfriends`. Simulation und Sichtprüfung mit `node --
 
 ## Toybox TNT
 
-Wähle unter **Deine Einstellungen** eines der zwölf Holztiere. Ein Häkchen zeigt deine Figur. Die Tiere anderer Spieler sind ausgegraut. Wählst du die Figur eines Bots, bekommt er automatisch ein anderes Tier. Die Auswahl gilt für diesen Spielraum und lässt dein Profil unverändert.
+Wähle unter **Deine Einstellungen** eines der zwölf Holztiere. Ein Häkchen zeigt deine Figur. Die Tiere anderer Spieler sind ausgegraut. Wählst du die Figur eines Bots, bekommt er automatisch ein anderes Tier.
+
+Bombendesign und Explosionsfarbe werden auf deinem Gerät für jedes Holztier und Profil einzeln gespeichert. Alle sehen die Farben der jeweiligen Spielfigur, auch wenn jemand die Bombe wegkickt oder eine Kettenreaktion auslöst. In Hot Potato bestimmt der aktuelle Träger die Farben. **Standard** setzt die Farben des gewählten Tiers zurück. Die Hervorhebung deiner eigenen Figur bleibt eine persönliche Anzeigeoption.
 
 In der Knallwerkstatt spielen zwei bis zwölf Holztiere drei Durchgänge. Der Host kann freie Plätze mit Bots füllen und ihre Stärke einzeln ändern. Eine Einzelpartie gegen Bots bleibt lokal. In der Party-Session zählt die gesamte Partie als eine Runde. Die meisten Siege gewinnen, bei Gleichstand die niedrigere Summe der Platzierungen. Bots belegen Plätze und bekommen keine Session-Punkte.
 
@@ -995,7 +1008,7 @@ Bei Gleichstand teilen sich Spieler den Platz. Die Live-Rangliste zeigt für jed
 
 Die Bot-Stärke lässt sich pro Platz einstellen. Gäste ersetzen vor dem Start bei Bedarf Bots. Ein Einzelspiel gegen Bots bleibt lokales Training. Die Party-Session übernimmt den Endstand mit den tatsächlichen Plätzen.
 
-## Jump Mania · 1 bis 12 Spieler
+## Jump Prix · 1 bis 12 Spieler
 
 Die Windows-EXE und die Android-APK enthalten die gemeinsame Welt mit Spielkern und Startdaten. Wählt in der Lobby zwischen World Domination, Nur Bestzeiten und Missionsrunde.
 
@@ -1037,11 +1050,11 @@ Der Host wählt zwischen der geringsten Schlagzahl und der kürzesten Gesamtzeit
 
 ## Eigene Tasten
 
-Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes der 23 Spiele und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
+Drücke **F2** oder öffne **Tasten** in der Lobby oder im Spiel. Jedes Spiel und die Lobby haben eine eigene Belegung mit bis zu zwei Tasten pro Aktion. Klicke ein Feld an und drücke die gewünschte Taste. Belegte Tasten tauschen die Plätze. Esc bricht die Eingabe ab, Entf entfernt eine Zweittaste. „Standard“ setzt nur das gewählte Spiel, Gerät und den geöffneten Bereich zurück. Bei laufender Runde geht das Spiel für alle weiter.
 
 Für Controller öffnest du **F2 → Spiel → Gamepad**. Wähle eine Aktion und drücke eine Taste oder bewege einen Stick. Alternativ kannst du die Taste oder Stickrichtung aus der Liste wählen, auch ohne angeschlossenen Controller. LS und RS bezeichnen den linken und rechten Stick. Mit dem Plus ergänzt du eine zweite Eingabe.
 
-Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage und Castle Wars lässt sich das Menü mit dem Controller bedienen. Die anderen 21 Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
+Jedes Spiel zeigt nur die verfügbaren Bereiche an. In Castle Carnage lässt sich das Menü mit dem Controller bedienen. Die anderen Spiele bieten auch eine Belegung für die laufende Runde. Menü, Zuschauen und Siegerehrung können je nach Spiel eigene Tasten haben. So darf A im Spiel schießen und im Menü bestätigen. Änderungen greifen sofort.
 
 Die Belegung wird lokal in diesem Browser pro Serveradresse einschließlich Port gespeichert. Bei gekoppeltem LANDashboard-Profil bleibt sie auch nach einer Umbenennung erhalten. Für Gäste gilt der lokale Spielername. Ist der Browserspeicher gesperrt, gilt die Belegung für diese Sitzung.
 
@@ -1245,7 +1258,7 @@ browser.cjs prüft Kickring und Dagestan Octagon mit Host und Gästen in Chrome.
 
 [Einbindung und Prüfschritte für neue Spiele](docs/Spielelobbys-und-Siegerehrung.md#2-siegerehrung)
 
-Alle 23 Spiele nutzen dieselbe Siegerehrung für Platzierungen, Auszeichnungen und Endstand. Teilnehmer schalten mit „Weiter“ für den ganzen Raum zum nächsten Titel. Zuschauer verfolgen denselben Stand. Im freien Spiel kann die Raumleitung die Platzierungen überspringen oder direkt zum Endstand wechseln. Die Statistik lässt sich nach der Platzvergabe öffnen.
+Die Spiele nutzen dieselbe Siegerehrung für Platzierungen, Auszeichnungen und Endstand. Teilnehmer schalten mit „Weiter“ für den ganzen Raum zum nächsten Titel. Zuschauer verfolgen denselben Stand. Im freien Spiel kann die Raumleitung die Platzierungen überspringen oder direkt zum Endstand wechseln. Die Statistik lässt sich nach der Platzvergabe öffnen.
 
 Die Spiele bestimmen die Rangfolge, Bonuspunkte, Ehrentitel und Statistiken nach ihren eigenen Regeln. Brickstorm zeigt bei mehreren Durchgängen auch die Zwischenstände. In Castle Carnage entscheidet die Raumleitung nach einem regulären Ende, ob die Schlacht gewertet wird.
 
@@ -1253,7 +1266,7 @@ Die Party-Session blendet ihre Punkte nach der Siegerehrung ein. Über „Zur Si
 
 `app/presentation.mjs` steuert die Freigabe und den Schrittabstand. `reveal.js` liefert den gemeinsamen Zeitplan für Browser und Server. `ceremony.js` und `ceremony.css` zeigen die Daten der Spielmodule an und lösen die jeweiligen Soundeffekte einmal pro Aufdeckschritt aus. Session und LANDashboard übernehmen die vom Spiel berechneten Plätze unabhängig vom Aufdeckschritt.
 
-`node tests/ceremony-rooms.cjs runtime/LANcade.exe` lädt die Ergebnisansichten aller 23 Spiele aus der gebauten EXE. Der Test spielt Galaxy Brawl mit mehreren Browsern bis zur Revanche und bis zum Ende einer Party-Session. Ohne EXE-Pfad startet der Test den Server aus dem Quellcode.
+`node tests/ceremony-rooms.cjs runtime/LANcade.exe` lädt die Ergebnisansichten aller Spiele aus der gebauten EXE. Der Test spielt Galaxy Brawl mit mehreren Browsern bis zur Revanche und bis zum Ende einer Party-Session. Ohne EXE-Pfad startet der Test den Server aus dem Quellcode.
 
 ## Gestaltung
 

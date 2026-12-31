@@ -1,9 +1,11 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {Match,defaults,configure} from './match.mjs'
 import {MAX_HANDICAP,FAST_SPEED,OUTRO_MS} from '../../public/brickstorm/pieces.js'
 
 export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,host,session,onChange,onResult}){
   const clients=new Map(),bots=[],options={...defaults}
+  const botName = createBotNames(() => clients.values(), () => bots)
   const handicaps=new Map()
   const podium=new Presentation(session)
   let choice,askedRound
@@ -111,6 +113,9 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       else if(m.type==='team'&&player&&[0,1].includes(m.team))player.team=m.team
       else if(m.type==='handicap'&&player&&Number.isInteger(m.value)&&m.value>=0&&m.value<=MAX_HANDICAP){
         handicaps.set(player.id,m.value)
+      }else if(m.type==='clearBots'){
+        for(const p of bots)handicaps.delete(p.id)
+        bots.length=0
       }else if(m.type==='remove'&&bots.includes(player)){
         handicaps.delete(player.id)
         bots.splice(bots.indexOf(player),1)
@@ -125,7 +130,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
             // A single addition copies the last seat. Bulk fill balances each new seat.
             const team=!m.fill&&previous&&options.goal==='team'?previous.team:balance()
             if(previous&&handicaps.has(previous.id))handicaps.set(id,handicaps.get(previous.id))
-            bots.push({id,name:'Bot '+i,level:previous?.level??m.level,team})
+            bots.push({id,get name(){return botName(this.id)},level:previous?.level??m.level,team})
           }
         }
       }else if(m.type==='start'){
@@ -193,6 +198,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     broadcast(true)
   }
   return {
+    debugState:()=>match,
     presentationDone:podium.finished,leaderChanged:broadcast,
     watch(ws,user){
       send(ws,JSON.stringify({you:user.id}))

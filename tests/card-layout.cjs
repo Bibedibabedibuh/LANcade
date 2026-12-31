@@ -37,7 +37,14 @@ async function run(){
     const diffs=await host.evaluate(async()=>{
       await document.fonts.ready
       const cards=[...document.querySelectorAll('#gameCards article.card')]
+      const renamed={jumpprix:'JUMP PRIX',kronenkrawall:'CLAN WARS',chaosconquer:'CHAOS & CONQUER'}
       for(const c of cards){
+        const title=c.querySelector('.art h3')
+        const expected=renamed[c.dataset.game]??title.textContent.toUpperCase()
+        if(title.innerText!==expected||getComputedStyle(title).textTransform!=='uppercase')
+          throw Error('Unexpected game title for '+c.dataset.game+': '+title.innerText)
+        if(title.getBoundingClientRect().right>c.querySelector('.art').getBoundingClientRect().right+1)
+          throw Error('Clipped title for '+c.dataset.game+' at '+innerWidth)
         const rating=c.querySelector('.facts .card-rating')
         if(!rating||rating.hidden||c.querySelector('.art .card-rating')||!c.querySelector('.card-count').hidden)
           throw Error('Unexpected card facts for '+c.dataset.game)

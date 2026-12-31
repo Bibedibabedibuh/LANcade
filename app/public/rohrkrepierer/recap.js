@@ -31,11 +31,7 @@ export function koLine(ko,players,me,compact=false){
 export function preview(node,state,host,send,level){
   const plan=state.plan
   node.replaceChildren()
-  if(!plan){
-    node.textContent=tr('Startplätze werden ausgelost und wechseln bei gleicher Besetzung jede Runde.',
-      'Starting positions are drawn at random and rotate each round with the same players.')
-    return
-  }
+  if(!plan)return
   const {revision,sizes,missing,members,blocked}=plan
   function add(tag,text,action){
     const el=document.createElement(tag)

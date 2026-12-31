@@ -1,7 +1,8 @@
+import {botLevels as levels} from '../bot-levels.js'
 import {profile,reduced} from './remaster.js'
 import {badge} from './badges.js'
 import {weather,daylight} from './climate.js'
-import {rosterBots} from '../bot-controls.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {characters} from './characters.js'
 import {zones} from './zones.js'
 import {gameReport,statistics} from '../ceremony.js'
@@ -10,8 +11,7 @@ import {goals,place} from './goals.js'
 import {explainFinish} from './target.js'
 import {awards,areaFor} from './territories.js'
 const party=parent.PARTY, $=id=>document.getElementById(id),game='jumpprix'
-const podium=gameReport('Jump Mania'),keys=party?.keys
-const levels=['Leicht','Mittel','Schwer']
+const podium=gameReport('Jump Prix'),keys=party?.keys
 let socket,stopped=false,id,state,mode,layout={},padBefore=new Set(),music=true
 const me=()=>state?.players.find(p=>p.id===id)
 const send=m=>{if(socket?.readyState===1)socket.send(JSON.stringify(m))}
@@ -94,10 +94,15 @@ for(const [field,choices] of Object.entries({weather,daylight})){
 }
 $('targetCount').replaceChildren(...Array.from({length:99},(_,i)=>new Option(String(i+1),String(i+1))))
 $('targetCount').onchange=()=>send({type:'goals',total:+$('targetCount').value})
+const gallery=node('details'),summary=node('summary'),current=node('span')
+gallery.className='personal-gallery'
+summary.append(current,node('span',document.documentElement.lang==='en'?'Change character':'Figur wechseln'))
+$('cast').before(gallery)
+gallery.append(summary,$('cast'))
 const cast=characters.map((name,i)=>{
   const button=node('button')
   button.append(portrait(i),node('span',name))
-  button.onclick=()=>choose(i)
+  button.onclick=()=>{choose(i);gallery.open=false}
   $('cast').append(button)
   return button
 })
@@ -105,6 +110,10 @@ function setup(){
   const self=me()
   $('skin').parentNode.hidden=!self
   $('skin').selectedIndex=self?.skin??0
+  if(self&&current.dataset.skin!==String(self.skin)){
+    current.dataset.skin=self.skin
+    current.replaceChildren(portrait(self.skin),node('b',characters[self.skin]))
+  }
   cast.forEach((button,i)=>{
     const owner=state.reserved.find(p=>p.skin===i&&p.id!==id)
     const label=characters[i]+(owner?' · '+owner.name:'')
@@ -139,7 +148,7 @@ function setup(){
   $('bots').hidden=!boss
   $('start').hidden=!boss
   rosterBots($('add'),{host:boss,players:state.players,isBot:p=>p.level!=null,
-    remove:id=>send({type:'bot',action:'remove',id}),fill:$('fill')})
+    clear:()=>send({type:'bot',action:'clear'}),remove:id=>send({type:'bot',action:'remove',id}),fill:$('fill')})
   $('start').disabled=!state.worldAvailable||!state.players.length
   $('waiting').textContent=!boss?(me()?'Warte auf den Host':'Du schaust zu'):!state.worldAvailable?'Spielressourcen fehlen beim Host.':''
   $('players').replaceChildren(...state.players.map(p=>{
@@ -152,7 +161,8 @@ function setup(){
       select.onchange=()=>send({type:'bot',action:'level',id:p.id,level:select.selectedIndex})
       remove.onclick=()=>send({type:'bot',action:'remove',id:p.id})
       row.append(select,remove)
-    }else row.append(node('small',p.level!=null?levels[p.level]:p.id===state.hostId?'Host':'Gast'))
+    }else if(p.level!=null)row.append(botLevelValue(levels[p.level]))
+    else row.append(node('small',p.id===state.hostId?'Host':'Gast'))
     return row
   }))
 }
@@ -288,3 +298,5 @@ function connect(){
 }
 addEventListener('pagehide',()=>{stopped=true;snes.close();socket?.close()})
 if(party){connect();requestAnimationFrame(frame)}else location.replace('/')
+
+parent.PARTY?.tv?.(window,()=>state,(p,cut)=>{if(cut)send({type:'view',id:p.id})})

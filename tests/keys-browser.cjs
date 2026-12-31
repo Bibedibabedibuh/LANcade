@@ -103,7 +103,7 @@ async function main(){
     jetoni:['jetoniMenu','jetoniWheel'],dagebaem:['dagebaemMenu','dagebaemWatch','dagebaemReport'],
     galopp:['galoppMenu','galoppWatch','galoppReport'],aimgott:['aimgottMenu','aimgottReport'],
     kickring:['kickringMenu','kickringWatch','kickringReport'],galaxy:['galaxyMenu'],
-    castle:['castleMenu'],thronewars:['thronewarsMenu']
+    castle:['castleMenu']
   }
   const readPad=id=>host.evaluate(id=>PARTY.keys.padLayout(id),id)
   for(const [game,phases] of Object.entries(layouts)){
@@ -111,10 +111,8 @@ async function main(){
     await host.click('#keyGamepad')
     assert(await host.isVisible('#keyPadPhase'))
     const main=await readPad(game)
-    const menuOnly=game==='thronewars'
-    assert.equal(await host.getAttribute('#keyPadPhase [aria-pressed=true]','data-layout'),menuOnly?game+'Menu':game)
-    if(menuOnly)assert.deepEqual(main,{})
-    for(const phase of menuOnly?phases:[game,...phases]){
+    assert.equal(await host.getAttribute('#keyPadPhase [aria-pressed=true]','data-layout'),game)
+    for(const phase of [game,...phases]){
       await host.click('[data-layout="'+phase+'"]')
       const before=await readPad(phase),ids=Object.keys(before)
       assert(ids.length>0,phase)

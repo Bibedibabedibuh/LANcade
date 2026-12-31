@@ -102,3 +102,5 @@ if(party){
   requestAnimationFrame(loop);
   openSocket()
 }else location.replace('/?spiel=jetoni');
+
+parent.PARTY?.tv?.(window,()=>({...S,subject:S?.players?.[S.me]}))

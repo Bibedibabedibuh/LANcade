@@ -1,4 +1,4 @@
-import {rosterBots} from '../bot-controls.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import {gameReport,statistics} from '../ceremony.js'
 const podium=gameReport('Galopp Blitz')
 import { Track, replayFence } from './track.js'
@@ -510,7 +510,7 @@ function panel(){
   $('seats').textContent=riders.length+' / 12'
   $('botSetup').hidden=!host
   rosterBots($('addBot'),{host,players:riders,isBot:p=>p.botLevel!=null,disabled:!live,
-    remove:id=>send({type:'bot',action:'remove',id}),fill:()=>send({type:'bot',action:'fill',level:Number($('botLevel').value)})})
+    clear:()=>send({type:'bot',action:'clear'}),remove:id=>send({type:'bot',action:'remove',id}),fill:()=>send({type:'bot',action:'fill',level:Number($('botLevel').value)})})
   showCourse(host)
   $('riders').replaceChildren()
   for(const p of riders){
@@ -534,7 +534,8 @@ function panel(){
       row.classList.add('bot')
       if(host)botControls(row,p)
       else{
-        more.textContent=difficulty(p.botLevel)+' · '+personaLabel(p.persona,document.documentElement.lang==='en')
+        row.append(botLevelValue(difficulty(p.botLevel)))
+        more.textContent=personaLabel(p.persona,document.documentElement.lang==='en')
         row.append(more)
       }
     }else{
@@ -1105,3 +1106,5 @@ window.addEventListener('pagehide',()=>{
 })
 window.addEventListener('pageshow',({persisted})=>{ if(persisted){stopping=false;connect()} })
 connect()
+
+parent.PARTY?.tv?.(window,()=>state,(p,cut)=>{if(cut&&watchList.includes(p))follow(p)})

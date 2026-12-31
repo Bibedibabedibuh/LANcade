@@ -1,3 +1,5 @@
+import {validBotLevel} from '../../public/bot-levels.js'
+import {createBotNames} from '../../bot-names.mjs'
 import {awardRace,raceScores,lineup} from './race-extras.mjs'
 import {raceFrame} from './frame.mjs'
 import {scoreRace,nextGrid,standings} from './championship.mjs'
@@ -23,6 +25,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
   options.extendedDrivers=installed.length>8
   let pool=installed,max=Math.min(12,pool.length)
   const people=new Map([[host.id,seat(host,pool[0])]]),bots=[],inputs=new Map()
+  const botName = createBotNames(() => people.values(), () => bots)
   function freeDriver(){
     const taken=new Set([...people.values(),...bots].map(p=>p.driver))
     return pool.find(id=>!taken.has(id))
@@ -53,6 +56,16 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
   const series=()=>options.mode==='series'
   const field=()=>race?.players??next?.grid
   const rider=id=>field()?.find(p=>p.id===id)
+  function botsRemaining(){
+    if(phase!=='running'||next||!race||race.done||race.tick<0||race.road.arena||options.mode==='trial')return false
+    // An offline driver still owns the seat until the reconnect timeout expires.
+    let bots=false
+    for(const p of race.players)if(active(p)){
+      if(p.bot==null)return false
+      bots=true
+    }
+    return bots
+  }
   const roster=()=>lineup(cupLineup([...people.values()].map(({name,id,avatar,driver,skin,profile,ws})=>({name,id,avatar,driver,skin,profile,online:online({ws})})).concat(bots),options.mode),options)
   function status(){
     const players=field()||roster()
@@ -63,6 +76,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     if(closed)return
     const settings=race?.settings||options
     const state={revision:++revision,phase,session,max,hostId:host.id,round,heat,cup,attempts:null,retry:false,settings,report:podium.snapshot(),
+      ...(botsRemaining()?{botFinish:race.fastForward?'running':'available'}:{}),
       ...(series()&&next?{nextTrack:next.track,pickTrack:next.picking,ballot:next.ballot}:{}),
       ...(race?.cupBoard?{cupBoard:race.cupBoard}:{}),
       ...(race?.teams?.length?{teams:race.teams}:{}),...(next&&race?.awards?{awards:race.awards}:{}),
@@ -197,6 +211,17 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
   }
   function advance(){
     if(phase!=='running'||next||closed)return
+    if(race.fastForward){
+      // Run the same physics, AI, deadlines and scoring. Bound each slice so
+      // other rooms and reconnects keep getting time on the server.
+      const until=performance.now()+8
+      for(let i=0;i<240&&!race.done;i++){
+        step(race,inputs)
+        if((i&15)===15&&performance.now()>=until)break
+      }
+      if(race.done)finish()
+      return
+    }
     const now=clock(),target=Math.floor((now-startTime)*.06)+startTick
     for(let i=0;i<60&&race.tick<target&&!race.done;i++){
       for(const input of inputs.values())if(now-input.time>500)input.keys=input.tap=0
@@ -251,6 +276,14 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     if(!msg||typeof msg.type!=='string')return
     const boss=c.id===host.id
     if(msg.type==='leave')return leave(c)
+    if(msg.type==='skipBots'){
+      const p=rider(c.id)
+      if(msg.round!==round||!botsRemaining()||race.fastForward||!online(c)||
+        !p?.online||p.bot!=null||p.dnf||p.retired||p.finish==null&&!p.eliminated)return
+      race.fastForward=true
+      inputs.clear()
+      return broadcast(true)
+    }
     if(msg.type==='seriesVote'||msg.type==='seriesAbstain'){
       if(next?.ballot?.winner!==null||msg.round!==round||clock()>=nextAt)return
       const entry=next.ballot.entries.find(e=>e.id===c.id)
@@ -312,15 +345,24 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     }
     if(msg.type==='bot'&&options.mode!=='trial'){
       if(msg.action==='clear')bots.length=0
-      else if(msg.action==='remove')bots.pop()
-      else if([0,1,2].includes(msg.level)){
-        if(msg.action==='level')bots.forEach(p=>p.bot=msg.level)
-        else do{
-          if(people.size+bots.length>=max)break
-          const n=bots.length+1,driver=freeDriver()
-          bots.push({id:'kart95-ki-'+n,name:'Bot '+n,bot:bots.at(-1)?.bot??msg.level,driver,profile:driverClass[driver],online:true})
-        }while(msg.action==='fill')
+      else if(msg.action==='remove'){
+        const i=msg.id===undefined?bots.length-1:bots.findIndex(b=>b.id===msg.id)
+        if(i<0)return
+        bots.splice(i,1)
       }
+      else if(msg.action==='level'){
+        const bot=bots.find(p=>p.id===msg.id)
+        if(!bot||!validBotLevel(msg.level))return
+        bot.bot=msg.level
+      }else if(msg.action==='add'||msg.action==='fill'){
+        do{
+          if(people.size+bots.length>=max)break
+          let n=1
+          while(bots.some(b=>b.id==='kart95-ki-'+n))n++
+          const driver=freeDriver()
+          bots.push({id:'kart95-ki-'+n,get name(){return botName(this.id)},bot:bots.at(-1)?.bot??1,driver,profile:driverClass[driver],online:true})
+        }while(msg.action==='fill')
+      }else return
       changed()
     }
     if(msg.type==='start'&&tracks.length)startRound(c)
@@ -389,7 +431,9 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     closed=true;clearTimeout(next?.timer);clearInterval(timer);podium.stop()
     for(const c of people.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
   }
-  return {connect,status,leave,close,presentationDone:podium.finished,
+  return {
+    debugState:()=>next ? null : race,
+    connect,status,leave,close,presentationDone:podium.finished,
     leaderChanged(){broadcast(true)},
     watch(ws,user){welcome(ws,user.id);broadcast()},
     updateUser({id,name,avatar}){for(const p of [people.get(id),rider(id)])if(p)Object.assign(p,{name,avatar});broadcast()}}

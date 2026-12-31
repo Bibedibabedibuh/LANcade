@@ -1,3 +1,4 @@
+import {shortLabel} from '../bot-label.js'
 import {faces} from './effects.js'
 import {stride,H,BUG,JUNK,COLOR,LINK,delta,wire,land,remaining,warningMs,fuseMs} from './rules.js'
 
@@ -38,7 +39,7 @@ export function boards(art,cast,t,effects){
   const tint=q.tint||(own?accent:yellow)
   const [r,g,b]=tint.slice(1).match(/../g).map(x=>parseInt(x,16))
   const fg=.299*r+.587*g+.114*b>146?ink:white
-  const name=Array.from(q.name.trim().toUpperCase()).slice(0,3).join('')
+  const name=Array.from(shortLabel(q.name.trim(),q.level!=null,3).toUpperCase()).slice(0,3).join('')
   const intent=own&&q.intent,kind=intent?.status
   const marker=own?s*.45:0
   const width=s*(intent?1.84:1.25)+marker,height=s*.46

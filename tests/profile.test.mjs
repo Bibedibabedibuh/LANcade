@@ -10,6 +10,19 @@ test('dashboard nicknames keep punctuation, accents and shared names stay distin
   assert.equal(uniqueName('   ',()=>false),'Spieler')
 })
 
+test('Android profile names also work without String.toWellFormed, including collisions',t=>{
+  const descriptor=Object.getOwnPropertyDescriptor(String.prototype,'toWellFormed')
+  if(descriptor){
+    delete String.prototype.toWellFormed
+    t.after(()=>Object.defineProperty(String.prototype,'toWellFormed',descriptor))
+  }
+  const prefix='A'.repeat(19)
+  assert.equal(uniqueName(prefix+'🎯',()=>false,24),prefix+'🎯')
+  assert.equal(uniqueName(prefix+'🎯',name=>name===prefix+'🎯',24),prefix+'\uFFFD (2)')
+  assert.equal(uniqueName(prefix+'🎯',()=>false,20),prefix+'\uFFFD')
+  assert.equal(uniqueName('A\uDFFFZ',()=>false,24),'A\uFFFDZ')
+})
+
 test('only URLs in the dashboard avatar directory are accepted',()=>{
   for(const url of [null,'','file:///avatars/a','https://example.org/avatars/a',
     'https://landash.dg-media.com/avatars/../index.php','https://user@landash.dg-media.com/avatars/a',

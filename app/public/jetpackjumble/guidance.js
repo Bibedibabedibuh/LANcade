@@ -101,7 +101,7 @@ export function lessonText(lesson,en=false){
   return Math.floor(at/HZ)+' s · '+lines[kind][+en]
 }
 
-const commands=['Hold to rise','Press to jump','Hold to charge · release to jump','Tap to rise','Tap to flip']
+const commands=['Hold to rise','Tap to jump · hold for height','Hold to charge · release to jump','Tap for lift · hold to glide','Tap to flip','Tap to jump to target','Hold to dive · release to surface','Hold to dive · release to rise']
 export function guidance(p,t,en=false){
   const alarm=shotPhase(p,t)
   if(alarm)return {alarm,banner:alarm==='target'?(en?'TRACKING':'ZIEL ERFASST'):(en?'CHANGE HEIGHT!':'HÖHE WECHSELN!')}

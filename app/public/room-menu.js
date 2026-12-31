@@ -1,6 +1,7 @@
 import {describeModes} from './room-modes.js'
 import {hostLayout} from './host-layout.js'
 import {personalSettings} from './personal-settings.js'
+import {mountBotActions} from './bot-controls.js'
 import {refreshRoster} from './room-roster.js'
 import {buildRoomHelp} from './room-help.js'
 import {roomTools} from './room-tools.js'
@@ -78,6 +79,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   const lineup=make('div','room-page')
   lineup.id='room-page-2'
   lineup.append(...players)
+  mountBotActions(lineup)
   roster.append(lineup)
   lobby.append(lobbyHeading,roster,dock)
   const lobbyLink=make('button','room-lobby-link',t('Spieler','Players'))
@@ -87,6 +89,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   }
   tabs.append(lobbyLink)
 
+  let helpView
   function open(index){
     if(index===1&&tabs.children[1].hidden)index=0
     panels.forEach((panel,i)=>{
@@ -95,6 +98,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
     })
     settingsHeading.textContent=names[index]
     actions.hidden=index===2
+    if(index===2)helpView.refresh()
     content.scrollTop=0
     window.dispatchEvent(new CustomEvent('lancaderoomtab',{detail:panels[index].id}))
   }
@@ -103,7 +107,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   const leader=make('span','')
   const leaderName=make('span','room-name')
   leaderName.translate=false
-  leader.append(t('Raumleitung · ','Room leader · '),leaderName)
+  leader.append(make('span','room-leader-prefix',t('Raumleitung · ','Room leader · ')),leaderName)
   const end=make('button','soft',t('Raum schließen','Close room'))
   end.onclick=()=>party.closeRoom()
   management.append(leader,end)
@@ -127,7 +131,8 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
     if(!heading.isConnected)personal.prepend(heading)
   }
   side.replaceChildren(settingsPane,lobby)
-  panels[2].replaceChildren(buildRoomHelp({scope,id,make,t,help,options}))
+  helpView=buildRoomHelp({scope,main:panels[0],id,make,t,help,options})
+  panels[2].replaceChildren(helpView.element)
   const initPersonal=personalSettings({id,party,t,make,personal})
   // Scroll only the contents. Leave live playfields at their native anchors.
   const body=make('div','room-personal-body')
@@ -231,6 +236,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
   function refresh(){
     const host=isHost()
     layout.refresh?.(host)
+    if(!panels[2].hidden)helpView.refresh()
     const name=party.roomLeader
     if(leaderName.textContent!==(name??''))leaderName.textContent=name??''
     leader.hidden=!name

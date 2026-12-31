@@ -11,7 +11,7 @@ const digits=n=>String(n).padStart(2,'0')
 export function cupRows(s,leaders){
   return s.cupBoard.map(({id,points,place},old)=>{
     const p=s.players.find(p=>p.id===id)
-    const label=p.bot!=null?drivers[p.driver]||p.name:p.name
+    const label=p.name||(p.bot!=null?drivers[p.driver]:'')
     return {p,label,old,place,points,delta:p.points-points,rank:leaders.findIndex(q=>q.id===id)}
   })
 }

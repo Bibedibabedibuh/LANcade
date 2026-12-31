@@ -27,7 +27,7 @@ export function localPlay(send,show,play,loading,wide){
       epoch=player.epoch;round=s.round
       area=s.match.domination?areaFor(s.zone,s.match.count):zones[s.zone]
       if(!window.WebAssembly||!window.DecompressionStream){
-        loading('Für Jump Mania brauchst du einen aktuellen Browser mit WebAssembly.')
+        loading('Für Jump Prix brauchst du einen aktuellen Browser mit WebAssembly.')
         return
       }
       loading('Spiel wird auf diesem Gerät geladen …')

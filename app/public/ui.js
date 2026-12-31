@@ -40,8 +40,8 @@ if(parent!==window)window.LANcadeAudio=parent.LANcadeAudio
 
 // The handheld also needs touch for game cards and room controls.
 if (!navigator.userAgent.includes('LANcadeHandheld/1')) {
-  const touchEnabled=e=>e.target.closest?.('.room-rating')||document.body.dataset.ui==='jetoni'||
-    document.body.dataset.ui==='lobby'&&(!e.target.closest?.('[data-game]')||e.target.closest?.('[data-game="jetoni"] .enter'))||
+  const touchEnabled=e=>e.target.closest?.('.room-rating')||['jetoni','kronenkrawall'].includes(document.body.dataset.ui)||
+    document.body.dataset.ui==='lobby'&&(!e.target.closest?.('[data-game]')||e.target.closest?.(':is([data-game="jetoni"],[data-game="kronenkrawall"]) .enter'))||
     document.body.dataset.ui==='bugbusters'&&e.target.closest?.('#play:not([hidden]) :is([data-act],#switch)')
   const ignoreTouch=e=>{
     if(touchEnabled(e))return

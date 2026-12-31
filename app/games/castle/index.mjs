@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {tempos,lastFlag} from '../../public/castle/rules.js'
 import {Presentation} from '../../presentation.mjs'
 import {standings} from '../../public/castle/results.js'
@@ -6,6 +7,7 @@ import {defaults,valid,heroes,botLevels,defaultBotLevel,mapLand} from '../../pub
 
 export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,host,onChange}){
  const peers=new Map(), seats=[], config={...defaults}
+ const botName=createBotNames(()=>seats.filter(s=>!s.bot),()=>seats)
  const audience=new Set(),views=new Map(),lastCommand=new WeakMap()
  const podium=new Presentation()
  let closed=false
@@ -25,6 +27,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   return {type:'room',watch:true,id:host.id,host:false,phase:phase(),config,seats}
  }
  function announce(){
+  if(!battle)for(const s of seats)if(s.bot)s.name=botName(s.id)
   broadcastView?.(()=>JSON.stringify(viewerRoom()))
   for(const [id,ws] of peers)send(ws,{type:'room',id,host:host.id===id,phase:phase(),config,seats},true)
   onChange()
@@ -182,8 +185,9 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
     config[m.key]=m.value
    }
    else if(m.type==='bot'&&seats.length<12){
-    do { add('bot'+(++botNo),'Bot '+botNo,true) } while(m.fill===true&&seats.length<12)
+    do { add('bot'+(++botNo),botName('bot'+botNo),true) } while(m.fill===true&&seats.length<12)
    }
+   else if(m.type==='clearBots'){for(let i=seats.length-1;i>=0;i--)if(seats[i].bot)seats.splice(i,1)}
    else if(m.type==='remove'&&a?.bot)seats.splice(seats.indexOf(a),1)
    else if(m.type==='start'){
     if(config.mode&&new Set(seats.map(p=>config.mode===1?p.slot:p.team)).size<2)return error('Zwei Parteien erforderlich. Füge einen Bot hinzu oder ändere die Teams.')
@@ -209,6 +213,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   publish()
  },100)
  return {
+  debugState:()=>battle,
   status:()=>({count:seats.length,max:12,phase:phase(),names:seats.map(s=>s.name),
    playerIds:seats.filter(s=>!s.bot).map(s=>s.id),replaceable:!battle&&seats.some(s=>s.bot),
    needsBot:!battle&&!!config.mode&&seats.length<2}),

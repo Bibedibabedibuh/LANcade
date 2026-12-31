@@ -1,5 +1,5 @@
 import {registerRoomSettings} from '../room-settings.js'
-import {rosterBots} from '../bot-controls.js'
+import {rosterBots,botLevelValue} from '../bot-controls.js'
 import { gameReport, statistics } from '../ceremony.js'
 import { RangeView, lockMouse } from './range-view.js'
 import { practiceField } from './practice.js'
@@ -531,9 +531,8 @@ function panel(){
   $('botControls').hidden=!host
   $('botLevel').disabled=players.length>=12
   rosterBots($('addBot'),{host,players,isBot:p=>p.botLevel!=null,
-    remove:id=>send({type:'remove',id}),fill:()=>send({type:'bot',fill:true,level:Number($('botLevel').value)})})
+    clear:()=>send({type:'clearBots'}),remove:id=>send({type:'remove',id}),fill:()=>send({type:'bot',fill:true,level:Number($('botLevel').value)})})
   for(const button of sides)button.setAttribute('aria-pressed',String((self()?.side??read('side')??'ct')===button.dataset.side))
-  const previousBots=$('players').querySelectorAll('.bot').length
   $('players').replaceChildren()
   $('seats').textContent=players.length+' / 12'
   for(const p of players){
@@ -559,13 +558,12 @@ function panel(){
         const remove=add('button','×','removeBot')
         remove.setAttribute('aria-label',p.name+' entfernen')
         remove.onclick=()=>send({type:'remove',id:p.id})
-      }else add('small',$('botLevel').options[p.botLevel].text)
+      }else li.append(botLevelValue($('botLevel').options[p.botLevel].text))
     }
     if(mine)add('em','DU')
     if(!p.online)add('small','Offline')
     $('players').append(li)
   }
-  if(host&&players.filter(p=>p.botLevel!=null).length>previousBots)$('players').scrollTop=$('players').scrollHeight
   $('audience').hidden=!state.spectators
   $('audience').textContent=(viewer?'Du schaust zu. ':'')+state.spectators+' Zuschauer'
   $('start').hidden=id!==state.hostId
@@ -784,7 +782,15 @@ function render(t){
   paintedExtra=state.extra?.until>now?targetAt(state.extra,now):null
   paintedAt=now
   const frame={...state,target:paintedTarget,extra:paintedExtra,now}
-  range.draw(frame,gun(),t,lock>0,id,!p,pad)
+  const shooter=tvTarget!=null&&state.players.find(q=>q.id===tvTarget)
+  if(shooter){
+    const aim=shooter.aim??paintedTarget
+    if(aim){
+      range.yaw=Math.atan(2*(aim.x-.5))
+      range.pitch=Math.atan(1.125*(aim.y-.5)*Math.cos(range.yaw))
+    }
+    range.draw(frame,weapon(state.stage,shooter.side),t,false,shooter.id,false,null)
+  }else range.draw(frame,gun(),t,lock>0,id,!p,pad)
   effectTimers(p,frame,range.targetPoint)
   if(p&&!countdown&&!state.nextStageAt)shareAim(t)
   if(pad?.fire||state.stage===2&&range.firstPerson&&(range.shooting||pad?.automatic))shoot()
@@ -844,3 +850,6 @@ window.addEventListener('pageshow',({persisted})=>{
   }
 })
 connect()
+
+let tvTarget
+parent.PARTY?.tv?.(window,()=>state,p=>{tvTarget=p.id;range.tv=true})

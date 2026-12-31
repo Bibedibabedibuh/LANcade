@@ -129,7 +129,13 @@ async function run(n){
 }
 async function test(){
   if(!matrix)return run(12)
-  await Promise.all(Array.from({length:11},(_,i)=>run(i+2)))
+  // A matrix tests the player counts on independent servers. Keep at most
+  // three desktop bundles in memory at once and close each completed batch.
+  for(let n=2;n<=12;n+=3){
+    await Promise.all(Array.from({length:Math.min(3,13-n)},(_,i)=>run(n+i)))
+    for(const s of sockets.splice(0))s.terminate()
+    for(const server of servers.splice(0))server.kill()
+  }
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{
   for(const s of sockets)s.terminate()

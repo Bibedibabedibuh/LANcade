@@ -13,9 +13,9 @@ export function loadPack(read=name=>isSea()
     const data=read(name)
     const {sha256,length}=manifest[name]
     if(createHash('sha256').update(data).digest('hex')!==sha256)
-      throw Error('Jump Mania: beschädigte Ressource '+name)
+      throw Error('Jump Prix: beschädigte Ressource '+name)
     const result=inflateSync(data,{maxOutputLength:length})
-    if(result.length!==length)throw Error('Jump Mania: falsche Größe '+name)
+    if(result.length!==length)throw Error('Jump Prix: falsche Größe '+name)
     return result
   }
   return {code:unpack('world.deflate'),snapshot:unpack('start.deflate')}

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VECTOR FALL · Modellvergleich</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#75f7d8;--line:#354457;--dim:#a4b7c9}
+body{margin:0;background:#0a1019;color:#edf5fa;font:15px system-ui,sans-serif}
+main{width:min(96%,1800px);margin:auto}
+header,nav,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:21px 0 15px;justify-content:space-between}
+b,small,label,summary,.tag{font:bold 12px ui-monospace,Consolas,monospace;letter-spacing:1.55px;text-transform:uppercase}
+b,summary{color:var(--a)}
+h1{font-size:clamp(23px,3vw,39px);line-height:1;font-weight:850;font-style:italic;letter-spacing:-.05em;margin:7px 0 0}
+h1:before{content:"";display:inline-block;width:.65em;height:.71em;transform:skew(-22deg);margin:0 .32em 0 .11em;background:linear-gradient(90deg,var(--a) 36%,transparent 36% 50%,var(--a) 50% 70%,transparent 70% 83%,var(--a) 83%)}
+nav{border-top:1px solid var(--line);padding:13px 0}
+button,select{cursor:pointer;background:#131f2e;border:1px solid var(--line);border-radius:5px;font:600 14px system-ui;padding:9px 14px;color:inherit;min-height:39px}
+button:hover,select:hover{border-color:var(--a)}
+button.on{background:var(--a);border-color:var(--a);color:#08241f}
+#asset{width:min(315px,58vw)}#district{margin-left:auto}
+#stage{height:clamp(380px,61vh,850px);position:relative;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:radial-gradient(ellipse at 50% 45%,#344b61 0,#18273a 44%,#101924 85%);background-size:50% 100%}
+#stage:before{content:"";position:absolute;inset:0;background:linear-gradient(#b8d7ff07 1px,transparent 1px),linear-gradient(90deg,#b8d7ff07 1px,transparent 1px);background-size:44px 44px}
+canvas,#photos{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.tag{position:absolute;top:15px;left:15px;border:1px solid #ffffff36;border-radius:4px;padding:7px 10px;background:#0a1019d9;pointer-events:none}
+.tag.new{left:calc(50% + 15px);color:var(--a);border-color:#75f7d863}
+#stage:after{content:"";position:absolute;top:0;left:50%;height:100%;border-left:1px solid #53667c;pointer-events:none}
+#photos{display:flex;align-items:center;background:#090e17}
+.movie{position:absolute;inset:0;display:flex;align-items:center;background:#090e17}
+.movie canvas{position:static;width:50%;height:auto;aspect-ratio:16/9;cursor:default}
+#playback{gap:9px;padding:4px 0 12px}
+#progress{flex:1;min-width:120px;accent-color:var(--a)}
+#photos img{width:50%;max-height:100%;object-fit:contain}
+footer{padding:12px 0;justify-content:space-between}
+p{margin:0;line-height:1.55;color:var(--dim);font-size:14px}
+#caption{margin-bottom:13px;color:#cad9e7}details{border-top:1px solid var(--line);padding:14px 0 24px}
+#tables{overflow:auto}table{width:100%;margin:1em 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid var(--line);padding:7px;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--a)}
+summary{cursor:pointer;margin-bottom:9px}
+[hidden]{display:none!important}
+@media(max-aspect-ratio:1/1){
+ header,nav,footer,.row{gap:6px}header{padding:10px 0}main{width:96%}nav{padding:8px 0}
+ button,select{font-size:12px;padding:6px 9px;min-height:34px}
+ #asset{flex:1;width:auto;min-width:0}#district{width:100%}#stage{height:58vh;background-size:100% 50%}
+ .tag{font-size:10px;padding:4px;top:8px;left:9px}.tag.new{top:calc(50% + 8px);left:9px}
+ #stage:after{left:0;top:50%;width:100%;border-top:1px solid #53667c}
+ .movie{flex-direction:column}.movie canvas{width:100%;height:50%}
+ #photos{flex-direction:column;justify-content:center}#photos img{width:100%;height:50%}p{font-size:12px}
+}
+</style>
+<script type="importmap">/*modules*/</script>
+<main>
+<header><div><b>LANcade &nbsp; / &nbsp; Modellvergleich</b><h1>VECTOR FALL</h1></div>
+<div class="row"><button id="model" class="on">3D-Hangar</button><button id="race">Rennansicht</button></div></header>
+<nav><button id="back" aria-label="Zurück">‹</button><select id="asset" aria-label="Modell"></select><button id="next" aria-label="Weiter">›</button>
+<small id="count"></small><select id="district" aria-label="Sektor"><option value="0">01 · Metroplex</option><option value="1">02 · Foundry</option><option value="2">03 · Meltdown</option></select></nav>
+<div id="playback" class="row" hidden><button id="pause">Pause</button>
+<button id="pickup">Einsammeln</button>
+<select aria-label="Geschwindigkeit" id="speed"><option>180 km/h</option><option>400 km/h</option><option>720 km/h</option></select>
+<select aria-label="Wiedergabe" id="rate"><option value=".25">¼ Tempo</option><option value=".5">½ Tempo</option><option value="1">Echtzeit</option></select>
+<select id="quality" aria-label="Grafikprofil"><option value="2">Hoch</option><option value="0">Standard</option><option value="1">Kompakt</option></select>
+<input type="range" min="-84" max="40" step=".1" value="-26" id="progress" aria-label="Zeitpunkt"><small id="meter"></small></div>
+<section id="stage"><canvas aria-label="Beide Modelle mit Maus oder Touch drehen"></canvas>
+<div id="photos" hidden><img alt="Vorher"><img alt="Nachher"></div>
+<div id="movie" class="movie" hidden><canvas></canvas><canvas></canvas></div>
+<div id="tour" class="movie" hidden><canvas></canvas><canvas></canvas></div>
+<span class="tag">01 / Vorher</span><span class="tag new">02 / Nachher</span></section>
+<footer><div class="row" id="tools"><button id="reset">Zurücksetzen</button><button id="front">Front</button><button id="top">Oben</button><button id="auto">↻ Drehen</button><button id="less">−</button><button id="more">+</button></div><p id="help">3D-Modelle werden geladen …</p></footer>
+<p id="caption"></p>
+<details><summary>Streckenvergleich · Messwerte und Methode</summary><p id="stats"></p><p>Sieben Messreihen pro Layout auf Windows mit RTX 4080. Angegeben sind die niedrigste mittlere Bildrate, die höchste CPU-Zeit im 95. Perzentil und die maximale Zahl der Draw Calls. Das Android-Layout läuft auf demselben PC. Die Werte sind keine Messung auf Android-Hardware.</p><div id="tables"></div></details>
+</main>
+<script type="module">
+import * as T from 'three'
+import {hangar as oldCell} from 'oldCell/scene.js'
+import {replay as rideOld} from 'rideOld/scene.js'
+import {replay as rideNew} from 'rideNew/scene.js'
+import {hangar as previous} from 'before/scene.js'
+import {hangar as current} from 'after/scene.js'
+import {areas,areaAt} from 'landNew/districts.js'
+import {terrain as mapOld,tour as tourOld} from 'landOld/scene.js'
+import {terrain as mapNew,tour as tourNew} from 'landNew/scene.js'
+const shots=/*shots*/,perf=/*perf*/
+const catalog=[
+ ['traffic','Interceptor','Lange Keilnase und gepfeilte Tragflächen'],
+ ['traffic','Phantom','Zwei getrennte Spitzen mit offenem Mittelkanal'],
+ ['traffic','Spectre','Breiter Nurflügler mit geschwungener Außenkante'],
+ ['traffic','Vanguard','Verstärkte Schultern und zwei große Triebwerke'],
+ ['convoy','Transportkonvoi','Zugmaschine mit austauschbarer Sektorfracht'],
+ ['drone','Wartungsdrohne','Hubringe, Gelenkarme und roter Sensor'],
+ ['cargo','Schwebecontainer','Versenkte Frachtklappe, Verschlüsse und Magnetaufhängung'],
+ ['collapse','Fahrbahneinsturz','Tragwerk und abreißende Versorgungsleitungen'],
+ ['rotor','Sperrbalken · Sprung','Drehkranz und Gegengewichte'],
+ ['rotorLow','Sperrbalken · Tiefflug','Lager und Leuchtkante'],
+ ['wave','Reaktordruckwelle','Ringemitter an beiden Rändern'],
+ ['girder','Stahlträger','Verstärkungsbleche und Streben zwischen den Flanschen'],
+ ['block','Betonsperre','Ausgebrochene Kanten und Armierung'],
+ ['lateral','Schiebetor','Laufschienen und gepanzerte Torflügel'],
+ ['jump','Sprunghürde','Hydraulisch abgestützte Einzelsegmente'],
+ ['laser','Laser','Linsen mit Schutzringen'],
+ ['duck','Schott','Segmentplatten und Teleskopführungen'],
+ ['pipe','Kühlleitungen','Rohrbündel und Flansche'],
+ ['gate','Hubtor','Beidseitige Führung und versenkte Platten'],
+ ['press','Hydraulikpresse','Kolben und flexible Druckleitungen'],
+ ['switch','Wechselsperre','Verriegelung und Führungsschienen'],
+ ['iris','Irisverschluss','Lamellen und zweistufiges Lager'],
+ ['cell','Ion Cell · +2','Ein Magnetrahmen und ein Leuchtbalken'],
+ ['cell','Plasma Core · +5','Zwei gegenläufige Ringe und zwei Leuchtbalken'],
+ ['cell','Fusion Reactor · +10','Drei segmentierte Ringe und drei Leuchtbalken']
+]
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),stage=$('stage')
+const asset=$('asset'),district=$('district')
+const starts=areas[0].map((_,id)=>{
+  for(let j=8;j<2300;j+=8)if(Array.from({length:8},(_,k)=>areaAt(j+k)).every(n=>n===id))return j*8
+  throw Error('Missing district '+id)
+})
+areas.forEach((list,s)=>list.forEach((name,n)=>catalog.push(['land',['Metroplex','Foundry','Meltdown'][s]+' · '+name,'64 m · Abschnitt ab '+starts[n]+' m'])))
+catalog.forEach(([,name],i)=>asset.add(new Option(name,i)))
+const draw=new T.WebGLRenderer({canvas,alpha:true,antialias:true}),camera=new T.PerspectiveCamera(33,1,.05,550)
+draw.setPixelRatio(Math.min(2,devicePixelRatio))
+draw.setScissorTest(true)
+const exhibits=[previous(),current()]
+const pairs=[oldCell(),exhibits[1]],values=[2,5,10]
+let terrainItems,tours,land=false,pos=0
+$('quality').onchange=()=>redraw()
+let reactors,amount=0,playing=true,elapsed=0,dt=-26
+const speed=()=>parseInt($('speed').value)
+const pause=state=>{playing=!state;$('pause').textContent=playing?'Pause':'Abspielen';redraw()}
+$('pause').onclick=()=>pause(playing)
+$('speed').onchange=()=>{dt=-Math.round(13*216/speed());redraw()}
+$('progress').oninput=()=>{if(land)pos=+$('progress').value;else dt=+$('progress').value;pause(true)}
+$('pickup').onclick=()=>{race=true;dt=-Math.round(19*216/speed());pause(false);update()}
+function replayFrame(){
+ if(!reactors)reactors=[rideOld,rideNew].map((init,i)=>init($('movie').children[i]))
+ for(const show of reactors)show(dt,speed(),+district.value,amount)
+ $('progress').value=dt
+ $('meter').textContent=dt<0?Math.round(-dt*speed()/216)+' m':'+'+Math.round(dt*1000/60)+' ms'
+}
+let az=.22,el=.34,zoom=1,spin=false,race=false,items,radius,dirty=false,stamp=0
+function redraw(){if(!dirty){dirty=true;requestAnimationFrame(frame)}}
+function frame(now){
+ dirty=false
+ const step=Math.min(65,now-stamp)
+ if(land){
+   const n=+asset.value-25,start=starts[n%8],sec=Math.floor(n/8)
+   if(race){
+     if(!tours)tours=[tourOld,tourNew].map((init,i)=>init($('tour').children[i]))
+     if(playing)pos+=step*speed()/3600*Number($('rate').value)
+     if(pos>64)pos=-48
+     const t=1000+(pos+48)*216/speed()
+     for(const show of tours)show(start+pos,speed(),sec,+$('quality').value,t)
+     $('progress').value=pos
+     $('meter').textContent=Math.round(start+pos)+' m'
+     document.body.dataset.tour=asset.value
+     document.body.dataset.position=pos
+     document.body.dataset.drawn=asset.value
+     stamp=now
+     if(playing)redraw()
+     return
+   }
+   if(!terrainItems)terrainItems=[mapOld(),mapNew()]
+   if(playing)elapsed+=step*.06
+   items=terrainItems.map(make=>make(start,sec,elapsed))
+   radius=items[0].radius
+ }else if(amount){
+   if(playing)elapsed+=step*.06
+   if(race){
+     if(playing)dt+=step*.06*Number($('rate').value)
+     if(dt>40)dt=-84
+     stamp=now;replayFrame()
+     if(playing)redraw()
+     return
+   }
+   items=pairs.map(make=>make(null,0,0,+district.value,amount,elapsed))
+ }
+ if(race)return
+ if(spin)az+=Math.min(50,now-stamp)*.00048
+ stamp=now
+ const vertical=matchMedia('(max-aspect-ratio:1/1)').matches
+ const w=stage.clientWidth/(vertical?1:2),h=stage.clientHeight/(vertical?2:1)
+ camera.aspect=w/h;camera.updateProjectionMatrix()
+ const dist=radius/Math.sin(Math.atan(Math.tan(Math.PI*33/360)*Math.min(1,camera.aspect)))*.90/zoom
+ for(const [i,{world,center}] of items.entries()){
+   const x=vertical?0:i*w,y=vertical?(1-i)*h:0
+   draw.setViewport(x,y,w,h);draw.setScissor(x,y,w,h)
+   camera.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(dist).add(center)
+   camera.up.set(-Math.sin(el)*Math.sin(az),Math.cos(el),-Math.sin(el)*Math.cos(az))
+   camera.lookAt(center);draw.render(world,camera)
+ }
+ document.body.dataset.drawn=asset.value
+ if(spin||(land||amount)&&playing)redraw()
+}
+function update(){
+ const i=+asset.value,[id,label,description]=catalog[i],s=+district.value
+ const key=id==='traffic'?id+i+s:id==='convoy'?id+s:id
+ amount=values[i-22]||0
+ land=id==='land'
+ $('progress').min=land?-48:-84
+ $('progress').max=land?64:40
+ $('progress').setAttribute('aria-label',land?'Position im Abschnitt':'Zeitpunkt')
+ $('quality').hidden=!land||!race
+ $('tour').hidden=!(race&&land)
+ delete document.body.dataset.drawn
+ delete document.body.dataset.position
+ const shot=shots[key]
+ $('movie').hidden=!(race&&amount)
+ $('playback').hidden=!amount&&!land
+ for(const name of ['progress','rate','speed','meter'])$(name).hidden=!race
+ $('pickup').hidden=!amount
+ $('race').textContent=land?'Durchfahrt':amount?'Rennsimulation':'Rennansicht'
+ $('count').textContent=String(i+1).padStart(2,'0')+' / '+catalog.length
+ $('model').classList.toggle('on',!race);$('race').classList.toggle('on',race)
+ $('tools').hidden=race;canvas.hidden=race;$('photos').hidden=!race||!!amount||land
+ district.hidden=land||!!amount||race&&key===id
+ if(amount&&race)district.hidden=false
+ $('caption').textContent=label+' · '+description
+ if(land){
+   $('help').textContent=race?'Gleiche Kamera und Geschwindigkeit · Regler verschiebt beide Fahrten':'Ziehen dreht beide Strecken · Mausrad oder zwei Finger zum Zoomen'
+   $('caption').textContent+=race?' · Freie Testfahrt ohne Hindernisse.':' · Streckenausschnitt ohne ferne Kulisse.'
+   redraw()
+ }else if(amount){
+   radius=1.26
+   $('help').textContent=race?'Identische Testfahrt · Zeitregler zum Prüfen der Aufnahme':'Ziehen zum Drehen · Mausrad oder zwei Finger zum Zoomen'
+   if(race)$('caption').textContent+=' · Beide Fahrten zeigen dieselbe Platzierung und eine bestätigte Aufnahme.'
+   redraw()
+ }else if(race){
+   $('photos').children[0].src=shot.before;$('photos').children[1].src=shot.after
+   $('help').textContent=['Metroplex','Foundry','Meltdown'][shot.sector]+'  /  '+Math.round(shot.v)+' km/h  /  Seed '+shot.seed+'  /  Tick '+shot.t+'  ·  identische Anfahrt'
+ }else{
+   $('help').textContent='Ziehen dreht beide Modelle · Mausrad oder zwei Finger zum Zoomen'
+   $('caption').textContent+=' · Originalgeometrie auf gerader Bahn, ohne Streckenlicht und Partikel.'
+   items=exhibits.map(make=>make(i<12?(id==='rotorLow'?'rotor':id):undefined,shot.k,(i*3)&3,s))
+   radius=Math.max(...items.map(x=>x.radius))
+   if(!(radius>0&&isFinite(radius)))throw Error(label)
+   redraw()
+ }
+}
+function resize(){draw.setSize(stage.clientWidth,stage.clientHeight,false);redraw()}
+function change(step){pos=0;asset.value=(+asset.value+step+catalog.length)%catalog.length;zoom=1;update()}
+asset.onchange=()=>change(0);district.onchange=update
+$('back').onclick=()=>change(-1);$('next').onclick=()=>change(1)
+$('model').onclick=()=>{race=false;update()};$('race').onclick=()=>{race=true;update()}
+function orbit(x,y){az=x;el=y;redraw()}
+$('reset').onclick=()=>{zoom=1;rotate(false);orbit(.69,.36)}
+$('front').onclick=()=>{rotate(false);orbit(0,0)}
+$('top').onclick=()=>{rotate(false);orbit(Math.PI,Math.PI/2)}
+function rotate(on){spin=on;$('auto').classList.toggle('on',on);redraw()}
+$('auto').onclick=()=>rotate(!spin)
+function scale(f){zoom=Math.min(4,Math.max(.5,zoom*f));redraw()}
+$('less').onclick=()=>scale(.82);$('more').onclick=()=>scale(1.22)
+canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001)) }
+const pointers=new Map()
+function length(){const [a,b]=pointers.values();return Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}
+canvas.onpointerdown=e=>{rotate(false);pointers.set(e.pointerId,e);canvas.setPointerCapture(e.pointerId)}
+canvas.onlostpointercapture=e=>pointers.delete(e.pointerId)
+canvas.onpointermove=e=>{
+ const a=pointers.get(e.pointerId)
+ if(!a)return
+ const l=pointers.size===2?length():0
+ pointers.set(e.pointerId,e)
+ if(l)scale(length()/l)
+ else orbit(az+(a.clientX-e.clientX)*.009,el+(e.clientY-a.clientY)*.009)
+}
+$('stats').innerHTML=perf.map(([a,b],i)=>'<strong>'+(i?'Android-Layout':'Windows')+'</strong> · '+a[0]+' → '+b[0]+' FPS · CPU '+a[1]+' → '+b[1]+' ms · '+a[2]+' → '+b[2]+' Draw Calls').join('<br>')
+$('tables').innerHTML=perf.map(([a,b],i)=>{
+ const title=i?'Android-Layout':'Windows'
+ const rows=a[3].map((r,j)=>{
+   const q=b[3][j]
+   const pair=k=>r[k]+' → '+q[k]
+   return '<tr><td>'+['Metroplex','Foundry','Meltdown'][r.sector]+'</td><td>'+q.w+' × '+q.h+'</td><td>'+q.count+'</td><td>'+pair('fps')+'</td><td>'+pair('p95')+'</td><td>'+pair('cpu95')+'</td><td>'+pair('maxCalls')+'</td></tr>'
+ })
+ return '<table><tr><th>'+title+'</th><th>Auflösung</th><th>Ghosts</th><th>FPS</th><th>Frame p95 (ms)</th><th>CPU p95 (ms)</th><th>Draw Calls max.</th></tr>'+rows.join('')+'</table>'
+}).join('')
+const districtStats=/*districtStats*/
+$('tables').insertAdjacentHTML('beforeend','<p>Alle 24 Abschnitte im Profil Hoch bei 720 km/h. Pro Fahrt wurden 34 Bilder ab 48 m vor dem Abschnitt gemessen. Die Aufwärmphase zählt nicht mit. Die Fahrten verwenden dieselbe freie Strecke wie im Vergleich. Links steht der bisherige Wert, rechts der neue.</p>'+districtStats.map(([before,after],layout)=>{
+ const rows=before.map((r,j)=>{
+   const q=after[j],pair=k=>r[k]+' → '+q[k]
+   const label=catalog[25+j][1]
+   if(q.start!==starts[j%8]||r.start!==q.start||q.sector!==r.sector)throw Error(label)
+   return '<tr><td>'+label+'</td><td>'+q.w+' × '+q.h+'</td><td>'+pair('fps')+'</td><td>'+pair('p95')+'</td><td>'+pair('cpu95')+'</td><td>'+pair('maxCalls')+'</td><td>'+pair('triangles')+'</td></tr>'
+ })
+ return '<table><tr><th>'+(layout?'Android-Layout':'Windows')+'</th><th>Auflösung</th><th>FPS</th><th>Frame p95 (ms)</th><th>CPU p95 (ms)</th><th>Draw Calls max.</th><th>Dreiecke max.</th></tr>'+rows.join('')+'</table>'
+}).join(''))
+new ResizeObserver(resize).observe(stage)
+asset.value='41';resize();update();document.body.classList.add('ready')
+</script></html>

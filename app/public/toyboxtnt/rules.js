@@ -134,4 +134,4 @@ export function closing(s,k){
   return band>=4?Infinity:finale(s)+90+band*150
 }
 export const animals=['Hoppel','Hedwig','Rosi','Piks','Minze','Schildi','Fips','Flocke','Kroko','Bibo','Flatter','Piep']
-export const levels=['Lehrling','Geselle','Sprengmeister']
+export {botLevels as levels} from '../bot-levels.js'

@@ -213,6 +213,9 @@
             "toyboxtnt",
             "kart95",
             "motocross",
+            "vectorfall",
+            "chaosconquer",
+            "kronenkrawall",
             "funtracks",
             "cableclash",
             "jetpackjumble",
@@ -222,8 +225,7 @@
             "jumpprix",
             "hoehenrausch",
             "triggerfriends",
-            "castle",
-            "thronewars"
+            "castle"
           ]
         },
         "status": {
@@ -410,6 +412,8 @@
                     "toyboxtnt",
                     "kart95",
                     "motocross",
+                    "vectorfall",
+                    "kronenkrawall",
                     "funtracks",
                     "cableclash",
                     "jetpackjumble",

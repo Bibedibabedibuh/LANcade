@@ -1,4 +1,4 @@
-# Jump Mania · Grafikprofile
+# Jump Prix · Grafikprofile
 
 Unter **Deine Einstellungen → Grafikprofil** wählt jeder Spieler die Darstellung für sein lokales Profil. Die Grafikfilter der LANcade-Leiste lassen sich mit allen drei Profilen kombinieren.
 

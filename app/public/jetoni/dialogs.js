@@ -41,7 +41,7 @@ function renderBots(){
   jetoniBotControls.then(({botControls})=>{
     if(!container.isConnected)return
     botControls(container,{host:host(),count,limit:12-humans,
-      onChange:action=>request({add:'addBot',remove:'removeBot',fill:'fillBots'}[action])})
+      onChange:action=>request({add:'addBot',remove:'removeBot',fill:'fillBots',clear:'clearBots'}[action])})
   })
 }
 function renderWaiting(players){
@@ -51,7 +51,7 @@ function renderWaiting(players){
     $('rubberBand').checked=S.rubberBand
   }
   const el=$('waiting')
-  const key=JSON.stringify(players.map(p=>[p.partyId,p.name,p.online,p.bot]))
+  const key=JSON.stringify(players.map(p=>[p.id,p.partyId,p.name,p.online,p.bot,p.botLevel,host()]))
   if(el.dataset.roster===key)return
   el.dataset.roster=key
   renderBots()
@@ -60,8 +60,16 @@ function renderWaiting(players){
   el.replaceChildren()
   players.forEach(p=>{
     const label=document.createElement('span')
-    label.textContent=p.name+(p.online?'':' (offline)')
-    if(!p.bot)party.portrait(label,p.partyId)
+    const name=document.createElement('b')
+    name.textContent=p.name+(p.online?'':' (offline)')
+    label.append(name)
+    if(!p.bot)party.portrait(name,p.partyId)
+    else name.className='room-bot-name'
+    if(p.bot)jetoniBotControls.then(({botSeat})=>{
+      if(label.isConnected)botSeat(label,{host:host(),name:p.name,level:p.botLevel,
+        change:level=>request('botLevel',{target:p.id,name:p.name,level}),
+        remove:()=>request('removeBot',{target:p.id,name:p.name})})
+    })
     el.append(label)
   })
 }
@@ -179,7 +187,7 @@ function ask(cmd,recipient){
     if(!S.started||!['run','demo'].includes(mode))return toast('Schenken geht während der Runde.');
     if(!transferLimit(me()))return toast('Zum Schenken brauchst du mindestens 2 Jetonis. Einer bleibt bei dir.');
     const direct=recipient!==undefined,round=S.round;
-    const choices=S.players.filter(p=>p.id!==S.me).map(p=>'<option value="'+p.id+'" '+(p.id===recipient?'selected':'')+'>'+esc(p.name)+(p.bot?' · Bot':'')+'</option>').join('');
+    const choices=S.players.filter(p=>p.id!==S.me).map(p=>'<option value="'+p.id+'" '+(p.id===recipient?'selected':'')+'>'+esc(p.name)+'</option>').join('');
     modal('give','Jetonis schenken','<label for="target">An wen?</label><select required id="target"><option value="" disabled '+(direct?'':'selected')+'>Person auswählen</option>'+choices+'</select>'+
       '<div class="cash-setting"><label for="sum">Anzahl<small id="giftLimit"></small></label><div><button id="giftLess" aria-label="Ein Jetoni weniger">−</button><input id="sum" type="number" inputmode="numeric" min="1" step="1" value="1" required style="width:65px;text-align:center;padding:5px;color:var(--gold)"><button id="giftMore" aria-label="Ein Jetoni mehr">+</button></div></div>'+
       '<p id="giftPreview" aria-live="polite"></p><button id="send" class="pink full" disabled>Jetzt schenken</button><button class="full" id="back">'+(direct?'Abbrechen':'Zurück')+'</button>');

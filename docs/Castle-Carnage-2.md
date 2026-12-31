@@ -69,7 +69,7 @@ Der Zyklus wiederholt sich ab Welle 31. Der Bossabstand zählt die tatsächliche
 
 Bau und Kampf sind aus der Blickrichtung der Kamera zu hören. Bei Pfeilen, Feuerbällen und Geschossen erklingen Abschuss und Einschlag getrennt. Warnungen vor Angriffen auf die Burg hörst du auch, wenn du gerade am Portal kämpfst. Dein Held behält ein automatisch gewähltes Ziel in Reichweite, bis es fällt, verschwindet oder du einen anderen Befehl gibst.
 
-Die beiden Intros begleiten die Aufstellung. In Grünwald, Frostpass und Dünenruinen spielt die Allianz-Auswahl, in Totengrund, Glutberge und Blutreich die Horde-Auswahl. Nach einem Stück folgen zwei Sekunden Pause. Der endgültige Rang nach den Auszeichnungen bestimmt die Schlussmusik. Die beiden Titelstücke ersetzen hier die im bereitgestellten MIDI-Satz fehlenden eigenen Sieg- und Niederlagestücke.
+Das Intro begleitet die Aufstellung. In Grünwald, Frostpass und Dünenruinen spielt die Allianz-Auswahl, in Totengrund, Glutberge und Blutreich die Horde-Auswahl. Nach einem Stück folgen zwei Sekunden Pause. Der endgültige Rang nach den Auszeichnungen bestimmt die Schlussmusik. Die beiden Titelstücke ersetzen hier die im bereitgestellten MIDI-Satz fehlenden eigenen Sieg- und Niederlagestücke.
 
 ### Technische Grundlage
 

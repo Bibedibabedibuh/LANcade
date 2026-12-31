@@ -1,4 +1,4 @@
-// Playwright + Chrome. Exercise all 23 rooms and their invitation dialog.
+// Playwright + Chrome. Exercise all rooms and their invitation dialog.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path')
@@ -28,9 +28,11 @@ async function run(){
   await host.fill('#nick','Mika')
   await host.click('#saveName')
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(e=>e.dataset.game))
-  assert.equal(new Set(ids).size,23)
+  assert.equal(new Set(ids).size,25)
   assert.ok(ids.includes('motocross'))
-  for(const id of ids){
+  const targets=process.env.LC_ONLY?ids.filter(id=>process.env.LC_ONLY.split(',').includes(id)):ids
+  assert.ok(targets.length)
+  for(const id of targets){
     console.log('Checking launcher',id)
     await host.click('[data-game='+id+'] .enter')
     await host.waitForSelector('#game iframe')
@@ -44,10 +46,15 @@ async function run(){
     assert.equal(await frame.locator('.room-choice :is(.room-binding,.room-shortcuts,kbd:visible)').count(),0,id+' personal bindings')
     assert.equal(await frame.locator('button#fx,input#reduced,input#reduce,button#calm,#shake,#speedFx').count(),0,id+' effect switches')
     await frame.waitForSelector('.lc-config #room-page-2 .lc-bots:not([hidden])',{state:'attached'})
+    const toolbar=frame.locator('.room-lobby .lc-bots:visible')
+    assert.equal(await toolbar.count(),1,id+' shared bot toolbar')
+    assert.deepEqual(await toolbar.locator('[data-bot-action]').evaluateAll(list=>list.map(b=>b.dataset.botAction)),
+      ['add','remove','fill'],id+' shared bot actions')
+    assert.equal(await toolbar.locator('.lc-bot-count').count(),1,id+' shared bot counter')
     if(id==='bugbusters')assert.equal(await frame.locator('#touch:visible').count(),0,id)
     else assert.equal(await frame.locator('#touch,#touchControls,#dpad,#stickZone,#touchPause,#mobile,.hand .stick,#adventure #pad,.dpad,.abxy').count(),0,id)
     assert(await host.locator('#gameGraphics').isVisible(),id)
-    // Every setup pane ignores touch input, including synthetic mouse clicks.
+    // Touch-enabled games also accept taps in their setup panes.
     const tab=frame.locator('.room-tab:visible').nth(1)
     await frame.evaluate(()=>{
       window.touchEventsSeen=[]
@@ -57,7 +64,10 @@ async function run(){
     })
     await tab.tap()
     const events=await frame.evaluate(()=>window.touchEventsSeen)
-    assert.deepEqual(events,[],id)
+    if(['jetoni','kronenkrawall'].includes(id)){
+      assert.deepEqual(events,['pointerdown','pointerup','mousedown','click'],id)
+      await frame.locator('.room-tab').first().click()
+    }else assert.deepEqual(events,[],id)
     if(id==='jumpprix'){
       await frame.locator('.room-tab').first().click()
       if(await frame.locator('#zone').count())await frame.locator('#zone').selectOption('vanilla')
@@ -110,9 +120,10 @@ async function run(){
       }
       if(index===2){
         const intro=page.locator('.room-quick-guide')
-        assert.deepEqual(await intro.locator('h3').allTextContents(),['Dein Ziel','So spielst du','So gewinnst du'],id)
-        assert.equal(await intro.locator('ol>li:visible').count(),2,id)
-        assert.equal(await intro.locator('p:visible').count(),2,id)
+        assert.equal(await intro.locator('h3').first().textContent(),'So spielst du',id)
+        const text=await intro.locator(':scope > p').textContent()
+        assert.equal([...new Intl.Segmenter('de',{granularity:'sentence'}).segment(text)].length,2,id)
+        assert.ok(await intro.locator('.room-mode-row:visible').count(),id+' mode list')
         assert.equal(await intro.evaluate(e=>e.scrollWidth>e.clientWidth+1),false,id+' guide overflow')
         const more=page.locator('details.room-help-more:visible').first()
         await more.locator('>summary').click()
@@ -220,15 +231,17 @@ async function run(){
         if(count!==occupied)throw Error('Occupancy '+count+' for '+occupied+' seats')
         const toolbar=lobby.querySelector('.lc-bots')
         const management=lobby.querySelector('.room-management')
-        const boxes=rows.map(row=>row.getBoundingClientRect())
+        const boxes=rows.map(row=>(row.closest('.room-seats,#teams')||row.closest('.room-list')||row).getBoundingClientRect())
         if(!toolbar?.offsetHeight)throw Error('Missing host bot actions')
         const bar=toolbar.getBoundingClientRect()
         if(boxes.some(box=>box.bottom>bar.top+1))throw Error('Bot actions above last seat')
         const clear=lobby.querySelector('#clear,#clearBots')
-        if(clear?.offsetHeight){
-          const gap=clear.getBoundingClientRect().top-bar.bottom
-          if(gap<0||gap>13)throw Error('Clear bots must follow bot actions, gap '+gap)
-        }
+        if(!clear?.offsetHeight||!clear.classList.contains('room-clear-bots'))throw Error('Missing clear button')
+        const gap=clear.getBoundingClientRect().top-bar.bottom
+        if(gap<0||gap>13)throw Error('Clear bots must follow bot actions, gap '+gap)
+        const area=lobby.querySelector('.room-roster').getBoundingClientRect()
+        if(bar.top<area.top-1||clear.getBoundingClientRect().bottom>area.bottom+1)
+          throw Error('Bot actions outside the visible player area')
         if(management?.offsetHeight&&management.getBoundingClientRect().top<bar.bottom-1)
           throw Error('Room management above bot actions')
         if(management?.offsetHeight&&boxes.some(box=>box.bottom>management.getBoundingClientRect().top+1))
@@ -249,7 +262,8 @@ async function run(){
     }
     const originalHeight=await seatHeight()
     const globalLevel=frame.locator('.room-lobby select:is(#level,#botLevel,#difficulty):visible')
-    assert.equal(await globalLevel.count(),['kart95','funtracks'].includes(id)?1:0,id+' global bot strength')
+    assert.equal(await globalLevel.count(),0,id+' global bot strength')
+    const expectedLevels=['Leicht','Mittel','Schwer']
     if(id==='motocross'||id==='panic'){
       const before=await seats.count()
       await frame.locator('.room-lobby [data-bot-action=add]').click()
@@ -269,18 +283,21 @@ async function run(){
     }
     const fill=frame.locator('.room-lobby [data-bot-action=fill]')
     if(await fill.isVisible()&&await fill.isEnabled()){
-      const individual=!['dagebaem','tauziehen','jetoni','kickring','kart95','funtracks'].includes(id)
       const add=frame.locator('.room-lobby [data-bot-action=add]')
       const skill='select:is([aria-label*="Stufe"],[aria-label*="Stärke"],[aria-label*="Schwierigkeit"])'
       const inherited=[]
-      if(individual){
-        const index=await seats.count()
+      {
+        const editable=seats.filter({has:frame.locator('select.room-skill')})
+        const index=await editable.count()
         await add.click()
-        const previous=seats.nth(index)
+        const previous=editable.nth(index)
         await previous.waitFor()
         const details=previous.locator('.room-seat-toggle:visible')
-        if(await details.count())await details.click()
-        const special={brickstorm:'.handicap',castle:'[data-hero]',galaxy:'select[aria-label^="Schiff"]',thronewars:'select[data-key=race]'}
+        if(await details.count()){
+          await details.click()
+          assert(await previous.evaluate(row=>row.offsetHeight>41&&row.scrollHeight<=row.clientHeight+1),id+' seat details must fit')
+        }
+        const special={brickstorm:'.handicap',castle:'[data-hero]',galaxy:'select[aria-label^="Schiff"]'}
         for(const selector of [skill,special[id]].filter(Boolean)){
           const field=previous.locator(selector)
           const value=await field.evaluate(el=>el.options[el.selectedIndex===0?1:0].value)
@@ -289,9 +306,9 @@ async function run(){
         }
         if(await details.count())await details.click()
         await add.click()
-        await seats.nth(index+1).waitFor()
+        await editable.nth(index+1).waitFor()
         for(const [selector,value] of inherited){
-          assert.equal(await seats.nth(index+1).locator(selector).inputValue(),value,id+' add inherits '+selector)
+          assert.equal(await editable.nth(index+1).locator(selector).inputValue(),value,id+' add inherits '+selector)
         }
       }
       const before=await seats.count()
@@ -300,14 +317,13 @@ async function run(){
       assert.equal(await seatHeight(),originalHeight,id+' filled seats')
       // Change a real bot after filling. Team, vehicle and handicap selectors
       // may share the same row, so locate the difficulty by accessible name.
-      if(individual){
+      {
         for(const [selector,value] of inherited){
           assert.equal(await seats.last().locator(selector).inputValue(),value,id+' fill inherits '+selector)
         }
-        const toggle=frame.locator('.room-member:has(select:is([aria-label*="Stufe"],[aria-label*="Stärke"],[aria-label*="Schwierigkeit"])) .room-seat-toggle:visible').first()
-        if(await toggle.count())await toggle.click()
         const level=frame.locator('.room-member').getByRole('combobox',{name:/Stufe|Stärke|Schwierigkeit/i}).first()
         await level.waitFor({timeout:3000})
+        assert.deepEqual(await level.locator('option').allTextContents(),expectedLevels,id+' individual skill names')
         assert(await level.evaluate(el=>{
           const css=getComputedStyle(el)
           return css.display.includes('flex')&&css.alignItems==='center'&&css.flexDirection==='row'
@@ -317,6 +333,46 @@ async function run(){
         await level.selectOption(next)
         assert.equal(await level.inputValue(),next,id+' individual bot strength')
       }
+      const deviations=await frame.evaluate(()=>{
+        // Network updates can replace the rows between resolving a locator and measuring it.
+        const rows=[...document.querySelectorAll('.room-lobby .room-member')].filter(row=>row.offsetWidth)
+        const botNames=new Set()
+        const errors=[]
+        for(const row of rows){
+          const box=row.getBoundingClientRect()
+          const name=row.querySelector('.room-name')
+          const remove=row.querySelector('.room-remove')
+          if(row.classList.contains('empty'))continue
+          if(!name){errors.push('missing name');continue}
+          const offset=name.getBoundingClientRect().left-box.left
+          if(Math.abs(offset-(remove?8:11))>1)errors.push('name offset '+offset)
+          if(!remove)continue
+          if(!name.classList.contains('room-bot-name'))errors.push('missing BOT badge')
+          const nick=name.textContent.trim()
+          if(!/^BOT [A-Za-z][A-Za-z0-9]+$/.test(nick)||name.querySelectorAll('.room-bot-prefix').length!==1)errors.push('invalid bot name '+nick)
+          if(botNames.has(nick))errors.push('duplicate bot name '+nick)
+          botNames.add(nick)
+          const x=remove.getBoundingClientRect()
+          if(Math.abs(box.right-x.right-8)>1)errors.push('remove alignment')
+          const skill=row.querySelector('.room-skill')
+          if(!skill||!skill.offsetWidth){errors.push('missing inline level');continue}
+          if(!skill.matches('select:enabled'))errors.push('not directly editable')
+          const s=skill.getBoundingClientRect()
+          if(s.height!==34||Math.abs(x.left-s.right-6)>1||Math.abs(s.top+17-box.top-20.5)>1)
+            errors.push('level alignment')
+        }
+        return errors
+      })
+      assert.deepEqual(deviations,[],id+' Vector Fall roster')
+      const removals=frame.locator('.room-lobby .room-remove:visible')
+      const total=Number(await frame.locator('.lc-bot-count b').innerText())
+      assert.equal(await removals.count(),total,id+' one removal per bot')
+      await removals.first().click()
+      await frame.waitForFunction(n=>Number(document.querySelector('.lc-bot-count b').innerText)<n,total,{timeout:3500})
+      const clear=frame.locator('.room-lobby .room-clear-bots')
+      await clear.click()
+      await frame.locator('.room-lobby .room-clear-bots:disabled').waitFor({timeout:3500})
+      assert.equal(await seatHeight(),originalHeight,id+' after clearing')
     }
     await host.click('#share')
     assert.equal(await host.locator('#invite[open] .inviteOptions>section').count(),2)
@@ -329,7 +385,7 @@ async function run(){
     await host.waitForSelector('#home:visible')
   }
   assert.deepEqual(errors,[])
-  console.log('PASS',ids.length,'game launchers, art, metadata, nine viewport sizes, start controls and invitations')
+  console.log('PASS',targets.length,'game launchers, art, metadata, nine viewport sizes, start controls and invitations')
 }
 run().catch(e=>{console.error(e.message,JSON.stringify(errors));process.exitCode=1})
  .finally(async()=>{await browser?.close();server.kill()})

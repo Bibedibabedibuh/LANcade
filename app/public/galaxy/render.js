@@ -1,3 +1,4 @@
+import {shortLabel} from '../bot-label.js'
 import {W,H,reserveInterval,spectatorCooldown,levels,vanguard,ships,pilotColor,upgrades,guns,attacks,upgradeValue,speedBonus,speedPercent,secondsRemaining,upgradeLimit,weaponLevels,maxNova,debuffDuration,trackingTime,throttle,cashPoints,waveDistance,railMuzzle,openSpace,levelNumber,countdown,seekerKind,seekerInterval} from './rules.js'
 import {installed,upgradeHint,salvageLabel,attackFlight,scrap} from './feedback.js'
 import {bitmap,sprite,glow,shadow,explosion,hullDamage,ellipse,breakup,blastLight} from './art.js'
@@ -408,7 +409,7 @@ export function drawRanks(c,state,target,keys,cells=rankLayout(state,keys)){
     const room=(wait?end-22:compact?end:l+width-10-String(a.value).length*6.3)-(l+36)
     const chars=Array.from(a.name??'')
     const limit=Math.max(1,Math.floor(room/5))
-    const name=chars.length>limit&&a.bot>=0?a.name.replace('Bot ','B').slice(-limit):callsign(chars,limit)
+    const name=chars.length>limit&&a.bot>=0?shortLabel(a.name,true,limit):callsign(chars,limit)
     label(c,name,l+36,baseline,pilotInk(color),keys?9:10,'left',room/Math.max(1,Array.from(name).length))
     if(wait){
       box(c,end-20,baseline-8,20,9,'#301e31')
@@ -674,7 +675,8 @@ function ghosts(c,hud,rows,p,target,dx,motion,bullets){
   const placed=[]
   for(const a of others){
     const stacked=overlaps(a,p)||others.some(b=>overlaps(a,b))
-    const text=callsign(Array.from(a.name),stacked&&others.length>3?8:16),color=pilotColor(a)
+    const limit=stacked&&others.length>3?8:16
+    const text=a.bot>=0?shortLabel(a.name,true,limit):callsign(Array.from(a.name),limit),color=pilotColor(a)
     const half=Math.ceil(text.length*2.85)+4+(stacked?7:0)
     const min=inset+half+2-dx,max=W-inset-half-2-dx
     const anchor=Math.max(min,Math.min(max,a.x))

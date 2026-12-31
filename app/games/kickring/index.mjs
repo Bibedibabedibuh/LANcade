@@ -1,5 +1,7 @@
+import {createBotSkills} from '../../bot-skills.mjs'
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation,honors} from '../../presentation.mjs'
-import { Match, names, clamp, empty, TACKLE_STUN_MS, MAX_TEAMS, CLASSIC_GOAL_MS, SHORT_GOAL_MS } from '../../public/kickring/game.js'
+import { Match, clamp, empty, TACKLE_STUN_MS, MAX_TEAMS, CLASSIC_GOAL_MS, SHORT_GOAL_MS } from '../../public/kickring/game.js'
 import { kickringPortraits } from '../../public/kickring/portraits.js'
 
 // Each tab talks directly to the LAN server. A player's numeric ID is private
@@ -9,8 +11,11 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
   const podium=new Presentation(session)
   const peers = new Map()
   const seats = new Map()
+  const botName = createBotNames(() => seats.values())
   let nextId = 0, closed = false, loop = null, retry = null
   let match = null, paused = false, round = 0, inputs = {}
+  const skills = createBotSkills()
+  const botOrder = Array.from({length: MAX_TEAMS}, (_, i) => i)
   let num = 2, sec = 120, size = 1, obstacles = 0, ballCount = 1, stunMs = TACKLE_STUN_MS[0], goalMs = CLASSIC_GOAL_MS
 
   function updateUser(user) {
@@ -57,7 +62,11 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
   fillSeats()
 
   function roster() {
-    const teams = Array.from({length: num}, (_,k) => ({ name: names[k], id: -1 }))
+    skills.sync(botOrder.slice(seats.size, num))
+    const teams = Array.from({length: num}, (_,k) => {
+      const botKey = botOrder[k]
+      return {name:botName(botKey), id:-1, botKey, botLevel:skills.get(botKey)}
+    })
     for (const seat of seats.values()) teams[seat.k] = seat
     return teams
   }
@@ -180,8 +189,20 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     }
     if (m.type === 'bot') {
       if (peer.uid !== host.id || match) return
+      if (m.action === 'level') {
+        if (skills.set(m.botKey, m.level)) push()
+        return
+      }
       if (m.action === 'add' && num < MAX_TEAMS) num++
-      else if (m.action === 'remove' && num > Math.max(2,seats.size)) num--
+      else if (m.action === 'clear') num = Math.max(2,seats.size)
+      else if (m.action === 'remove' && num > Math.max(2,seats.size)) {
+        if (m.name !== undefined) {
+          const index = botOrder.findIndex(id => botName(id) === m.name)
+          if (index < seats.size || index >= num) return
+          botOrder.push(...botOrder.splice(index,1))
+        }
+        num--
+      }
       else if (m.action === 'fill' && num < MAX_TEAMS) num = MAX_TEAMS
       else return
       return push()
@@ -346,5 +367,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     seats.clear()
     peers.clear()
   }
-  return {presentationDone:podium.finished, watch, connect, status, leave, close, updateUser }
+  return {
+    debugState:()=>match,
+    presentationDone:podium.finished, watch, connect, status, leave, close, updateUser }
 }

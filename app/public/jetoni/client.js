@@ -209,7 +209,7 @@ function rank(){
     const row=$('rankSeat'+p.id),broke=p.broke&&mode!=='done';
     if(row!==rows.children[i])rows.insertBefore(row,rows.children[i]);
     row.classList.toggle('off',!p.online);row.classList.toggle('bankrupt',broke);
-    const tag=row.querySelector('small'),label=broke?'PLEITE':p.id===S.me?(S.watch?'LIVE':'DU'):p.bot?'BOT':'';
+    const tag=row.querySelector('small'),label=broke?'PLEITE':p.id===S.me?(S.watch?'LIVE':'DU'):'';
     if(tag.textContent!==label)tag.textContent=label;
     const score=row.querySelector('strong');
     if(score.textContent!==String(p.score))score.textContent=p.score;
@@ -257,7 +257,7 @@ function sync(d){
     if(shown!=='join'||old?.mode!==mode||old?.count!==d.count)joinPage();
     return
   }
-  if(!old?.players||old.round!==d.round){
+  if(!old?.players||old.round!==d.round||d.watch&&old.me!==d.me){
     settleUntil=0;
     stopVictory();deliveries=[];queue=[];$('toast').hidden=true;
     seen=old?.players?0:d.events.at(-1)?.seq||0;creditSeen=old?.players?0:d.loans.at(-1)?.seq||0;lane=d.lane;active=[];discs=[];ownDrops.clear();latest=0;

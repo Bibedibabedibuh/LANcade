@@ -873,12 +873,13 @@ test('Only host configures bots, new guests replace bots, CPU never takes a huma
   t.mock.method(Math,'random',()=>.5)
   const {game,peers:[host,guest],users,join,advance,results}=room(t,2)
   host.command('mode',{mode:'royale'})
-  guest.command('bot',{action:'fill',level:3})
-  host.command('bot',{action:'add',level:4})
+  guest.command('bot',{action:'fill',level:2})
+  host.command('bot',{action:'add',level:3})
   assert.equal(game.status().count,2)
   host.command('bot',{action:'fill',level:1})
   host.command('bot',{action:'add',level:0})
   assert.equal(game.status().count,12)
+  host.command('bot',{action:'level',id:'cpu-1',level:2})
   host.command('bot',{action:'level',id:'cpu-1',level:3})
   const late={id:'late',name:'Late',avatar:2}
   join(late)
@@ -896,7 +897,7 @@ test('Only host configures bots, new guests replace bots, CPU never takes a huma
   host.command('pause')
   advance(17000)
   const cpu=host.state.players[1]
-  assert.equal(cpu.cpuLevel,3)
+  assert.equal(cpu.cpuLevel,2)
   assert.ok(cpu.online&&!cpu.quit&&cpu.score>0)
   advance(60000)
   assert.equal(results.length,1)
@@ -1405,7 +1406,9 @@ test('64x CPU finale preserves simulation, pause, final scores and awards for tw
   function finish(fast){
     const {peers:[host],advance,results}=room(t,1)
     host.command('mode',{mode:'time'})
-    host.command('bot',{action:'fill',level:3})
+    host.command('bot',{action:'fill',level:2})
+    const names=new Map(host.state.players.map(p=>[p.id,p.name]))
+    assert.equal(names.size,12)
     host.command('start')
     advance(3000)
     while(!host.state.players[0].out&&host.state.phase==='running')advance(100)
@@ -1429,7 +1432,9 @@ test('64x CPU finale preserves simulation, pause, final scores and awards for tw
     assert.equal(host.state.fast,false)
     assert.equal(results.length,1)
     const {elapsed,players,places,awards}=host.state
-    return {elapsed,players,places,awards}
+    // Each room draws its own aliases. Verify them within the match, then compare play by ID.
+    for(const p of players)assert.equal(p.name,names.get(p.id))
+    return {elapsed,players:players.map(({name,...player})=>player),places,awards}
   }
   assert.deepEqual(finish(true),finish(false))
 })

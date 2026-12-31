@@ -300,7 +300,8 @@ async function run(){
     await host.setViewportSize({width:1920,height:940})
     if(full)await h.locator('#zone').selectOption('island')
     await page(1)
-    await h.locator('#contest').selectOption(full||markers?'speed':'mixed')
+    const contest=full||markers&&!process.env.JP_YOSHI?'speed':'mixed'
+    await h.locator('#contest').selectOption(contest)
     if(!full){
       await page(0)
       await h.locator('#zone').selectOption('island')
@@ -312,7 +313,7 @@ async function run(){
       await page(1)
     }
     await h.locator('#minutes').selectOption('3')
-    await until(()=>state.mode===(full||markers?'speed':'mixed')&&state.minutes===3)
+    await until(()=>state.mode===contest&&state.minutes===3)
     await host.screenshot({path:output+'/dom-lobby.png'})
     await h.locator('#add').click()
     await until(()=>state.players.length===2)
@@ -433,6 +434,23 @@ async function run(){
       await host.keyboard.up('ArrowRight');await host.keyboard.up('KeyE')
       await until(()=>state.match.sites[42].owner===id)
       await until(()=>hero().scene==='map',25000)
+        if(process.env.JP_YOSHI){
+          assert.equal(state.match.sites[42].rule,'ride')
+          console.log('Island 2 captured',state.match.sites[42].best)
+        }
+        await until(()=>hero().scene==='map'&&hero().x===152&&hero().y===136)
+        await sleep(900)
+        const color=hero().profileColor||'#ff5555'
+        const visible=await h.locator('#snes').evaluate((c,[x,y,color])=>{
+          const pixels=c.getContext('2d').getImageData(x-11,y-11,22,20).data
+          let n=0
+          for(let i=0;i<pixels.length;i+=4){
+            if((i/4%22<4||i/4%22>=18)&&((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2])===color)n++
+          }
+          return n
+        },[152-hero().cx,136-hero().cy,parseInt(color.slice(1),16)])
+        assert.ok(visible>=4,'player colour visible beside standing avatar: '+visible)
+        console.log('PASS visible profile pixels beside avatar',visible)
       await h.locator('[data-dest="41"]:enabled').click()
       await until(()=>hero().scene==='map'&&hero().x===56)
       await host.setViewportSize({width:2552,height:1276})
@@ -443,7 +461,6 @@ async function run(){
       await host.screenshot({path:output+'/owned-ring.png',clip:{
         x:box.x+(152-hero().cx-48)*scale,y:box.y+(136-hero().cy-90)*scale,
         width:110*scale,height:116*scale}})
-      const color=hero().profileColor||'#ff5555'
       const samples=await h.locator('#snes').evaluate((c,[x,y])=>{
         const pixel=(i,j)=>'#'+Array.from(c.getContext('2d').getImageData(x+i,y+j,1,1).data.slice(0,3),v=>v.toString(16).padStart(2,'0')).join('')
         return [pixel(-6,-1),pixel(5,-1),pixel(0,-6),pixel(0,3),
@@ -521,7 +538,7 @@ async function run(){
     await sleep(500)
     await host.screenshot({path:output+'/dom-pins.png'})
     assert.deepEqual(errors,[])
-    console.log('PASS Jump Mania · 70 courses · fast travel · Vanilla Dome',state.players[1].personality,state.players[1].level)
+    console.log('PASS Jump Prix · 70 courses · fast travel · Vanilla Dome',state.players[1].personality,state.players[1].level)
     return
   }
   if(process.argv[3]==='crowd'){
@@ -758,7 +775,7 @@ async function run(){
   await checkOriginal(m)
   assert.equal(guest().x,16)
   assert.equal(frames,1)
-  console.log('PASS Jump Mania','WASM',state.t,'ticks',frames,'binary packets')
+  console.log('PASS Jump Prix','WASM',state.t,'ticks',frames,'binary packets')
   assert.deepEqual(errors,[])
 }
 run().catch(async e=>{

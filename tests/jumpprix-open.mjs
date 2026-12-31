@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {machine,bootPad} from '../app/public/jumpprix/machine.js'
 import {areaFor,travel,castles,forts,points} from '../app/public/jumpprix/territories.js'
-import {startZone,zoneStep} from '../app/public/jumpprix/zones.js'
+import {zones,startZone,zonePad,zoneStep} from '../app/public/jumpprix/zones.js'
 import {controller} from '../app/games/jumpprix/bot.mjs'
 import {position,gains} from '../app/games/jumpprix/world.mjs'
 import {domination} from '../app/games/jumpprix/domination.mjs'
@@ -37,6 +37,22 @@ assert.ok(area.ids.every(id=>home[0x1ea2+id]&128))
 // console. Pipes share translevel zero, so key positions by tile, not level.
 const scratch=fork(),q=scratch.ram(),queue=[home],seen=new Set(),visited=new Set()
 const walk=key=>zoneStep({ram:scratch.ram,step:scratch.predict},area,key)
+// Assign non-course junctions independently of the pad restrictions. A pipe
+// mouth is still on the local map, even when it leads outside the selection.
+const names=Object.keys(zones).slice(1)
+const areas=names.flatMap(name=>[zones[name],...names.map((_,i)=>areaFor(name,i+1))])
+function region(r){
+  const m=r[0x1f11],x=r[0x1f1f],y=r[0x1f21]
+  const id=r[0xd000+(m?1024:0)+(x>>4)*256+(y>>4)*512+(y&15)*16+(x&15)]
+  if(!id){
+    if(m===2||!m&&y===3)return 'vanilla'
+    if(!m&&y===7)return 'twin'
+    return (m?y<5:y<20)?'donut':'chocolate'
+  }
+  return ({40:'island',22:'donut',44:'vanilla',18:'twin',30:'forest',48:'valley',72:'special',77:'special'})[id]||
+    (m===6?'star':names.find(name=>zones[name].levels.some(v=>(v[1]??v)===id)))
+}
+let edges=0
 for(const node of queue){
   const x=node[0x1f1f],y=node[0x1f21]
   const tile=(node[0x1f11]?1024:0)+(x>>4)*256+(y>>4)*512+(y&15)*16+(x&15)
@@ -52,10 +68,25 @@ for(const node of queue){
     walk(key)
     for(let n=0;n<500&&!rest(q);n++)walk(0)
     assert.ok(rest(q),'stuck on '+id+' with key '+key)
+    if(x!==q[0x1f1f]||y!==q[0x1f21]||node[0x1f11]!==q[0x1f11]){
+      edges++
+      const from=region(node),to=region(q)
+      assert.ok(from&&to)
+      for(const a of areas){
+        const includes=name=>a.selected?a.selected.includes(name):a===zones[name]
+        if(!includes(from))continue
+        const pipeApproach=id===64&&key===32?'twin':id===15&&key===64?'vanilla':to
+        const open=includes(pipeApproach)
+        const keys=key===1?0x303:key
+        assert.equal(zonePad(node,a,keys),open?keys:0,[a.name,a.selected,id,key,from,to].join(' '))
+      }
+    }
     queue.push(q.slice())
   }
 }
 assert.deepEqual(area.ids.filter(id=>!visited.has(id)),[])
+assert.equal(seen.size,96)
+console.log('PASS zone boundaries',edges,'directed connections in',areas.length,'selections')
 for(const id of [3,8,20,63,69])assert.equal(visited.has(id),false,'closed node '+id)
 {
   const game=fork(),r=game.ram(),step=k=>zoneStep(game,area,k)

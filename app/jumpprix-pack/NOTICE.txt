@@ -1,4 +1,4 @@
-Jump Mania · SuperMarioWorldRecomp v0.15.17 · https://github.com/mstan/SuperMarioWorldRecomp
+Jump Prix · SuperMarioWorldRecomp v0.15.17 · https://github.com/mstan/SuperMarioWorldRecomp
 
 # PolyForm Noncommercial License 1.0.0
 

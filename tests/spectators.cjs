@@ -62,7 +62,7 @@ async function run(){
   const host=await join(url,'Host'),player=await join(guest,'Lena'),watch=await join(guest,'Ben',true)
   const ids=await host.locator('.card[data-game]').evaluateAll(nodes=>nodes.map(n=>n.dataset.game))
   assert.equal(new Set(ids).size,ids.length)
-  for(const game of ['aimgott','brickstorm','bugbusters','castle','dagebaem','galaxy','galopp','jetoni','kickring','panic','thronewars','rtminigolf','toyboxtnt','triggerfriends','motocross','jetpackjumble','cableclash','jumpprix','hoehenrausch','rohrkrepierer','tauziehen'])
+  for(const game of ['aimgott','brickstorm','bugbusters','castle','dagebaem','galaxy','galopp','jetoni','kickring','panic','rtminigolf','toyboxtnt','triggerfriends','motocross','jetpackjumble','cableclash','jumpprix','hoehenrausch','rohrkrepierer','tauziehen'])
     assert(ids.includes(game),'missing game card: '+game)
   if(process.argv[3])assert(ids.includes(process.argv[3]))
   for(const id of ids.filter(key=>!process.argv[3]||key===process.argv[3])){
@@ -90,9 +90,6 @@ async function run(){
     const snapshot=await host.evaluate(id=>window.rooms[id],id)
     assert(!snapshot.names.includes('Ben'))
     assert(!snapshot.watchOnly)
-    if(id==='thronewars'&&await h.locator('#vision').count()){
-      await h.selectOption('#vision','explore')
-    }
     await readyAll(browser)
     if(id!=='aimgott'&&await h.locator('#start.lc-start').count())await h.click('#start')
     else await h.evaluate(id=>window.wsTest.send(JSON.stringify(id==='jetoni'?
@@ -102,7 +99,6 @@ async function run(){
     const previous=await w.evaluate(()=>window.numFrames)
     await w.waitForFunction(n=>window.numFrames>=n+2,previous)
     if(id==='jetoni')assert(await w.evaluate(()=>lastFrame.watch&&!lastFrame.notes.length&&!lastFrame.loans.length))
-    if(id==='thronewars')assert(await w.evaluate(()=>lastFrame.type==='state'&&lastFrame.seed==null))
     await w.evaluate(()=>window.wsTest.send(JSON.stringify({type:'reset',cmd:'regroup'})))
     await watch.reload()
     const again=await room(watch)

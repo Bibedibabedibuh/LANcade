@@ -8,7 +8,7 @@ import {nameInk} from '../app/public/jumpprix/flags.js'
 import {roomOptions} from '../app/public/room-menu.js'
 import {personalOptions} from '../app/public/personal-options.js'
 
-test('Jump Mania exposes one bilingual help entry per host field and local graphics choices',()=>{
+test('Jump Prix exposes one bilingual help entry per host field and local graphics choices',()=>{
   const keys=new Set()
   for(const [key,de,hint,en,description] of roomOptions.jumpprix){
     assert.ok(!keys.has(key)&&de&&en&&hint.length>10&&description.length>10)

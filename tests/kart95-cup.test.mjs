@@ -254,7 +254,11 @@ for(const track of [0,24]){
     const send=msg=>ws.emit('message',JSON.stringify(msg))
     for(const [key,value] of Object.entries({mode:'cup',track,laps:1,enabled:0,bonusAwards:false}))
       send({type:'option',key,value})
-    for(let i=0;i<7;i++)send({type:'bot',action:'add',level:2})
+    for(let i=0;i<7;i++)send({type:'bot',action:'add'})
+    const grid=()=>Object.fromEntries(state.players.filter(p=>p.bot!=null).map(p=>[p.id,p.bot]))
+    Object.keys(grid()).forEach((id,i)=>send({type:'bot',action:'level',id,level:i%3}))
+    const levels=grid()
+    assert.equal(new Set(Object.values(levels)).size,3)
     send({type:'start'})
     assert.equal(state.players.length,8)
     for(let i=0;i<420&&!state.next&&state.phase==='running';i++){
@@ -269,6 +273,7 @@ for(const track of [0,24]){
     now+=6500;t.mock.timers.tick(6500)
     assert.equal(state.heat,1)
     assert.equal(state.settings.track,track+1)
+    assert.deepEqual(grid(),levels)
     assert.equal(state.cup.find(p=>p.id===host.id).points,5)
   })
   test('Eight-kart GP scoring across all five heats '+track,t=>{

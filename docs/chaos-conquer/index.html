@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chaos &amp; Conquer · Stahlhafen</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f7ecdb;background:#101618;font:16px/1.5 system-ui,sans-serif}
+main{width:min(94%,1560px);margin:38px auto}h1,h2,p{margin:0}
+header{border-top:5px solid #ff9a3e;padding:22px 0 28px}
+small,.num{font:bold 14px/1.6 monospace;letter-spacing:.13em;text-transform:uppercase;color:#61dbd2}
+h1{font-size:clamp(38px,5.6vw,92px);letter-spacing:-.055em;line-height:1.13}em{color:#ff9a3e;font-style:normal}
+p{color:#c3cecd;max-width:76ch}header p{margin:12px 0}
+a{color:#61dbd2}nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+select,button{background:#242f32;color:#fff4de;padding:9px 13px;border:1px solid #465357;border-radius:4px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#61dbd2}button.primary{color:#141b1d;background:#ff9a3e;font-weight:bold}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 20px}
+article{border:1px solid #374246;background:#1a2225;overflow:hidden;border-radius:6px}
+article div{padding:14px 18px 20px}h2{font-size:23px;letter-spacing:-.02em}article p{font-size:15px;margin-top:5px}
+.zoom{display:block;width:100%;padding:0;border:none;cursor:zoom-in}img{width:100%;display:block}
+.zoom:hover{outline:2px solid #61dbd2;outline-offset:-2px}footer{margin-top:24px}
+dialog{background:#101618;color:inherit;border:0;padding:0;width:100vw;max-width:none;max-height:100dvh}
+dialog::backdrop{background:#080b0ef5}dialog nav{justify-content:center;padding:10px}
+dialog img{max-height:calc(100dvh - 82px);object-fit:contain}
+[hidden]{display:none}
+@media(max-width:850px){section{grid-template-columns:1fr}nav{gap:6px}select,button{padding:8px;font-size:14px}dialog img{max-height:75dvh}}
+</style>
+<main>
+<header>
+<small>LANcade &nbsp; / &nbsp; 2 gegen 2 &nbsp; / &nbsp; Stahlhafen</small>
+<h1>Chaos <em>&amp;</em> Conquer</h1>
+<p>Die Gießerei baut gerade einen Rammbock. Türkis stürmt auf den Mast zu, Orange hält die Ostbrücke. Welche Ansicht lässt dich am schnellsten erkennen, wohin du deinen Trupp schicken musst?</p>
+<p>01–04 zeigen die Brücke von der Seite, 05–10 aus einer schrägen Übersicht. Alle zehn sind Konzeptbilder für ein 3D-Spiel. Ein Klick öffnet die Großansicht.</p>
+<nav><select aria-label="Linkes Bild" id="left"></select><select aria-label="Rechtes Bild" id="right"></select><button class="primary" id="compare">Vergleichen</button><button id="all">Alle zehn</button></nav>
+</header>
+<section id="gallery"></section>
+<footer><a href="../Chaos-und-Conquer.md">Spielkonzept</a> · <a href="Entwuerfe.md">Bildbeschreibungen und Prompts</a></footer>
+</main>
+<dialog id="viewer" aria-label="Großansicht"><nav><button id="prev" aria-label="Vorheriges Bild">←</button><strong id="caption"></strong><button id="next" aria-label="Nächstes Bild">→</button><button id="closeBtn">Schließen</button></nav><img id="large" alt=""></dialog>
+<script>
+const data=[
+ [
+  "01",
+  "Schrottplatz-Comic",
+  "Konturen & Cel-Shading",
+  "Dicke Tuschelinien trennen Panzerplatten und Reifen. Aus der Ferne müssen die kleinsten Linien ausblenden."
+ ],
+ [
+  "02",
+  "Pixelhafen",
+  "Pixelraster & Retrofarben",
+  "Eine grobe Pixelauflösung gibt der 3D-Szene den Look eines alten Strategiespiels. Für das Zoomen wären feste Stufen sinnvoll."
+ ],
+ [
+  "03",
+  "Sperrzone",
+  "Nasser Stahl & Realismus",
+  "Der Hafen wirkt verlassen und gefährlich. Bei Regen brauchen kleine Trupps helle Helme, damit sie vor dem grauen Boden auffallen."
+ ],
+ [
+  "04",
+  "Blechmodell",
+  "Miniaturen & Modellbau",
+  "Die Insel wirkt wie eine handgebaute Spielplatte. Bei normalem Spielzoom sollten auch die Ränder scharf bleiben."
+ ],
+ [
+  "05",
+  "Rostsonne",
+  "Stilisiertes 3D & Salzklippen",
+  "Helle Felskanten zeigen den Höhenunterschied zum Wasser. Der dunkle Asphalt verbindet beide Brücken. Mein Favorit für die normale Spielansicht."
+ ],
+ [
+  "06",
+  "Rostgemälde",
+  "Gemalte Oberflächen",
+  "Große Farbflächen ersetzen viele feine Rostdetails. Der Pinselstrich soll mit dem Modell mitwandern, wenn es sich dreht."
+ ],
+ [
+  "07",
+  "Voxelwerft",
+  "Räumliche Würfel",
+  "Der ganze Hafen folgt einem sichtbaren Raster. Die kleinen Figuren brauchen deutlich verschiedene Kopfformen und Werkzeuge."
+ ],
+ [
+  "08",
+  "Nachtstrom",
+  "Hafen bei Nacht",
+  "Scheinwerfer zeigen die Fahrtrichtung. Warmes Ofenlicht und kalte Kai-Strahler führen zum Ziel. Eine zweite Lichtstimmung für dieselbe Karte."
+ ],
+ [
+  "09",
+  "Kantenschrott",
+  "Facetten & klare Flächen",
+  "Reduzierte Formen lassen Teamfarben und Silhouetten wirken. Der Schrottcharakter muss vor allem aus der Form kommen."
+ ],
+ [
+  "10",
+  "Ödland-Rallye",
+  "Überzeichnete Schrottkarren",
+  "Große Haken und gezahnte Schilde verraten den Fahrzeugtyp. Die Karomuster würde ich für die Banden reservieren."
+ ]
+]
+const el=id=>document.getElementById(id)
+const left=el('left'),right=el('right'),viewer=el('viewer'),gallery=el('gallery')
+let active=4,indices
+data.forEach(([id,name],i)=>{for(const menu of [left,right])menu.add(new Option(id+' · '+name,i))})
+left.value=4
+right.value=9
+function show(i){
+ active=i
+ const [id,name]=data[i]
+ el('caption').textContent=el('large').alt=id+' · '+name
+ el('large').src=id+'.png'
+ if(!viewer.open)viewer.showModal()
+}
+function render(list){
+ indices=list
+ gallery.replaceChildren()
+ for(const i of list){
+  const [id,name,style,desc]=data[i]
+  const card=document.createElement('article')
+  card.innerHTML='<button class="zoom"><img src="'+id+'.png" alt="'+id+' · '+name+' vergrößern"></button><div><small>'+id+' / '+style+'</small><h2>'+name+'</h2><p>'+desc+'</p></div>'
+  card.querySelector('button').onclick=()=>show(i)
+  gallery.append(card)
+ }
+}
+function step(n){show(indices[(indices.indexOf(active)+n+indices.length)%indices.length])}
+el('compare').onclick=()=>render([...new Set([+left.value,+right.value])])
+el('all').onclick=()=>render(data.map((_,i)=>i))
+el('all').click()
+el('prev').onclick=()=>step(-1)
+el('next').onclick=()=>step(1)
+el('closeBtn').onclick=()=>viewer.close()
+viewer.onkeydown=e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}
+</script>
+</html>

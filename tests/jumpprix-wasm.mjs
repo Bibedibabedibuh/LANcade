@@ -140,7 +140,7 @@ assert.deepEqual([position(other).x,position(other).y,other[20],other[21]],[152,
 const png=(dir,name)=>'data:image/png;base64,'+file(dir+name+'.png').toString('base64')
 const shots=report.map(r=>({...r,snes:png(base,'SNES-'+r.label),recomp:png(base,'Recomp-'+r.label),wasm:png(dir,'WASM-'+r.label)}))
 writeFileSync(dir+'Vergleich.html',`<!doctype html><html lang="de"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jump Mania · Bildvergleich</title>
+<title>Jump Prix · Bildvergleich</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:clamp(16px,4vw,48px);background:#0d1528;color:#eef4ff;font:16px/1.5 system-ui;max-width:1220px}
 header{color:#71efcf;font-weight:800;text-transform:uppercase;letter-spacing:.1em}h1{font-size:clamp(24px,4vw,42px);margin:8px 0}
@@ -150,12 +150,12 @@ main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1
 figure{margin:0}img{width:100%;image-rendering:pixelated;display:block}figcaption{padding:9px 0;font-weight:700}
 output{color:#ffdc76;font-weight:700;font-variant-numeric:tabular-nums}small{color:#adc0de}
 </style>
-<header>LANcade · Jump Mania</header><h1>Der neue Renderer im Bildvergleich</h1>
+<header>LANcade · Jump Prix</header><h1>Der neue Renderer im Bildvergleich</h1>
 <p>5 Stichproben aus demselben Lauf mit 6.901 Bildern. Wähle eine Szene und die Vergleichsversion.</p>
 <nav id="list"></nav>
 <div class="bar"><label for="ref">Referenz</label><select id="ref"><option value="recomp">Windows-Recompilation</option><option value="snes">SNES-Original.exe (Snes9x)</option></select></div>
 <main><figure><figcaption id="caption"></figcaption><img id="left" alt="Referenzbild"></figure>
-<figure><figcaption>Jump Mania · WebAssembly</figcaption><img id="right" alt="WebAssembly-Bild"></figure></main>
+<figure><figcaption>Jump Prix · WebAssembly</figcaption><img id="right" alt="WebAssembly-Bild"></figure></main>
 <output id="result"></output><p id="note"></p>
 <small>256 × 224 Pixel · 15-Bit-SNES-Farben · Messung bei gleicher Bildnummer. Unterschiedliches Timing kann auch bei gleichen Sprites viele Pixel verändern. Die HTML-Datei bleibt lokal.</small>
 <script>

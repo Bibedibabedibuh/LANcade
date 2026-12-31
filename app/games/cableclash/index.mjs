@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {defaults,modes} from './board.mjs'
 import {arenaFlags,preset,extras,closingMs} from '../../public/cableclash/arena.js'
@@ -8,9 +9,10 @@ import {createRound,advance,input,interval,rank} from './simulation.mjs'
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,message)=>{if(ws?.readyState===1)ws.send(JSON.stringify(message))}
-const botNames=['Ping','Crimp','Patch','Switch','Proxy','Router','Byte','Port','Modem','Jitter','Loop']
+const botKeys=['Ping','Crimp','Patch','Switch','Proxy','Router','Byte','Port','Modem','Jitter','Loop']
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session,clock),clients=new Map([[host.id,seat(host)]]),bots=[]
+  const botName = createBotNames(() => clients.values(), () => bots)
   const options={...defaults}
   let game,startAt,closed=false,round=0,training=false,lastCountdown
   const player=id=>game?.players.find(p=>p.id===id)
@@ -122,14 +124,15 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
         if(modes.includes(m.mode))options.mode=m.mode
         if(m.arena!=null)Object.assign(options,preset(m.arena))
         for(const key of [...arenaFlags,...extras])if(typeof m[key]==='boolean')options[key]=m[key]
-      }else if(m.type==='remove'&&i>=0)bots.splice(i,1)
+      }else if(m.type==='clearBots')bots.length=0
+      else if(m.type==='remove'&&i>=0)bots.splice(i,1)
       else if([0,1,2].includes(m.level)){
         if(m.type==='level'&&i>=0)bots[i].botLevel=m.level
         else if(m.type==='add'||m.type==='fill'){
           do{
             if(clients.size+bots.length>=12)break
-            const name=botNames.find(n=>!bots.some(b=>b.id==='cableclash-'+n))
-            bots.push({id:'cableclash-'+name,name:name+' · Bot',botLevel:bots.at(-1)?.botLevel??m.level})
+            const name=botKeys.find(n=>!bots.some(b=>b.id==='cableclash-'+n))
+            bots.push({id:'cableclash-'+name,get name(){return botName(this.id)},botLevel:bots.at(-1)?.botLevel??m.level})
           }while(m.type==='fill')
         }else return
       }else return
@@ -211,5 +214,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
     clients.clear()
   }
-  return {connect,watch,beforeLeave,leave,close,updateUser,status,presentationDone:show.finished}
+  return {
+    debugState:()=>game,
+    connect,watch,beforeLeave,leave,close,updateUser,status,presentationDone:show.finished}
 }

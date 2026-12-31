@@ -48,7 +48,7 @@ export function streamCodec(tileIndex){
     const rgba=new Uint8ClampedArray(out.buffer)
     let mask,action,stun,light
     function read(bytes){
-      if(bytes.length!==length)throw Error('Jump Mania frame size')
+      if(bytes.length!==length)throw Error('Jump Prix frame size')
       const packed=new Uint16Array(bytes.buffer,bytes.byteOffset+8,count)
       action=bytes[4];stun=bytes[5];light=bytes[6]
       for(let i=0;i<count;i++){

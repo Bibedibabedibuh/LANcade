@@ -122,15 +122,11 @@ test('Trompeten nur bei Partiestart und neuer Welle, auch bei wechselnder Ansich
  await frame(2,'a')
  assert.deepEqual(cues,['hcapture.wav','ocapture.wav','ocapture.wav'])
 })
-test('Castle Carnage und Throne Wars spielen unterschiedliche Intros in Schleife',()=>{
+test('Castle Carnage spielt das Intro in Schleife und den Abschluss einmal',()=>{
  const player={paused:true,pause(){},play(){return Promise.resolve()},getAttribute(){return this.src}}
  const music=score(player)
  music.change('setup')
  assert.equal(player.loop,true)
- const first=player.src
- music.change('throneSetup')
- assert.equal(player.loop,true)
- assert.notEqual(player.src,first)
  music.change('won')
  assert.equal(player.loop,false)
 })

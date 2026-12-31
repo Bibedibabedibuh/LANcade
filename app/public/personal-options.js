@@ -28,16 +28,18 @@ export const personalOptions={
  bugbusters:[select('finish','Chipmuster|Chip pattern',['Original','Streifen|Stripes','Punkte|Dots']),flag('symbols','Symbole hervorheben|Emphasise symbols',false),grid],
  cableclash:[select('pattern','Zusatzmuster am eigenen Kabel|My cable pattern',['Ohne|None','Ringe|Rings','Punkte|Dots']),select('plug','Steckermarkierung|Connector marking',['Standard|Default','Stern|Star','Blitz|Bolt'])],
  castle:[flag('mark','Eigenen Helden markieren|Mark my hero'),select('bars','Lebensbalken|Health bars',['Standard|Default','Kontrastreich|High contrast','Kompakt|Compact']),scroll],
- thronewars:[scroll,map,flag('units','Eigene Einheiten markieren|Mark my units',false),
-   flag('firstWave','Erste Ausbildung erklären|Explain first training cycle'),
-   select('warDetail','Grafikqualität|Graphics quality',['Automatisch|Automatic','Sparsam|Low','Mittel|Medium','Hoch|High'])],
  galopp:[racingCards,flag('pulse','Visuelle Taktanzeige|Visual beat indicator'),flag('comments','Zweideutige Filmkommentare|Cheeky film captions'),range('beat','Taktlautstärke|Beat volume',0,100,100)],
  tauziehen:[cards('avatar','Deine Figur|Your character',['Profil|Profile',...riders]),mark,flag('pulls','Eigene Züge anzeigen|Show my pulls'),flag('stats','Züge pro Sekunde|Pulls per second')],
  jetoni:[select('token','Jeton-Design|Token style',['Classic','Stern|Star','Raute|Diamond']),flag('highlight','Eigene Einwürfe hervorheben|Highlight my drops',false),flag('lane','Einwurf markieren|Mark drop lane'),flag('profit','Gewinnbilanz|Net winnings')],
  jetpackjumble:[cards('avatar','Deine Figur|Your character',['Profil|Profile',...riders]),select('pack','Jetpack|Jetpack',['Classic','Turbo','Duo']),select('flame','Antriebsfarbe|Exhaust',['Original','Eis|Ice','Plasma']),flag('nearby','Ab Halle 2 Abstand zum nächsten Platz|Gap to next place from hall 2'),flag('contrast','Hintergrund abdunkeln|Dim background',false),flag('large','Eigene Figur stärker markieren|Emphasise my character',false),opacity],
  hoehenrausch:[cards('avatar','Deine Figur|Your character',['Auto|Auto',...riders]),flag('contrast','Landekanten verstärken|Highlight platform edges',false),flag('landing','Voraussichtliche Landung anzeigen|Show landing marker'),flag('large','Eigene Figur stärker markieren|Emphasise my character',false),opacity],
- jumpprix:[mark,opacity,names,select('remaster','Grafikprofil|Graphics profile',['Enhanced','Ultra','Original']),flag('calm','Bewegung und Lichtblitze reduzieren|Reduce motion and flashes',false)],
+ jumpprix:[mark,opacity,names,select('remaster','Grafikprofil|Graphics profile',['Enhanced','Ultra','Original'])],
  kickring:[...(kickringPortraits.length?[cards('face','Dein Porträt|Your portrait',['Profil|Profile',...kickringPortraits.map(p=>p.name)])]:[]),mark,flag('ball','Ball markieren|Highlight ball',false),flag('names','Spielernamen anzeigen|Show player names',false)],
+ chaosconquer:[flag('bars','Lebensbalken|Health bars'),flag('paths','Befehlslinien|Order lines'),range('pan','Kameratempo|Camera speed',50,180,100)],
+ kronenkrawall:[grid,flag('bars','Lebensbalken|Health bars'),flag('paths','Marschwege|March routes')],
+ vectorfall:[select('ship','Gleiter|Glider',['Nadir','Talon','Kite','Wasp','Quill','Anvil','Manta','Flux','Finch','Rook','Kestrel','Drift']),
+   select('ghosts','Ghosts|Ghosts',['Reduziert|Reduced','Drei|Three','Aus|Off']),flag('bank','Kameraneigung|Camera banking'),
+   flag('retro','Pixeloptik|Pixel look'),{...select('quality','Grafikprofil|Graphics profile',['Standard','Kompakt|Compact','Hoch|High']),initial:2}],
  funtracks:[select('graphicsSet','Grafikpaket|Graphics pack',['Retro Mix','Ignition']),names,flag('speed','Tempo anzeigen|Show speed'),
    flag('cascades','Schattenkaskaden|Cascaded shadows'),flag('objectBlur','Objektbewegungsunschärfe|Per-object motion blur')],
  motocross:[camera,opacity,mark,names,flag('crashTips','Tipps nach Stürzen|Crash tips')],
@@ -45,5 +47,8 @@ export const personalOptions={
  panic:[select('block','Steindesign|Tile style',['Classic','Keen 4 · Stofffreunde|Keen 4 · Patches','Game Boy · Module|Game Boy · Cartridges','Zelda · Schätze|Zelda · Treasures','Pokémon Puzzle League','Super Mario World']),symbols,select('cursor','Cursor|Cursor',['Classic','Mint','Gold']),grid,flag('chains','Kettenanzeige|Chain feedback')],
  kart95:[select('view','Kameraperspektive|Camera view',['Standard|Default','Weit|Wide','Nah|Close']),map,select('speed','Geschwindigkeit|Speed display',['km/h','mph'])],
  rohrkrepierer:[select('tank','Panzermodell|Tank model',['Classic','Bastion','Scout']),select('paint','Lackierung|Paintwork',['Standard|Default','Streifen|Stripes','Tarnung|Camo']),select('sight','Fadenkreuz|Crosshair',['Kreuz|Cross','Kreis|Ring','Punkt|Dot']),camera,flag('mark','Eigenen Panzer markieren|Mark my tank'),flag('compare','Schussvergleich|Shot comparison'),flag('say','Panzersprüche|Tank chatter')],
- toyboxtnt:[select('bomb','Bombendesign|Bomb design',['Classic','Stern|Star','Blitz|Bolt']),select('blast','Explosionen|Blast style',['Original','Eis|Ice','Plasma']),mark]
+ toyboxtnt:[
+   {...select('bomb','Bombendesign|Bomb design',['Classic','Gold · Stern|Gold · Star','Türkis · Blitz|Teal · Bolt']),perFigure:true},
+   {...select('blast','Explosionen|Blast style',['Original','Eis|Ice','Plasma']),perFigure:true},mark
+ ]
 }

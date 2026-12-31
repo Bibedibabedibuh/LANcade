@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { isIPv4 } from 'node:net';
 import { networkInterfaces } from 'node:os';
+import { advertise, findHosts } from './lan-discovery.mjs';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
@@ -15,6 +16,11 @@ import { httpsGateway } from './https-gateway.mjs';
 import { Brawl } from './brawl.mjs';
 import { gameRatings } from './game-ratings.mjs';
 import { createViewBroadcast } from './view-broadcast.mjs';
+import { television } from './tv.mjs';
+import { library as vectorMusic } from './games/vectorfall/music.mjs';
+import { createGame as chaosconquer } from './games/chaosconquer/index.mjs';
+import { createGame as kronenkrawall } from './games/kronenkrawall/index.mjs';
+import { createGame as vectorfall } from './games/vectorfall/index.mjs';
 import { createGame as kickring } from './games/kickring/index.mjs';
 import { createGame as dagebaem } from './games/dagebaem/index.mjs';
 import { createGame as jetoni } from './games/jetoni/index.mjs';
@@ -39,7 +45,6 @@ import { createGame as panic } from './games/panic/index.mjs';
 import { createGame as bugbusters } from './games/bugbusters/index.mjs';
 import { createGame as brickstorm } from './games/brickstorm/index.mjs';
 import { createGame as castle } from './games/castle/index.mjs';
-import { createGame as thronewars } from './games/thronewars/index.mjs';
 import { PartySeries } from './series.mjs';
 import { createReadiness } from './readiness.mjs';
 import { portrait, servePortrait, uniqueName } from './profile.mjs';
@@ -47,8 +52,11 @@ import { Dashboard, profileColor } from './dashboard.mjs';
 import { dashboardStore } from './dashboard-store.mjs';
 import { launchDesktop } from './desktop.mjs';
 import { updateGate } from './update.mjs';
+import { createAdminDebug } from './admin-debug.mjs';
 
 const games = new Map(Object.entries({kickring,dagebaem,jetoni,galopp,aimgott,galaxy,panic,brickstorm,toyboxtnt}));
+games.set('kronenkrawall',kronenkrawall);
+games.set('vectorfall',vectorfall);
 games.set('bugbusters',bugbusters);
 games.set('hoehenrausch',hoehenrausch);
 games.set('motocross',motocross);
@@ -70,7 +78,7 @@ if(handheldLan && (!isIPv4(handheldLan) || !privateIp(handheldLan) || /^(127\.|1
   throw Error('Ungültige LAN-Adresse');
 const seriesGames = new Map(games);
 games.set('castle',castle);
-games.set('thronewars',thronewars);
+games.set('chaosconquer',chaosconquer);
 // Accept pre-rename clients at the boundary. Rooms, plans and reports share one ID.
 const renamedGames=new Map([['kabelsalat','cableclash'],['duesenchaos','jetpackjumble'],['bombenstimmung','toyboxtnt']]);
 const gameId=id=>renamedGames.get(id)??id;
@@ -121,6 +129,8 @@ for (const name of files) {
 const jumpWorld=localWorld();
 
 const kartRoot=isSea()?dirname(process.execPath):process.cwd();
+const serveDisc=vectorMusic(isSea()?join(dirname(process.execPath),'vectorfall-music'):
+  fileURLToPath(new URL(handheld?'./vectorfall-music/':'../runtime/vectorfall-music/',import.meta.url)));
 const kartFolder=join(kartRoot,'kart95-packs');
 const customPacks=process.env.LANCADE_KART95_PACKS || (existsSync(kartFolder)?kartFolder:null);
 function bundledPacks(){
@@ -186,6 +196,9 @@ function permitted(req) {
 
 const token=()=>randomBytes(24).toString('hex');
 const sessions=new Map(), rooms=new Map();
+const tv=television(rooms),tvCookie='lcTV='+token();
+const tvAvailable=req=>!external(req)&&hostingMode!=='internet'&&(!handheld||!!handheldLan&&!local(req));
+const tvAccess=req=>tvAvailable(req)&&(req.headers.cookie||'').split(/;\s*/).includes(tvCookie);
 function makeUser(host=false,scope=null){
   const u={id:randomUUID(),portraitKey:randomUUID(),name:host?'Host':'',host,avatar:sessions.size%12, key:token(), party:new Set(),playing:new Map(),gameTabs:new Map(),seen:Date.now()};
   u.scope=scope;
@@ -284,8 +297,8 @@ function page(req,res){
   res.setHeader('Set-Cookie',cookies);
   return true;
 }
-// The Jump Mania invite is the mobile entry point. Other games keep their
-// desktop restriction, including on direct socket connections.
+// Mobile players enter via Jump Prix. TV uses a separate read-only socket
+// and loads the other games only as renderers with the LAN TV cookie.
 const phoneBrowser=req=>/iPhone|iPod|Windows Phone|Android.*Mobile|Opera Mini|BlackBerry|webOS/i.test(req.headers['user-agent']||'');
 const httpOptions={headersTimeout:10000,requestTimeout:12000};
 const server=http.createServer(httpOptions,serve);
@@ -294,6 +307,12 @@ function serve(req,res){
   if(!permitted(req))return fail(403,'Dieser Zugang ist für die Party nicht freigegeben.');
   if(req.method!=='GET' && req.method!=='HEAD')return fail(405,'GET erforderlich.');
   let path=req.url.split('?')[0];
+  const screen=path==='/tv'||path==='/tv/';
+  if(screen){
+    if(!tvAvailable(req))return fail(403,'LANcade TV ist im LAN verfügbar.');
+    res.setHeader('Set-Cookie',tvCookie+'; Path=/; HttpOnly; SameSite=Strict');
+    path='/index.html';
+  }
   if(path==='/__lancade' && local(req)){
     if(activateDesktop && req.headers['x-lancade-activate']==='desktop'){
       activateDesktop();
@@ -301,13 +320,14 @@ function serve(req,res){
     }
     return res.end(signature);
   }
+  if(/^\/vectorfall\/disc\/(count|\d{1,2})$/.test(path))return serveDisc(req,res,path,local(req));
   if(path.startsWith('/player-avatar/')){
-    const image=identify(req)?.name&&users().find(u=>u.picture?.path===path)?.picture;
+    const image=(identify(req)?.name||tvAccess(req))&&users().find(u=>u.picture?.path===path)?.picture;
     if(!image)return fail(404,'Nicht gefunden.');
     return servePortrait(image,req,res);
   }
   if(/^\/funtracks\/(?:(?:preview|ignition|retro|music)\/[0-7]|cover\/[01]|fx\/[0-9]{1,3}|sound\/[0-9]|(?:car|engine)\/(?:[0-9]|10))$/.test(path)){
-    if(!identify(req)?.name)return fail(404,'Nicht gefunden.');
+    if(!identify(req)?.name&&!tvAccess(req))return fail(404,'Nicht gefunden.');
     const [,game,kind,id]=path.split('/');
     let body;
     try{body=raceAsset(kind,Number(id))}catch{return fail(404,'Spielpaket fehlt.')}
@@ -321,14 +341,18 @@ function serve(req,res){
   if(path==='/bombArt.webp')path='/toyboxtntArt.webp';
   if(path==='/duesenArt.webp')path='/jetpackjumbleArt.webp';
   if(path.endsWith('/'))path+='index.html';
-  if(path.startsWith('/kart95/packs/') && !identify(req))return fail(404,'Nicht gefunden.');
+  if(path.startsWith('/kart95/packs/') && !identify(req)&&!tvAccess(req))return fail(404,'Nicht gefunden.');
   const file=assets.get(path);
   if(!file)return fail(404,'Nicht gefunden.');
   const jumpPage=path==='/jumpprix/index.html';
   const jumpInvite=path==='/index.html'&&new URLSearchParams(req.url.split('?')[1]).get('spiel')==='jumpprix';
-  if(path.endsWith('.html')&&phoneBrowser(req)&&!jumpPage&&!jumpInvite)return fail(403,'Öffne diesen Link auf einem PC oder Laptop, um LANcade zu spielen. / Open this link on a PC or laptop to play LANcade.');
+  if(path.endsWith('.html')&&phoneBrowser(req)&&!screen&&!jumpPage&&!jumpInvite){
+    const renderer=path.match(/^\/([a-z][a-z0-9]*)\/index\.html$/)?.[1];
+    if(!games.has(renderer)||req.url!=='/'+renderer+'/?tv=1'||!tvAccess(req))
+      return fail(403,'Öffne diesen Link auf einem PC oder Laptop, um LANcade zu spielen. / Open this link on a PC or laptop to play LANcade.');
+  }
   const home=path==='/index.html';
-  if(home&&!page(req,res))return fail(503,'Party ist voll.');
+  if(home&&!screen&&!page(req,res))return fail(503,'Party ist voll.');
   res.setHeader('X-Frame-Options',home?'DENY':'SAMEORIGIN');
   const protocol=external(req)?'wss://':'ws://';
   const wasm=jumpPage?" 'wasm-unsafe-eval'":"";
@@ -428,6 +452,7 @@ function closeRoom(id) {
   const room=rooms.get(id);
   if(!room)return;
   rooms.delete(id);
+  tv.remove(room);
   for(const u of sessions.values()){
     releaseGameTab(u,id,!series);
     const s=u.playing.get(id);
@@ -453,7 +478,7 @@ function leave(u,id,tab){
   if(running)room.left.add(u.id);
   room?.disconnected.delete(u.id);
   // A watching audience may still need the module's final standings (e.g. Kart Cup).
-  if(running&&room.alone(u)&&(series||!room.audience.size)){
+  if(running&&room.alone(u)&&(series||![...room.audience.values()].some(Boolean))){
     if(series?.game===id)settleRound();
     else closeRoom(id);
     return;
@@ -576,7 +601,7 @@ function openRoom(game,owner=null,leader=boss){
         launch();
         return;
       }
-      if(!dashboard.event){launch();return}
+      if(room.debug?.enabled||!dashboard.event){launch();return}
       if(pending)return;
       pending=true;
       dashboard.prepare().then(ticket=>{
@@ -596,6 +621,7 @@ function openRoom(game,owner=null,leader=boss){
         return;
       }
       single?.abort();
+      if(room.debug?.enabled){single=null;prepared=null;return}
       const players=users().filter(p=>ids.includes(p.id));
       single=dashboard.begin([game],players,prepared);
       prepared=null;
@@ -627,6 +653,10 @@ function openRoom(game,owner=null,leader=boss){
     }
   });
   Object.assign(room,{alone,left,disconnected,audience,readiness,leaderId:leader.id,depart,joined,chat:[]});
+  if(!owner){
+    room.debug=createAdminDebug(game,room);
+    room.debugBlocked=()=>!!(dashboard.event||pending||prepared||single&&!single.closed);
+  }
   const close=room.close.bind(room);
   room.close=()=>{clearTimeout(handover);clearTimeout(expiry);clearTimeout(resultTimer);single?.abort();close()};
   rooms.set(game,room);
@@ -686,7 +716,7 @@ function roomStatus(room){
   const status=room.status();
   const ready=room.readiness.snapshot(status,sessions.values());
   const watchOnly=rosterLocked(status)||status.count>=status.max&&!status.replaceable;
-  return {...status,quitIds:status.phase==='running'?[...room.left]:[],leaderId:room.leaderId,ready,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())]};
+  return {...status,debug:room.debug?.enabled||undefined,quitIds:status.phase==='running'?[...room.left]:[],leaderId:room.leaderId,ready,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())].filter(Boolean)};
 }
 function asViewer(room,u,requested){
   const status=roomStatus(room);
@@ -703,7 +733,7 @@ function snapshot(){
   }
   const active={};
   for(const [k,g] of rooms)active[k]=roomStatus(g);
-  return {type:'state',users,active,series:series?.snapshot()??null,origins,chosen,hostingMode,externalHost,proxy:proxyStatus(),version,offlineCheck};
+  return {type:'state',users,active,series:series?.snapshot()??null,tv:handheld&&!handheldLan?undefined:tv.settings(),origins,chosen,hostingMode,externalHost,proxy:proxyStatus(),version,offlineCheck};
 }
 // The lobby shares its existing connection. Keep motion separate from the
 // party snapshot so a punch never refreshes the QR code or the game cards.
@@ -719,6 +749,7 @@ setInterval(()=>{
   const changed=brawl.step(.04,performance.now());
   if(!changed&&!missedFrames.size)return;
   const json=JSON.stringify(brawl.frame());
+  tv.arena(json);
   for(const u of sessions.values()){
     if(!u.name||u.playing.size)continue;
     for(const ws of u.party)if(changed||missedFrames.has(ws))sendArena(ws,json);
@@ -739,6 +770,7 @@ function refresh(force=false) {
   // without a stream of full lobby snapshots or synchronized device clocks.
   const guestState={type:'state',users:state.users,active:state.active,series:state.series,origins:[],chosen:'',hostingMode,externalHost,version};
   brawl.sync(state.users);
+  tv.update(state);
   const pending={type:'state',users:[],active:{},series:null,origins:[],chosen:'',externalHost:'',version};
   for(const u of sessions.values())for(const ws of u.party)send(ws,u===boss?state:!u.name?pending:guestState);
 }
@@ -852,6 +884,7 @@ function postChat(ws,u,value,game){
   }
 }
 function lobby(ws,u){
+  let stopHostSearch;
   u.party.add(ws);
   const welcome=()=>send(ws,selfIdentity(u));
   welcome();
@@ -897,6 +930,7 @@ function lobby(ws,u){
   if(u.dashboardProfile)scheduleRatingRefresh();
   if(u.name&&!u.playing.size)sendArena(ws,JSON.stringify(brawl.frame()));
   ws.on('close',()=>{
+    stopHostSearch?.();
     missedFrames.delete(ws);
     u.party.delete(ws);u.seen=Date.now();
     if(u.dashboardProfile&&!u.party.size)scheduleRatingRefresh();
@@ -917,6 +951,35 @@ function lobby(ws,u){
       !['loginStart','loginCancel','pair','profile','unlink'].includes(msg.action)))return;
     const error=message=>send(ws,{type:'error',message});
     if(type==='ping'){send(ws,{type:'pong'});return}
+    if(type==='findParty'||type==='findTV'){
+      if(u!==boss||handheld||!desktop&&!test)return;
+      stopHostSearch?.();
+      const screen=type==='findTV';
+      stopHostSearch=msg.start===true?findHosts(port,screen,result=>
+        send(ws,{type:screen?'tvHost':'partyHost',...result})):null;
+      return;
+    }
+    if(type==='tv'){
+      if(u===boss){tv.configure(msg);refresh()}
+      return;
+    }
+    if(type==='adminDebug'){
+      // Game socket host flags can follow room leadership. Only the original
+      // loopback party identity can administer its own currently open frame.
+      if(u!==boss||!inRoom(ws,u,game)||!['read','enable','apply'].includes(msg.op))return;
+      const room=rooms.get(game);
+      const reply=data=>{
+        if(rooms.get(game)===room&&inRoom(ws,u,game))send(ws,{type,game,...data});
+      };
+      if(series||!room.debug||room.debugBlocked())return reply({blocked:true});
+      const before=room.debug.enabled;
+      room.debug.request(msg).then(reply).catch(e=>{
+        console.error('Debug',game,e.message);
+        reply({failed:true});
+      });
+      if(room.debug.enabled!==before)refresh();
+      return;
+    }
     if(type==='checkAccess'){
       if(u===boss&&externalHost&&(!integrated||gateway.active)){
         probe={id:randomUUID(),until:Date.now()+120000};
@@ -1043,13 +1106,13 @@ function upgrade(req,socket,head){
   if(!permitted(req)||req.headers.origin!==(external(req)?'https://':'http://')+req.headers.host || wss.clients.size>=256)
     return socket.destroy();
   const id=gameId(req.url.match(/^\/socket\/([a-z][a-z0-9]*)(?:\?watch=1)?$/)?.[1]);
-  if(phoneBrowser(req)&&id!=='party'&&id!=='jumpprix')return socket.destroy();
-  if(id!=='party'&&!games.has(id))return socket.destroy();
+  if(phoneBrowser(req)&&id!=='party'&&id!=='jumpprix'&&id!=='tv')return socket.destroy();
+  if(id==='tv'?!tvAccess(req):id!=='party'&&!games.has(id))return socket.destroy();
   wss.handleUpgrade(req,socket,head,ws=>{
     ws.on('error',()=>{});
     ws.external=external(req);
-    const u=identify(req);
-    if(!u || (id!=='party'&&!u.name))return ws.close(4003,'Lobby neu öffnen');
+    const u=id==='tv'?null:identify(req);
+    if(id!=='tv'&&(!u || (id!=='party'&&!u.name)))return ws.close(4003,'Lobby neu öffnen');
     ws.host=u===boss;
     ws.alive=true;
     ws.on('pong',data=>{
@@ -1063,6 +1126,7 @@ function upgrade(req,socket,head){
       if(Date.now()-at>1000){at=Date.now();n=0}
       if(++n>(id==='party'?35:180))ws.terminate();
     });
+    if(id==='tv')return tv.connect(ws,refresh,()=>brawl.frame());
     if(id==='party')return lobby(ws,u);
     const requested=req.url.endsWith('?watch=1')&&(!series||!series.hasSeat(u.id));
     if(series&&(!series.active||series.game!==id||(!series.hasSeat(u.id)&&!requested)))
@@ -1209,12 +1273,14 @@ server.on('listening',()=>{
     guests.once('listening',()=>{
       chosen='http://'+handheldLan+':'+guestPort+'/';
       origins=[{name:'LAN',url:chosen}];
+      advertise(guests,()=>chosen,version,tv.accepting,()=>boss.name);
       handheldReady();
     });
     guests.listen(guestPort,handheldLan);
     return;
   }
   networks();
+  if(!test)advertise(server,()=>hostingMode==='internet'?'':chosen,version,tv.accepting,()=>boss.name);
   const url='http://127.0.0.1:'+port+'/';
   if(desktop){
     activateDesktop=launchDesktop(port,test,stopDesktop);

@@ -1,3 +1,4 @@
+import {createBotNames} from '../../bot-names.mjs'
 import {randomInt} from 'node:crypto'
 import {Presentation,honors} from '../../presentation.mjs'
 import {animals,levels,RATE,modes,botsOnly,FAST_FORWARD} from '../../public/toyboxtnt/rules.js'
@@ -8,6 +9,7 @@ const seat=({id,name,avatar})=>({id,name,avatar})
 const send=(ws,data)=>{if(ws?.readyState===1)ws.send(JSON.stringify(data))}
 export function createGame({host,session=false,beforePractice,beforeStart,onStart,onChange,onResult,broadcastView,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
+  const botName = createBotNames(() => clients.values(), () => bots)
   let game,closed=false,switches=true,mode=session?'classic':'revenge',serial=0,training=false
   let lastTime=0,credit=0,fast=false
   const rider=id=>game?.players.find(p=>p.id===id)
@@ -28,7 +30,8 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       available.delete(avatar)
       const playing=c.level!=null||online(c)
       const team=mode==='team'&&playing?activeSlot++%2:undefined
-      return {id:c.id,name:c.level==null?c.name:animals[avatar]+' · Bot',level:c.level,avatar,slot,team,online:playing}
+      return {id:c.id,name:c.level==null?c.name:botName(c.id),level:c.level,avatar,slot,team,online:playing,
+        ...c.looks?.get(avatar)}
     })
   }
   function status(){
@@ -94,6 +97,15 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(game)input(game,rider(c.id),m)
       return
     }
+    if(m.type==='look'){
+      if(game||![m.bomb,m.blast].every(v=>Number.isInteger(v)&&v>=0&&v<=2))return
+      const p=lineup().find(p=>p.id===c.id)
+      if(!p||p.avatar!==m.avatar||((p.bombStyle??0)===m.bomb&&(p.blastStyle??0)===m.blast))return
+      c.looks??=new Map()
+      c.looks.set(p.avatar,{bombStyle:m.bomb,blastStyle:m.blast})
+      broadcast(true)
+      return
+    }
     if(m.type==='figure'){
       if(game||!Number.isInteger(m.avatar)||m.avatar<0||m.avatar>=animals.length)return
       const occupied=lineup().find(p=>p.avatar===m.avatar)
@@ -138,6 +150,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       }
       else if(m.type==='switches')switches=m.enabled===true
       else if(m.type==='mode'&&typeof m.mode==='string'&&Object.hasOwn(modes,m.mode))mode=m.mode
+      else if(m.type==='clearBots')bots.length=0
       else if(m.type==='remove'&&idx>=0)bots.splice(idx,1)
       else if(Number.isInteger(m.level)&&levels[m.level]){
         if(m.type==='level'&&idx>=0)bots[idx].level=m.level
@@ -220,5 +233,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
     clients.clear()
   }
-  return {status,watch,connect,close,updateUser,leave,presentationDone:show.finished}
+  return {
+    debugState:()=>game,
+    status,watch,connect,close,updateUser,leave,presentationDone:show.finished}
 }

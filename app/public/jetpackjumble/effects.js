@@ -200,6 +200,15 @@ export function effects(c,now,{from,to,progress},reduced,floor,focus){
     c.save()
     c.globalAlpha*=1-u*u
     glow(x,y,10*(1-u)+2,gold)
+    // Two short, breaking highlights carry the bright rim into the glitter.
+    if(!reduced&&u<.6){
+      const v=u/.6,r=6+6*v
+      for(const a of [-2.4,.74]){
+        const spread=.94*(1-v)
+        arc(x,y,r,1.7*(1-v),gold,a-spread,a+spread)
+        arc(x,y,r-.7,1-v,white,a-spread*.65,a+spread*.65)
+      }
+    }
     const count=reserved||take(reduced?3:7)
     reserved=0
     for(let i=0;i<count;i++){

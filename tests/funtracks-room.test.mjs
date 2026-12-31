@@ -85,7 +85,6 @@ for(const track of [0,1,2,3,4,5,6,7])test('Sprint timing and scoring on track '+
   h.command('raceMode',{value:'sprint'})
   h.command('sprintMinutes',{value:track===1?8:5})
   h.command('track',{value:track})
-  h.command('difficulty',{value:1})
   h.command('obstacles',{value:false})
   g.command('car',{model:0})
   h.command('start')
@@ -184,7 +183,6 @@ for(const mixed of [true,false])test('Six automated seats finish with a shared c
   const drivers=[host,...Array.from({length:5},(_,i)=>({id:'sim'+i,name:'Test '+i}))]
   const seats=drivers.map(user=>client(room,user))
   if(!mixed)for(const seat of seats)seat.command('car',{model:0})
-  seats[0].command('difficulty',{value:1})
   seats[0].command('start')
   const result=await promise
   assert.deepEqual(result.dnfIds,[])
@@ -235,7 +233,6 @@ test('Turbo Rally runs an entire native race, then releases the party after the 
   t.after(()=>room.close())
   const h=client(room,host)
   client(room,guest)
-  h.command('difficulty',{value:1})
   h.command('start')
   const result=await promise
   assert.equal(result.participants.length,2)
@@ -281,12 +278,13 @@ test('Track conditions are host-only, independent per circuit, and mirror only t
 
 import {scoreRace} from '../app/games/funtracks/results.mjs'
 import {direct} from '../app/games/funtracks/director.mjs'
+import {createBotSkills} from '../app/bot-skills.mjs'
 import {grid} from '../app/games/funtracks/grid.mjs'
 
 test('Pairs fill odd fields, allow a host swap and keep vehicle slots from 1 to 12 drivers',t=>{
   for(let n=1;n<=12;n++){
     const humans=Array.from({length:n},(_,i)=>({id:'s'+i}))
-    const field=grid(humans,0,1,true,new Map())
+    const field=grid(humans,0,createBotSkills(),true,new Map())
     assert.equal(field.length,Math.max(4,n+n%2))
     for(const p of field)assert.equal(field.filter(q=>q.team===p.team).length,2)
   }
@@ -397,7 +395,6 @@ for(const [mixed,track,late] of [[true,0,2],[true,2,2],[false,0,0]])test('Twelve
   const h=seats[0]
   if(mixed)h.command('track',{value:track})
   else for(const seat of seats)seat.command('car',{model:0})
-  h.command('difficulty',{value:1})
   h.command('teamMode',{value:'pairs'})
   h.command('start')
   const result=await promise
@@ -468,7 +465,6 @@ for(const mode of ['cup','last'])test('Native twelve-seat '+mode+' settles once 
   const drivers=[host,...Array.from({length:11},(_,i)=>({id:'s'+i,name:'Test '+i}))]
   const seats=drivers.map(user=>client(room,user))
   const h=seats[0]
-  h.command('difficulty',{value:1})
   h.command('track',{value:2})
   h.command('daylight',{value:'cycle'})
   h.command('raceMode',{value:mode})
@@ -506,7 +502,7 @@ test('Last Car Driving reserves an opponent, drops the tail and rejects eliminat
   t.after(()=>room.close())
   const h=client(room,host)
   h.command('raceMode',{value:'last'})
-  assert.equal(h.state.players[1].bot,0)
+  assert.equal(h.state.players[1].bot,1)
   const g=client(room,guest)
   g.command('raceMode',{value:'cup'})
   assert.equal(h.state.raceMode,'last')
@@ -674,4 +670,61 @@ for(const track of [0,3])test(track?'Rolling stone flattens and restores the car
   assert.ok(hit&&recovered,'recovery after obstacle')
   for(const id of track?[38,39]:[36])assert.ok(samples.has(id),'sound '+id)
   if(!track)assert.ok(fragments&&fire,'native fire and fragments')
+})
+
+test('Turbo Rally carries each bot skill through all eight Cup grids',async t=>{
+  const legs=[]
+  const room=createGame({host,intermissionTick:1,
+    engine:(config,tick)=>{legs.push({config,tick});return ()=>{}}})
+  t.after(()=>room.close())
+  const h=client(room,host),g=client(room,guest)
+  h.command('raceMode',{value:'cup'})
+  h.command('teamMode',{value:'pairs'})
+  h.command('lapCount',{value:1})
+  const bots=g.state.players.filter(p=>p.bot!=null)
+  bots.forEach((p,i)=>h.command('bot',{action:'level',id:p.id,level:2*i}))
+  h.command('start')
+  for(let stage=0;stage<8;stage++){
+    for(let n=0;n<100&&!legs[stage];n++)await new Promise(r=>setTimeout(r,10))
+    const {config,tick}=legs[stage]
+    assert.equal(config.track,stage)
+    assert.deepEqual(config.botLevels,[0,2])
+    assert.deepEqual(g.state.players.slice(2).map(p=>p.id),bots.map(p=>p.id))
+    tick({elapsed:60000,start:-1,palette:Buffer.alloc(768),pages:Buffer.alloc(0),
+      meshes:Buffer.alloc(0),poses:Buffer.alloc(640),cameras:Buffer.alloc(128),
+      cars:[2,3,4,1].map(rank=>({rank,laps:1,place:rank,ms:60000+rank,speed:30}))})
+  }
+  assert.equal(g.state.phase,'finished')
+})
+
+test('Turbo Rally rejects incomplete or invalid per-car skill lists before launch',()=>{
+  for(const botLevels of [[0],[1,1,1],[1,-1],[1,3],[1,'2'],[0,null]])
+    assert.throws(()=>launch({models:[0],total:3,track:0,botLevels}),RangeError)
+})
+
+test('Turbo Rally mixed grid, rotating skill across the same three cars on every track',{
+  skip:process.env.LC_FT_MIXED_GRID!=='1',timeout:180000
+},async()=>{
+  for (const track of [0,1,2,3,4,5,6,7]) {
+    const totals=[0,0,0]
+    for(const botLevels of [[0,1,2],[2,0,1],[1,2,0]]){
+      const {promise,resolve,reject}=Promise.withResolvers()
+      let ticks=0
+      const stop=launch({track,models:[0],total:4,obstacles:true,botLevels,lapCount:1},s=>{
+        const bots=s.cars.slice(1)
+        if(bots.every(p=>p.place>0)||++ticks>8000){
+          stop()
+          resolve(bots)
+          return
+        }
+        return ()=>Buffer.alloc(12)
+      },reject,0)
+      const bots=await promise
+      bots.forEach((bot,i)=>{
+        assert.ok(bot.place>0&&bot.ms>0,'Track '+track+' slot '+i)
+        totals[botLevels[i]]+=bot.ms
+      })
+    }
+    assert.ok(totals[0]>totals[1]&&totals[1]>totals[2],'Track '+track+' totals '+totals)
+  }
 })

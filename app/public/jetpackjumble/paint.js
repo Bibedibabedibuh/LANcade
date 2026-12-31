@@ -1,3 +1,7 @@
+import {chassis,sea,manoeuvre} from './fleet.js'
+import {segments} from './director.js'
+import {capsule,currency,token,receipt} from './pickups.js'
+import {machines,homingIcon} from './hazards.js'
 import {actors} from './actors.js'
 import {hallArt} from './hallArt.js'
 import {drawBelt,drawPipe,drawPortal} from './machinery.js'
@@ -6,7 +10,7 @@ import {guidance,passSource,distance} from './guidance.js'
 import {Motion,hallTransition,blend} from './motion.js'
 import {effects} from './effects.js'
 import {frames} from './sprites.js'
-import {cm,level,hallTicks,shape,ranked,rides,tips,worlds,END,HZ,TOP,activeEvent,eventAt,events,finale,stageOf,radius,powerFor,available,trailAt,rearView,lockTicks} from './rules.js'
+import {cm,level,hallTicks,shape,ranked,rides,tips,worlds,END,HZ,TOP,activeEvent,eventAt,events,finale,stageOf,radius,powerFor,available,trailAt,rearView,arcLength,arcEnergy} from './rules.js'
 const texture=src=>{const img=new Image();img.src=src+'.png';return img}
 const halls=[0,1,2,3].map(i=>texture('hall'+i))
 export const color=p=>parent.PARTY.playerColor(p.id)||['#ff7155','#65e8ff','#ff9cca','#b8a2ff','#ffda4c','#a8f663','#ff995c','#fcfbf2','#51efcb','#deb583','#c2b9ff','#ebff83'][p.avatar]||'#fff'
@@ -29,8 +33,6 @@ function q(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),M
 function px(x,y,col){q(x,y,1,1,col)}
 function box(x,y,w,h,col,th=1){q(x+th,y,w-th*2,h,col);q(x,y+th,w,h-th*2,col)}
 function rod(x,y,u,v,col,size=1){let l=Math.max(1,Math.abs(u-x),Math.abs(y-v));for(let i=0;i<=l;i++)q(x+(u-x)*i/l-size/2,y+(v-y)*i/l-size/2,size,size,col)}
-function circle(x,y,rad,col){for(let j=-rad;j<=rad;j++){let i=Math.floor(Math.sqrt(rad*rad-j*j)+.2);q(x-i,y+j,i*2+1,1,col)}}
-function gl(x,y,s,col){let g=c.createRadialGradient(x,y,0,x,y,s);g.addColorStop(0,col+'bd');g.addColorStop(1,col+'00');q(x-s,y-s,2*s,2*s,g)}
 function star(x,y,col,z=2){q(x-z,y,z*2+1,1,col);q(x,y-z,1,z*2+1,col);px(x,y,W)}
 
 const atlas=texture('sprites')
@@ -41,12 +43,6 @@ function sprite(id,x,y,w,h){
   c.imageSmoothingEnabled=true
   c.drawImage(atlas,u,v,a,b,x-w/2,y-h/2,w,h)
   c.imageSmoothingEnabled=false
-}
-function coin(x,y,spin=0){
-  gl(x,y,10,'#ee970b')
-  const width=[13,12,8,4,8,12,13][spin]
-  sprite(12,x,y,width,13)
-  if(spin===1)star(x-3,y-4,W,2)
 }
 // Reveal two sections of the actual minted edge. Leave the pilot visible
 // through the centre, and keep the highlight in the sheet's upper-left corner.
@@ -73,7 +69,7 @@ function coinRims(candidates,shown,p,m,track,X){
     c.lineWidth=1.1;c.lineJoin='round';c.strokeStyle=K;c.stroke(rimMask)
     c.save()
     c.clip(rimMask)
-    sprite(12,0,0,15,15)
+    token(c,0,0,15)
     c.restore()
     fx.spark(-5,-4.5,2.1,W)
     c.restore()
@@ -83,14 +79,11 @@ function nearDanger(track,p,x,y,X){
   const overlaps=s=>x>=Math.min(X(s.x1),X(s.x2))-22&&x<=Math.max(X(s.x1),X(s.x2))+22&&
     y>=Math.min(Y(s.y1),Y(s.y2))-22&&y<=Math.max(Y(s.y1),Y(s.y2))+22
   for(let i=p.passed;track.hazards[i]?.x<p.x+53;i++){
-    const a=track.hazards[i],dx=X(a.x)-124
-    if(a.kind==='rocket'||a.kind==='salvo'){
-      if(Math.abs(x-124-dx*1.4)<34&&Math.abs(y-Y(a.y))<19)return true
-    }else if(a.kind==='press'){
+    const a=track.hazards[i]
+    if(a.kind==='press'){
       if(Math.abs(x-X(a.x))<32)return true
     }else if(a.kind!=='vent'){
-      const s=shape(a,now)
-      if(overlaps(s)||s.twin&&overlaps(s.twin))return true
+      if(segments(shape(a,now,p,track.mode)).some(overlaps))return true
     }
   }
   return false
@@ -99,57 +92,6 @@ function npc(x,mode=0){
   q(x-10,floor-1,21,2,'#0e12276c')
   sprite(mode===1?21:20,x,floor-11-Math.sin(now*.33+x*.2)*.55,21,22)
 }
-function hub(x,y,active=true){
-  if(active)fx.glow(x,y,16,R)
-  at(x,y,reduced?0:now*.045,()=>{
-    if(!active)c.globalAlpha*=.56
-    sprite(17,0,0,21)
-  })
-  if(active&&!reduced)fx.glow(x,y,5+Math.sin(now*.23)*2,'#ffec9f')
-}
-function wire(x,y,xx,yy,laser){
-  fx.line(x,y,xx,yy,9,'#fe224948')
-  fx.line(x,y,xx,yy,5,tint([R,'#ff383b','#ff4e70','#ff2a60']))
-  if(reduced||laser)fx.line(x,y,xx,yy,1.8,W)
-  else{
-    // Fixed endpoints match the two live contacts even while the bar rotates.
-    let u=x,v=y
-    const age=Math.floor(now/3)
-    for(let j=1;j<=14;j++){
-      const f=j/14
-      const t=x+(xx-x)*f+(j===14?0:Math.sin(j*2.7+age)*2.5)
-      const h=y+(yy-y)*f+(j===14?0:Math.cos(j*3.67+age)*2.5)
-      fx.line(u,v,t,h,2.4,'#ffb22f');fx.line(u,v,t,h,1.25,W)
-      if(j%4===1)fx.spark(t,h,2.8,cream)
-      u=t;v=h
-    }
-  }
-  if(!reduced){
-    const u=(now%24)/24
-    fx.glow(x+(xx-x)*u,y+(yy-y)*u,10,'#ffbf43')
-  }
-  hub(x,y);hub(xx,yy)
-}
-function missile(x,y,warning){
-  const shift=reduced?0:now%10
-  for(let i=0;i<7;i++)fx.line(x-25-10*i-shift,y,x-20-10*i-shift,y,.8,'#ff8e83')
-  if(x<500&&!reduced){
-    for(let j=0;j<7;j++){
-      const u=(now+j*3)%21/21,r=4+u*4
-      const dx=x+18+u*63,dy=y+Math.sin(j*9)*u*6
-      c.save();c.globalAlpha*=(1-u)*.55
-      c.fillStyle=j%2?'#f9d2bc':'#95b3d2'
-      c.beginPath();c.arc(dx,dy,r,0,Math.PI*2);c.fill();c.restore()
-    }
-    fx.glow(x+16,y,14+Math.sin(now)*3,F)
-    fx.line(x+10,y,x+29+3*Math.sin(now*1.6),y,3,G)
-  }
-  sprite(16,x+4,y,42)
-  if(warning){
-    fx.glow(463,y,19,R)
-    sprite(23,463,y,reduced?24:24+Math.sin(now*.24)*2)
-  }
-}
 function chevron(x,y,col,size=3){
   fx.line(x-size,y-size,x,y,1.8,col)
   fx.line(x-size,y+size,x,y,1.8,col)
@@ -157,25 +99,8 @@ function chevron(x,y,col,size=3){
 function portal(x,y,col){
   drawPortal(c,fx,x,y,col,reduced?0:Math.max(0,now))
 }
-function powerIcon(x,y,key){
-  const col={homing:'#ff705b',drive:G,portal:'#ce87ff',ghost:'#b6adff',super:M}[key]
-  fx.glow(x,y,26,col)
-  at(x,y,Math.PI/4,()=>{
-    box(-15,-15,30,30,K,4);box(-13,-13,26,26,col,4);box(-11,-11,22,22,'#161e43',3)
-  })
-  if(key==='homing')sprite(16,x,y,29)
-  if(key==='super')sprite(14,x,y,22)
-  if(key==='portal')at(x,y,0,()=>portal(0,0,col),.65)
-  if(key==='drive')for(let i=0;i<3;i++)chevron(x-3+5*i,y,i===2?W:G,6)
-  if(key==='ghost'){
-    circle(x,y-2,7,W);q(x-7,y,14,7,W)
-    for(const j of [-5,0,5])q(x+j-1,y+6,3,3,col)
-    for(const j of [-2,3])q(x+j,y-4,2,4,K)
-  }
-  star(x+9,y-11,W)
-}
 function pickup(x,y,item,p){
-  if(item.kind==='power')return powerIcon(x,y,powerFor(p,item))
+  if(item.kind==='power')return capsule(c,fx,x,y,powerFor(p,item),true,now,reduced)
   if(item.kind==='ring'||item.kind==='sprint'){
     const ring=item.kind==='ring'
     if(!available(p,item,now))return
@@ -191,24 +116,16 @@ function pickup(x,y,item,p){
   }
   if(item.kind==='belt')return drawBelt(c,fx,x,floor,reduced?6:Math.max(0,now))
   if(item.kind==='tube')return drawPipe(c,fx,x,y,item.y<11?-1:1,reduced?8:Math.max(0,now))
-  const car=item.kind==='car'
-  const id=car?23+item.ride:({bag:13,magnet:14,shield:15})[item.kind]
-  const phase=reduced?0:now*.045
-  y+=Math.sin(phase*2)*1.5
-  fx.glow(x,y,26,M)
-  fx.arc(x,y,18,1.5,'#94ffed')
-  const glass=c.createLinearGradient(x-10,y-15,x+5,y+18)
-  glass.addColorStop(0,'#4aa3b8ed');glass.addColorStop(.38,'#0c2e4ade')
-  glass.addColorStop(.8,'#071931ea');glass.addColorStop(1,'#21778bed')
-  c.fillStyle=glass;c.fill()
-  fx.arc(x,y,15.5,1.6,'#ddffffb0',3.65,4.35)
-  for(let j=0;j<3;j++){
-    const angle=phase+j*Math.PI*2/3
-    fx.arc(x,y,19,1.6,W,angle,angle+.6)
+  const ride=item.ride
+  capsule(c,fx,x,y,item.kind,false,now,reduced,item.kind==='car'?()=>{
+    if(ride<=4)return sprite(23+ride,0,0,28)
+    const size=ride===5 ? .59:ride===6 ? .56:.47
+    at(ride===7?2:0,ride===6?-1:1,0,()=>chassis(c,fx,ride,now,reduced),size)
+  }:null)
+  if(item.kind==='bag'){
+    box(x-8,y+7,16,10,K,2)
+    t('+5',x,y+12,10,G)
   }
-  sprite(id,x,y,car?30:24)
-  fx.spark(x+12,y-12,3,W);fx.spark(x-13,y+11,2,M)
-  if(item.kind==='bag')t('+5',x,y+12,10,W)
 }
 const nums=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001001001001','111101111101111','111101111001111']
 // Cache the pixel geometry once. Colour and scale still belong to each instrument.
@@ -345,63 +262,6 @@ function particles(world,distance,opacity){
   }
   c.globalAlpha=1
 }
-function hazard(a,X){
-  const s=shape(a,now),x=X(a.x),y=Y(a.kind==='switch'?s.y1:a.y)
-  const cycle=(now+a.phase)%180
-  if(s.twin)wire(x,Y(s.twin.y1),x,Y(s.twin.y2),true)
-  if(a.kind==='vent'){
-    const base=a.high?floor:37,dir=a.high?-1:1
-    for(const dx of [-17,17])sprite(19,x+dx,base,34,14)
-    if(!reduced)for(let i=0;i<8;i++){
-      const u=((now+i*13)%49)/49,v=base+dir*(8+u*133)
-      const dx=x-29+i*8+Math.sin(u*6+i)*2
-      fx.line(dx,v,dx+1,v+dir*11,1,'#6dfcfc6e')
-    }
-    for(let j=0;j<5;j++){
-      const v=base+dir*(14+j*27+(reduced?0:now%27))
-      fx.line(x-5,v,x,v+5*dir,2,M);fx.line(x+5,v,x,v+5*dir,2,M)
-    }
-  }else if(a.kind==='press'){
-    const base=a.high?floor:32,dir=a.high?-1:1
-    const edge=Y(a.high?s.y2:s.y1)
-    const v=s.live?edge:base
-    if(s.warn){
-      const size=Math.abs(Y(a.high?10:TOP-10)-base)
-      q(x-17,a.high?base-size:base,35,size,'#ff314542')
-      const progress=(cycle-18)/72
-      for(const dx of [-17,17])q(x+dx,base,1,dir*size*progress,R)
-      sprite(23,x,base+dir*55,17)
-    }
-    for(const dx of [-9,9]){
-      const h=Math.abs(base-v),top=Math.min(base,v)
-      q(x+dx-4,top,9,h,T);q(x+dx-2,top,3,h,H)
-      for(let j=12;j<h-10;j+=14)q(x+dx-4,base+dir*j,9,2,K)
-    }
-    at(x,v,0,()=>{if(a.high)c.scale(1,-1);sprite(18,0,-8,40,28)})
-    if(!reduced&&cycle>=105&&cycle<119){
-      const u=(cycle-105)/14
-      for(const side of [-1,1])for(let i=0;i<4;i++){
-        const dx=x+side*(14+u*(8+i*5)),dy=v+dir*(u*(14-i*6)-14*u*u)
-        fx.line(dx,dy,dx+side*4,dy+1,1.8*(1-u),G)
-      }
-    }
-  }else if(a.kind==='salvo'||a.kind==='rocket'){
-    missile(x+(x-124)*.4,y,x>152)
-  }else if((a.kind==='laser'||a.kind==='switch')&&!s.live){
-    const left=X(s.x1),right=X(s.x2)
-    if(s.warn){
-      // Switches charge on each 120-tick half-cycle. Match the live endpoints.
-      const charge=a.kind==='switch'?(now+a.phase)%120/65:(cycle-18)/72
-      for(let j=left+8;j<right-7;j+=9)q(j,y-1,5,2,R)
-      for(const u of [left,right])fx.glow(u,y,reduced?10:4+12*charge,R)
-      for(const u of [left,right]){
-        fx.arc(u,y,11.5,2,K)
-        fx.arc(u,y,11.5,1.5,'#ffb03c',-Math.PI/2,Math.PI*(2*charge-.5))
-      }
-    }
-    hub(left,y,false);hub(right,y,false)
-  }else wire(X(s.x1),Y(s.y1),X(s.x2),Y(s.y2),a.kind==='laser'||a.kind==='switch'||!!s.twin)
-}
 function wake(a,X,active){
   c.save()
   const fade=c.createLinearGradient(X(a[0]),0,X(a.at(-2))+1,0)
@@ -434,7 +294,7 @@ function pilot(p,x,me,options){
   const m=history.states.get(p.id)
   const grounded=Math.max(0,1-p.y/8)
   if(grounded>0){
-    const radius=(p.ride===1||p.ride===4?23:16)*(.72+.28*grounded)
+    const radius=(p.ride===1||p.ride>=4?23:16)*(.72+.28*grounded)
     c.save();c.globalAlpha*=grounded
     c.fillStyle='#040d2159'
     c.beginPath();c.ellipse(x,floor,radius+4,2.7,0,0,Math.PI*2);c.fill()
@@ -478,7 +338,7 @@ function feedback(p,m,advice,passed,en){
     if(!reduced)for(let i=0,n=fx.take(p.bonus===50?15:5);i<n;i++){
       const u=(now-p.bonusAt)/42
       const x=351+Math.cos(i*2.4)*u*48,y=40+Math.sin(i*2.4)*u*36+u*u*18
-      if(p.bonus===50)sprite(12,x,y,8,8)
+      if(p.bonus===50)token(c,x,y,8)
       else star(x,y,G)
     }
   }
@@ -493,16 +353,25 @@ function feedback(p,m,advice,passed,en){
         if(!fx.take(1))break
         const x=139+270*u*u,y=17+(Y(e.y)-17)*(1-u)**2
         c.save();c.globalAlpha=.85
-        fx.glow(x,y,7,G);sprite(12,x,y,8)
+        fx.glow(x,y,7,G);token(c,x,y,8,u*42)
         c.restore()
       }
     }
-    const label=p.combo>=3?p.combo+' IN FOLGE':'+'+(p.extra==='bag'&&p.extraAt===p.coinAt?5:event==='rush'?2:1)
+  }
+  const complete=now>=p.arcAt&&now-p.arcAt<54
+  if(!advice.alarm&&(complete||age>=0&&age<22)){
+    const label=complete?(en?'ARC +':'BOGEN +')+arcEnergy+' %':
+      p.arc?(en?'ARC ':'BOGEN ')+p.arc+'/'+arcLength:
+      p.combo>=3?p.combo+' IN FOLGE':'+'+(p.extra==='bag'&&p.extraAt===p.coinAt?5:event==='rush'?2:1)
     panel(399,31,75,15,G)
-    t(label,436,38,10,G)
+    t(label,436,38,10,complete?W:G,70)
+    if(complete||p.arc){
+      q(403,44,67,2,T)
+      q(403,44,complete?67:67*p.arc/arcLength,2,complete?M:G)
+    }
   }
   const impact=now-p.hit,loss=now-p.boom
-  let label,col=M
+  let label,col=M,showIcon=false
   if(impact<54){
     label='TREFFER!';col='#ff8a73'
     if(!reduced&&impact<16){
@@ -522,9 +391,10 @@ function feedback(p,m,advice,passed,en){
   else if(passed){
     const name=shortName(passed.name,12)
     label=en?'Passed '+name:'An '+name+' vorbei'
-  }else if(now-p.extraAt<44){
+  }else if(now-p.extraAt<44&&p.extraAt>=p.flashAt){
+    showIcon=true
     label=({car:rides[p.ride]?.toUpperCase(),shield:'LUFTPOLSTER',magnet:'MAGNET',bag:'+5 MÜNZEN'})[p.extra]
-  }else if(now-p.flashAt<40)label=p.flash
+  }else if(now-p.flashAt<40){label=p.flash;showIcon=true}
   else if(now>0&&p.boost-now>89){label='MÜNZSCHUB!';col=G}
   else if(now>0&&p.wind-now>32)label='WINDSCHATTEN!'
   if(label){
@@ -534,6 +404,7 @@ function feedback(p,m,advice,passed,en){
     c.font='800 14px "Barlow Condensed"'
     c.lineWidth=3.4;c.strokeStyle=K;c.lineJoin='round'
     c.textAlign='center';c.textBaseline='middle'
+    if(showIcon)receipt(c,fx,p,now,reduced,110-Math.min(96,c.measureText(label).width/2),y)
     c.strokeText(label,124,y,192)
     c.fillStyle=col;c.fillText(label,124,y,192)
     c.restore()
@@ -542,25 +413,6 @@ function feedback(p,m,advice,passed,en){
 function shortName(name,limit){
   const letters=Array.from(name||'')
   return letters.length<=limit?name:letters.slice(0,limit-1).join('')+'…'
-}
-function incoming(p,alarm){
-  if(!p.shot)return
-  const y=Y(p.shot.y),left=p.shot.at-now
-  const tracking=alarm==='target'
-  const x=tracking?456:124+Math.max(0,Math.min(1,left/lockTicks))*332
-  const col=tracking?G:R
-  for(let j=135;j<x;j+=11)q(j,y,6,1,col)
-  fx.arc(124,y,14,1.5,col)
-  fx.glow(x,y,19,col)
-  if(tracking){
-    box(x-11,y-11,22,22,K,4)
-    fx.arc(x,y,7,1.5,G)
-    for(const dir of [-1,1]){
-      q(x+dir*7-2,y-1,4,2,G)
-      q(x-1,y+dir*7-2,2,4,G)
-    }
-    q(x-1,y-1,2,2,W)
-  }else sprite(16,x,y,40)
 }
 function hud(p,list,options,advice={}){
   const rank=list.find(a=>a.id===p.id)?.rank||1
@@ -606,7 +458,7 @@ function hud(p,list,options,advice={}){
   t('/ '+list.length,39,17,12,W);q(51,11,1,13,T)
   digits(String(Math.floor(p.x)).padStart(4,'0'),58,12,2,W);t('m',99,17,13,ac)
   digits('0'+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),214,10,3,seconds<=10?G:W)
-  coin(409,17);if(!reduced&&now-p.coinAt<10)fx.arc(409,17,7+(now-p.coinAt)*.4,1,G);digits(String(p.coins).padStart(2,'0'),418,12,2,G)
+  currency(c,fx,409,17,null);if(!reduced&&now-p.coinAt<10)fx.arc(409,17,7+(now-p.coinAt)*.4,1,G);digits(String(p.coins).padStart(2,'0'),418,12,2,G)
   for(let j=0;j<10;j++)q(445+j%5*5,12+Math.floor(j/5)*6,4,4,j<p.coins%10?G:T)
   panel(5,242,135,22,ac)
   c.globalAlpha=Math.min(1,Math.abs(transition.progress-.5)*5)
@@ -644,7 +496,7 @@ function hud(p,list,options,advice={}){
     // Match the distance instrument's inset, enamel stripe and divider.
     q(31,35,1,10,T);q(32,35,1,10,K)
     fx.glow(24,40,5,G)
-    sprite(16,18,40,19)
+    homingIcon(c,18,40,18)
     t(options.rocket.text.toUpperCase(),73,40,11,G,76)
     c.restore()
   }else if(p.catchup){
@@ -704,6 +556,7 @@ export function draw(canvas,track,players,p,tick,options){
   }
   // The pipe exit is 96 logical pixels past its entrance. Keep the entire
   // machine on screen without extending the host's coin history.
+  if(p.ride===6)sea(c,fx,p,Y,now,reduced)
   const candidates=[]
   let first=p.next
   while(first>0&&track.items[first-1].x>=p.x-rearView-96/7.5)first--
@@ -713,10 +566,22 @@ export function draw(canvas,track,players,p,tick,options){
     if(item.kind==='coin'){
       if(i<p.next&&p.picked.some(([index])=>index===i))continue
       const pull=i>=p.next&&now>0&&radius(p,now)>3&&Math.abs(item.y-p.y)<=radius(p,now)?Math.max(0,1-Math.max(0,item.x-p.x)/8)**2:0
-      if(item.risk)fx.arc(x,y,8,1,G)
-      if(event==='rush')sprite(12,x+3,y-4,10,10)
       const cy=y+(Y(p.y)-y)*pull
-      coin(x,cy,reduced?0:Math.floor((now+i*4)/5)%7)
+      if(item.risk)fx.arc(x,cy,8,1,G)
+      if(item.arc){
+        if(item.arc===1||item.arc===arcLength){
+          fx.arc(x,cy,9,1.5,G)
+          star(x+6,cy-7,cream,3)
+          if(item.arc===arcLength)star(x-6,cy+7,cream,3)
+        }
+        // A single gold glint links adjacent coins. Never draw a line over
+        // the laser warnings, or point back at a coin already collected.
+        if(item.arc>1&&i>p.next&&!pull){
+          const prev=track.items[i-1]
+          if(prev?.arc===item.arc-1)star((x+X(prev.x))/2,(cy+Y(prev.y))/2,G,1)
+        }
+      }
+      currency(c,fx,x,cy,reduced?null:Math.max(0,now)+i*4,event==='rush')
       if(players.length>1&&i>=p.next&&x>124&&x<490)candidates.push({i,x,y:cy})
     }
     else if(i>=p.next||['belt','tube','warp'].includes(item.kind))pickup(x,y,item,p)
@@ -744,10 +609,12 @@ export function draw(canvas,track,players,p,tick,options){
   }
   const m=history.states.get(p.id)
   if(candidates.length||m.rims?.size)coinRims(candidates,shown,p,m,track,X)
-  for(let i=p.passed;track.hazards[i]?.x<p.x+53;i++)hazard(track.hazards[i],X)
+  const obstacles=machines(c,fx,X,Y,floor,now,reduced,p,track.mode)
+  for(let i=p.passed;track.hazards[i]?.x<p.x+53;i++)obstacles.draw(track.hazards[i])
+  manoeuvre(c,fx,p,track,X,Y,now,reduced,m.tilt)
   fx.bursts(m,X,Y,floor,true)
   const advice=guidance(p,options.tick??now,options.en)
-  incoming(p,advice.alarm)
+  obstacles.incoming(advice.alarm)
   pilot(p,124,true,options)
   for(let j=p.picked.length-1;j>=0;j--){
     const [index,at]=p.picked[j]

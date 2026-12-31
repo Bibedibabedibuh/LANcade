@@ -117,10 +117,10 @@ window.createBrawl=function({keys,send,editName,active}){
 
   // Narrow windows follow the local fighter. Wider windows show the whole platform.
   function layout(){
-    const me=own(),w=stage.clientWidth
-    if(!me||!w||!latest||!actors.has(self)){prize.hidden=true;return}
+    const tv=self==='tv',me=tv?latest?.players[0]:own(),w=stage.clientWidth
+    if(!me||!w||!latest||!tv&&!actors.has(self)){prize.hidden=true;return}
     const {width,players,item}=latest
-    const scale=Math.max(w<600?.8:.89,Math.min(1.16,(w-32)/width))
+    const scale=tv?(w-90)/width:Math.max(w<600?.8:.89,Math.min(1.16,(w-32)/width))
     const offset=width*scale<w?(w-width*scale)/2:Math.min(0,Math.max(w-width*scale,w/2-me.x*scale))
     const screenX=x=>Math.round(offset+scale*x)
     // A little scenery movement gives feedback in a narrow window where

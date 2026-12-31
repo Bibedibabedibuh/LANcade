@@ -524,7 +524,20 @@ test('Wheel camera eases in both directions and retargets from the current view'
   assert.equal(halfway[4],3599)
 })
 
-import {joinTerrain,waterFrames,puddle,prepareTerrain} from '../app/public/funtracks/terrain.js'
+import {joinTerrain,waterFrames,puddle,prepareTerrain,finishFlag} from '../app/public/funtracks/terrain.js'
+
+test('Moosebit tricolour keeps the chequered cloth and its cutout mask',()=>{
+  const page=new Uint8Array(256*256*4).fill(179)
+  finishFlag(page)
+  const pixel=(x,y)=>page.slice(4*(y*256+x),4*(y*256+x+1))
+  assert.ok(pixel(64,155)[0]<40)
+  assert.ok(pixel(64,164)[0]>160&&pixel(64,164)[1]<45)
+  assert.ok(pixel(64,173)[1]>140&&pixel(64,173)[2]<50)
+  for(let i=0;i<page.length;i++){
+    const x=(i>>2)%256,y=i>>10
+    if(x<43||x>84||y<149||y>176||i%4===3)assert.equal(page[i],179)
+  }
+})
 
 test('Only horizontal spray markers disappear, leaving particle placements intact',()=>{
   function omitted(track,material,kind=358,slope=0){

@@ -5,7 +5,7 @@ import {navigator as botNavigator,routes as botRoutes} from './routes.mjs'
 
 // Search from the actual standing tile. Only the private predictor walks
 // ahead. Each edge must be opened in $1EA2 and accepted by bank 04.
-export function mapRoute(r,scratch,stops,id,target,visits){
+export function mapRoute(r,scratch,stops,id,target,visits,blocked){
   if(id===target)return 0
   if(id===40&&!scratch)return target===41?64:128
   const allowed=stage=>!stops||stops.includes(stage)
@@ -23,6 +23,7 @@ export function mapRoute(r,scratch,stops,id,target,visits){
     for(const dir of [1,8,2,4]){
       if(!(ways&dir))continue
       const pad=128/dir
+      if(blocked?.[node.id]&pad)continue
       q.set(node.state)
       scratch.predict(pad)
       if(q[0x13d9]!==4)continue
@@ -120,7 +121,7 @@ export function controller(skill,area,random=Math.random,scratch=null,walk=mapRo
         target=guide.destination(zone,goal,attempt,stops,r)??pool[attempt%pool.length]
       }
       if(entering!==id){
-        const direction=walk(r,scratch,stops,id,target,visits)
+        const direction=walk(r,scratch,stops,id,target,visits,area?.blocked)
         if(direction)return direction
         entering=id
       }

@@ -1,3 +1,5 @@
+import {validBotLevel} from '../../public/bot-levels.js'
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {Board,STEP,hint} from './board.mjs'
 import {createCPU} from './cpu.mjs'
@@ -47,6 +49,7 @@ export function finishStats(players,history,elapsed){
 }
 export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,host,session,onChange,onResult}){
   const clients=new Map()
+  const botName = createBotNames(() => clients.values(), () => bots)
   const bots=[]
   const scoreHistory=[]
   let phase='waiting',mode='time',players=[],elapsed=0,places=[],round=0,startLevel=1,gameLevel=1
@@ -72,7 +75,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     bots.splice(Math.max(0,12-humanCount))
   }
   function configureBot(msg){
-    const valid=Number.isInteger(msg.level)&&msg.level>=0&&msg.level<=3
+    const valid=validBotLevel(msg.level)
     const i=bots.findIndex(b=>b.id===msg.id)
     if(msg.action==='clear')bots.length=0
     if(msg.action==='remove'&&i>=0)bots.splice(i,1)
@@ -84,7 +87,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
         let n=1
         while(bots.some(b=>b.id==='cpu-'+n))n++
         const previous=bots.at(-1)
-        bots.push({id:'cpu-'+n,name:'Bot '+n,level:previous?.level??msg.level,handicap:previous?.handicap??0,avatar:n%5})
+        bots.push({id:'cpu-'+n,get name(){return botName(this.id)},level:previous?.level??msg.level,handicap:previous?.handicap??0,avatar:n%5})
       }
     }
   }
@@ -270,6 +273,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     broadcast(true)
   }
   return {
+    debugState:()=>({players,elapsed}),
     presentationDone:podium.finished,leaderChanged:broadcast,
     watch(ws,user){
       send(ws,JSON.stringify({you:user.id}))

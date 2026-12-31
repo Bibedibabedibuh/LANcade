@@ -10,7 +10,7 @@ import {castles,forts,houses,points,colors} from './territories.js'
 import {footY} from './echoes.js'
 
 export const profile=()=>['enhanced','ultra','original'][globalThis.lcPersonal?.remaster]||'enhanced'
-export const reduced=()=>!!(globalThis.LANcadeMotion?.matches||globalThis.lcPersonal?.calm)
+export const reduced=()=>!!globalThis.LANcadeMotion?.matches
 const paint=(p,players)=>{
   const hex=p?.profileColor||colors[players.indexOf(p)%colors.length]||'#fff'
   const n=parseInt(hex.slice(1).replace(/^(.)(.)(.)$/,'$1$1$2$2$3$3'),16)

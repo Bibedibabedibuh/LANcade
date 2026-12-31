@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {machine,bootPad} from '../app/public/jumpprix/machine.js'
 import {startZone,zonePad,zoneStep,zones} from '../app/public/jumpprix/zones.js'
+import {points} from '../app/public/jumpprix/territories.js'
 import {controller} from '../app/games/jumpprix/bot.mjs'
 import {merge} from '../app/games/jumpprix/world.mjs'
 
@@ -68,13 +69,14 @@ function duration(g,race){
   return t
 }
 assert.deepEqual([duration(normal,false),duration(fast,true)],[63,44])
-let sawWalk=false,sawEvent=false,sawLevel=false
+let sawWalk=false,sawEvent=false,sawLevel=false,returnState
 for(let t=0;t<3500;t++){
   const pad=bot(r,'lives')
   tick(host,island,pad)
   tick(ref,island,pad)
   assert.ok(Buffer.from(r.buffer,r.byteOffset,r.byteLength).equals(ref.ram()),'replay divergence '+t)
   if(r[256]===20){assert.equal(r[0x13bf],42);sawLevel=true}
+  if(sawLevel&&r[256]===12&&!returnState)returnState=r.slice()
   sawWalk||=r[256]===14&&r[0x13d9]===4
   sawEvent||=r[256]===14&&r[0x13d9]===1
   merge(map,host.read(Buffer.alloc(189)))
@@ -99,6 +101,30 @@ for(let t=0;t<220&&a[256]!==20;t++)tick(guest,island,t?0:1)
 assert.equal(a[256],20)
 assert.equal(a[0x13bf],39)
 console.log('PASS accelerated walking, WRAM replay, zone entrances, locked paths, normal exit, shared route and level entry')
+
+// Replay the first post-goal map load at each border. Check both cases
+// against bank 04: the event still counts, only the automatic step differs.
+assert.ok(returnState)
+for(const [zone,id] of [['island',37],['donut',7],['vanilla',64],['vanilla',11],
+    ['twin',14],['forest',32],['chocolate',26]]){
+  for(const selection of [zones.all,zones[zone]]){
+    const game=fresh(),ram=game.ram(),scratch={ram:game.ram,step:game.predict}
+    ram.set(returnState)
+    const [m,x,y]=points[id]
+    const put=(a,v)=>{ram[a]=v;ram[a+1]=v>>8}
+    ram[0x13bf]=id
+    ram[0x1f11]=m
+    put(0x1f17,x*16+8);put(0x1f19,y*16+8)
+    put(0x1f1f,x);put(0x1f21,y)
+    for(let n=0;n<800;n++)tick(scratch,selection,0)
+    assert.ok(rest(ram))
+    assert.equal(ram[0x1f2e],1)
+    assert.ok(ram[0x1ea2+id]&128)
+    if(selection===zones.all)assert.notDeepEqual(point(ram),points[id])
+    else assert.deepEqual(point(ram),points[id])
+  }
+}
+console.log('PASS automatic walks at all seven boundaries, with exit credit')
 
 const star=fresh(),s=star.ram(),area=zones.star,play=controller(2,area,()=>.46,fresh())
 startZone(s,area)

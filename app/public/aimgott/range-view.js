@@ -205,7 +205,7 @@ export class RangeView {
     if(!this.yard)this.yard=new Yard(el('camera'))
   }
   get locked(){return document.pointerLockElement===this.canvas}
-  get firstPerson(){return this.locked||this.keyboard||this.gamepad}
+  get firstPerson(){return this.locked||this.keyboard||this.gamepad||this.tv===true}
   rotate(dx,dy){
     const scale=1/lv[this.zoom]
     this.yaw=clamp(this.yaw+dx*scale,-.77,.77)

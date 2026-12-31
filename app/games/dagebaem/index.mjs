@@ -1,3 +1,5 @@
+import {createBotSkills} from '../../bot-skills.mjs'
+import {createBotNames} from '../../bot-names.mjs'
 import {Presentation,honors} from '../../presentation.mjs'
 import { createTrace, localTrace } from "./trace.mjs";
 import {
@@ -59,6 +61,7 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
   const log = trace && createTrace(trace);
   const podium=new Presentation(session)
   const players = new Map([[host.id, seat(host)]]);
+  const botName = createBotNames(() => players.values())
   const waiting = new Map();
   const eliminated = new Map();
   let round = 0;
@@ -76,14 +79,22 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
       spectate: true,
     };
   }
+  const skills = createBotSkills()
+  const botOrder = Array.from({length: MAX_PLAYERS}, (_, i) => i);
   function roster(s = settings) {
     const humans = Array.from(players.values(), ({ id, name, fighterId }) =>
       ({ id, name, fighterId, bot: false }));
-    const bots = Array.from({ length: Math.min(s.bots, MAX_PLAYERS - humans.length) }, (_, i) => {
+    const bots = Array.from({ length: Math.min(s.bots, MAX_PLAYERS - humans.length) }, (_, slot) => {
+      const i = botOrder[slot];
       const fighter = FIGHTERS[(i + 1) % FIGHTERS.length];
-      return { id: "bot-" + i, name: `${fighter.name} · BOT ${i + 1}`, fighterId: fighter.id, bot: true };
+      return { id: "bot-" + i, name: botName("bot-" + i), fighterId: fighter.id, bot: true };
     });
-    return normalizeRoster([...humans, ...bots], s);
+    const rows = normalizeRoster([...humans, ...bots], s, botName);
+    if (s === settings) {
+      skills.sync(rows.filter(p => p.bot).map(p => p.id));
+      for (const p of rows) if (p.bot) p.botLevel = skills.get(p.id);
+    }
+    return rows;
   }
   function broadcast(message, droppable = false) {
     if (log && message.type === "state") message.round = round;
@@ -101,8 +112,8 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
       ...settings,
       phase: running() ? "fight" : state ? "finished" : "lobby",
       hostId: host.id,
-      players: participants.map(({ id, name, fighterId, bot, teamId }) => ({
-        id, name, fighterId, bot, teamId,
+      players: participants.map(({ id, name, fighterId, bot, botLevel, teamId }) => ({
+        id, name, fighterId, bot, botLevel, teamId,
         offline: !bot && !players.get(id)?.ws,
       })),
       seats: [...players.keys()],
@@ -203,6 +214,21 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
       return announce();
     }
     if (client.id !== host.id) return error("Nur der Host kann den Kampf einstellen und starten.");
+    if (data.type === "botLevel") {
+      if (skills.set(data.id, data.level)) announce();
+      return;
+    }
+    if (data.type === "removeBot") {
+      const current = roster();
+      const step = settings.mode === "teams" ? settings.teamSize : 1;
+      if (current.length - step < Math.max(players.size, 2 * step)) return;
+      const slot = current.filter(p => p.bot).findIndex(p => p.id === data.id);
+      if (slot < 0) return;
+      // Preserve whole teams and the remaining fighters' identities.
+      botOrder.push(...botOrder.splice(slot, 1));
+      settings.bots = current.length - players.size - step;
+      return announce();
+    }
     if (data.type === "settings") {
       const next = { ...settings };
       if (typeof data.size === "string" && Object.hasOwn(ARENAS, data.size)) next.size = data.size;
@@ -356,5 +382,7 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     announce();
     if(fighter&&!running())broadcast({type:'state',state:{...state,report:podium.snapshot()}});
   }
-  return {presentationDone:podium.finished, watch, connect, status, leave, close, updateUser };
+  return {
+    debugState:()=>state,
+    presentationDone:podium.finished, watch, connect, status, leave, close, updateUser };
 }

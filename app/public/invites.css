@@ -84,3 +84,12 @@
 
 #invite.networkView{width:min(760px,96vw)}
 #invite.networkView .inviteOptions,#invite.networkView #inviteRoom{display:none}
+#tvSettings{background:#0b152a;padding:14px 18px;border:1px solid #364862;border-radius:12px;margin:12px 0}
+#tvSettings summary{cursor:pointer;font-weight:800;color:var(--lc-mint)}
+#tvCount{font-size:.85em;color:#bed3e9;margin-left:10px}
+#tvSettings>div{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px}
+#tvSettings select{width:auto;max-width:100%}
+#tvSettings input{width:auto;accent-color:var(--lc-mint)}
+#tvSettings label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#tvSettings .address{width:100%;justify-content:space-between}
+#tvSettings svg{width:20px}

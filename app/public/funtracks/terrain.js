@@ -222,6 +222,22 @@ export function puddle(page,dirt){
   if(samples)return water.map(sum=>sum/(255*samples))
 }
 
+// Moosebit's opaque and cutout pages share this index plane. Follow the
+// droop of the centre patch, leaving the checks and the alpha mask intact.
+export function finishFlag(page){
+  const bands=[[25,26,32],[215,28,30],[255,201,27]]
+  for(let x=43;x<=84;x++){
+    const u=(x-63.5)/20.5
+    const top=149+Math.round(3*(1-u*u))
+    for(let y=top;y<=176;y++){
+      const shade=.91+.08*Math.cos(x*.46)+.04*Math.sin(y*.57)
+      const band=bands[Math.floor(3*(y-top)/(177-top))]
+      const k=4*(y*256+x)
+      for(let c=0;c<3;c++)page[k+c]=Math.min(255,Math.round(shade*band[c]))
+    }
+  }
+}
+
 export function flagCloth(page,logo){
   const canvas=document.createElement('canvas')
   canvas.width=64;canvas.height=64

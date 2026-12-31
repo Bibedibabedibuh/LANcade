@@ -66,7 +66,8 @@ const vertexMath=`
   }
   if(u[6].z==7.0 && (face.y==77.0 || face.y==78.0) && tex.z>=0.0){
     // Keep lane position and mileage separate from the mineral grain.
-    surfaceData=vec4(tex.xy,.0,.0);
+    surfaceData=vec4(tex.xy,corner.x,.0);
+    shift=vec2(.0);
     atlasUV=vec3((world.xz+world.y*vec2(.18,-.21))/238.0,tex.z);
   }
   if(u[6].z==7.0 && (face.y==72.0 || face.y==73.0 || face.y==78.0) && tex.z>=0.0){
@@ -274,6 +275,7 @@ const shading=`
   }
   vec4 detail=sampleDetail(groundUV,layer,du,dv);
   float snowWeight=.0;
+  float mudWater=.0;
   if(alpine){
     snowWeight=snowCover(world,shell.xy,face.y,abs(N.y));
     if(face.y==74.0){
@@ -310,6 +312,15 @@ const shading=`
         float margin=smoothstep(.386,.48,lip);
         surface*=1.0-wear*(.11+.17*variation.y);
         surface=mix(surface,surface*vec3(.69,1.06,.76),margin*(1.0-snowWeight));
+        if(shell.z>.5){
+          vec2 patchUV=clamp(shell.xy,vec2(.006),vec2(.994));
+          vec4 earth=sampleColor(patchUV,floor(shell.z+.5),du,dv);
+          // Keep the broken grassy lip and gravel grain visible through the silt.
+          float soak=earth.a*(1.0-snowWeight);
+          surface*=1.0-.33*soak;
+          surface=mix(surface,earth.rgb*(.76+.41*grit),soak*(.86-.65*margin));
+          mudWater=earth.a*wear;
+        }
       }else{
         surface*=1.0-wear*(.035+.13*variation.y);
         vec3 shoulder=mix(vec3(.58,.50,.36),vec3(.81,.86,.89),snowWeight);
@@ -512,6 +523,10 @@ const shading=`
   if(track==7.0 && face.y==81.0 && u[56].x<.5){
     rough=.83;
     spec=.035;
+  }
+  if(mudWater>.0 && u[56].x<.5){
+    rough=mix(rough,.26,mudWater);
+    spec+=.23*mudWater;
   }
   vec3 R=reflect(-V,n);
   vec3 env=vec3(.0);

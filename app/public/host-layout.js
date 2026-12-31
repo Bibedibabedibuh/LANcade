@@ -5,8 +5,8 @@ const layouts={
   hoehenrausch:'group',rohrkrepierer:'group',
   galopp:'inline',tauziehen:'fixed',
   bugbusters:'inline',dagebaem:'inline',galaxy:'inline',jetoni:'inline',jetpackjumble:'inline',
-  jumpprix:'inline',kickring:'inline',funtracks:'inline',motocross:'inline',panic:'inline',rtminigolf:'inline',
-  thronewars:'inline',toyboxtnt:'inline'
+  jumpprix:'inline',kickring:'inline',chaosconquer:'inline',kronenkrawall:'inline',vectorfall:'inline',funtracks:'inline',motocross:'inline',panic:'inline',rtminigolf:'inline',
+  toyboxtnt:'inline'
 }
 
 export function hostLayout({id,scope,main,rules,lineup,make,t}){
@@ -54,6 +54,13 @@ export function hostLayout({id,scope,main,rules,lineup,make,t}){
     main.append(facts)
   }
   switch(id){
+    case 'kronenkrawall':
+      rules.prepend(title('Spielregeln','Rules'))
+      break
+    case 'vectorfall':
+      find('sectorRow').before(title('Strecke','Course'))
+      rules.prepend(title('Flugregeln','Flight rules'))
+      break
     case 'funtracks':
       main.prepend(title('Rennformat','Race format'))
       break
@@ -61,7 +68,7 @@ export function hostLayout({id,scope,main,rules,lineup,make,t}){
       main.prepend(title('Rennformat','Race format'))
       break
     case 'aimgott':
-      main.prepend(find('modes'),find('teamToggle'),find('teamInfo'),find('teamWarning'))
+      main.prepend(find('modes'),find('teamToggle'),find('teamWarning'))
       break
     case 'brickstorm':{
       main.prepend(find('modeSettings'))
@@ -117,10 +124,14 @@ export function hostLayout({id,scope,main,rules,lineup,make,t}){
     case 'jetpackjumble':
       view.refresh=host=>find('repeat').toggleAttribute('disabled',!host)
       break
-    case 'panic':
+    case 'panic':{
       main.prepend(modeTitle(),find('modes'))
-      lineup.querySelector('#names').after(find('balance'))
+      const seats=make('div','room-seats')
+      lineup.prepend(seats)
+      seats.append(find('names'),find('botList'))
+      lineup.append(find('balance'))
       break
+    }
     case 'bugbusters':
       find('modeField').after(field('seconds'))
       find('rules').prepend(title('Zusatzregeln','Extra rules'))
@@ -137,15 +148,6 @@ export function hostLayout({id,scope,main,rules,lineup,make,t}){
         options.append(select.labels[0],select)
       }
       main.prepend(options)
-      break
-    }
-    case 'thronewars':{
-      const controls=find('visionSettings'),teams=find('teams').closest('.row')
-      main.prepend(modeTitle(),find('rules'))
-      const grouped=find('grouped'),duration=find('duration')
-      teams.append(grouped.labels[0],grouped)
-      teams.classList.add('host-fields')
-      controls.before(duration.labels[0],duration,title('Darstellung','Presentation'))
       break
     }
     case 'rtminigolf':{

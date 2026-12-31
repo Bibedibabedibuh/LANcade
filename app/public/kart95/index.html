@@ -13,7 +13,6 @@
     <h2 class="lc-heading">Startaufstellung <span id="count"></span></h2>
     <div id="players"></div>
     <div id="botControls" hidden>
-      <select id="level" aria-label="Bot-Stärke"><option value="0">Leicht</option><option value="1" selected>Mittel</option><option value="2">Schwer</option></select>
       <div id="botBar"><button id="add">+ Bot</button><button id="remove">− Bot</button><button id="fill">Auffüllen</button></div>
       <button id="clear">Alle Bots entfernen</button>
     </div>
@@ -104,7 +103,10 @@
       <div id="networkInfo" hidden title="Antwort misst die Zeit vom Senden bis zum bestätigten Spielstand. Überholte Eingaben wurden gemeinsam mit einer neueren bestätigt. Der Sendepuffer gehört nur diesem Gerät."></div>
     </div>
   </div>
-  <div id="watch" hidden><button id="prev">◀</button><select id="follow" aria-label="Fahrer verfolgen"></select><button id="next">▶</button><button id="autoDuel">Auto</button><span id="watchTime"></span></div>
+  <div id="watch" hidden>
+    <button id="prev">◀</button><select id="follow" aria-label="Fahrer verfolgen"></select><button id="next">▶</button><button id="autoDuel">Auto</button><span id="watchTime"></span>
+    <button type="button" id="skipBots" hidden>Rennen überspringen</button>
+  </div>
   <div id="between" hidden></div>
   <div id="finishReel" hidden role="status">
     <strong id="reelTitle"></strong>

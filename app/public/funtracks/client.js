@@ -7,7 +7,7 @@ import {raceFeedback} from './feedback.js'
 import {raceAudio} from './audio.js'
 import {trackMap} from './minimap.js'
 import {raceScene} from './scene.js'
-import {botControls} from '../bot-controls.js'
+import {botControls,botSeat} from '../bot-controls.js'
 import {ceremony,statistics} from '../ceremony.js'
 
 const party=parent.PARTY
@@ -101,7 +101,6 @@ $('boostMode').title=t('Expanded halbiert die automatische Aufladung. Flaschen b
 for(const type of ['raceMode','teamMode','boostMode','lapCount','sprintMinutes']){
   $(type).onchange=()=>send({type,value:type==='lapCount'||type==='sprintMinutes'?+$(type).value:$(type).value})
 }
-$('level').onchange=()=>send({type:'difficulty',value:+$('level').value})
 $('daylight').onchange=()=>send({type:'daylight',value:$('daylight').value})
 for(const type of ['track','obstacles','weather','mirror']){
   $(type).onchange=()=>send({type,value:type==='track'?+$(type).value:$(type).checked})
@@ -154,13 +153,13 @@ function previewWeather(track,enabled){
   }
 }
 function menu(){
-  const {players,track,difficulty,obstacles}=state
+  const {players,track,obstacles}=state
   const pairs=state.teamMode==='pairs'
   $('raceMode').value=state.raceMode
   $('boostMode').value=state.boostMode
   $('teamMode').value=state.teamMode
   $('lapCount').value=state.lapCount
-  for(const key of ['raceMode','teamMode','boostMode','lapCount','track','level','obstacles','daylight','mirror','weather'])$(key).disabled=!owner()
+  for(const key of ['raceMode','teamMode','boostMode','lapCount','track','obstacles','daylight','mirror','weather'])$(key).disabled=!owner()
   const sprint=state.raceMode==='sprint'
   const option=$('raceMode').querySelector('[value=sprint]')
   option.hidden=option.disabled=!!state.session
@@ -173,7 +172,6 @@ function menu(){
     document.querySelector('label[for='+key+']').hidden=hidden
   }
   $('track').value=track
-  $('level').value=difficulty
   $('obstacles').checked=obstacles
   $('daylight').value=state.daylight
   $('mirror').checked=state.mirror
@@ -191,6 +189,8 @@ function menu(){
     $('preview').src='/funtracks/'+source
   }
   $('count').textContent=players.length+' / 12'
+  const count=players.filter(p=>p.bot!=null).length
+  const humans=players.length-count,min=pairs?Math.max(4-humans,humans%2):state.raceMode==='last'?Math.max(0,2-humans):0
   $('roster').replaceChildren(...players.map(p=>{
     const row=node('div',''),name=node('span',p.name)
     name.translate=false
@@ -200,7 +200,7 @@ function menu(){
       row.dataset.roomPlayer=p.id
       party.portrait(name,p.id)
     }
-    const vehicle=!p.online?'Offline':p.bot!=null?$('level').options[p.bot].text:cars[p.model]
+    const vehicle=!p.online?'Offline':p.bot!=null?'':cars[p.model]
     if(pairs){
       const team='Team '+p.team
       row.title=vehicle
@@ -215,15 +215,14 @@ function menu(){
         choose.onchange=()=>send({type:'partner',id:p.id,partner:choose.value})
         row.append(choose)
       }else row.append(node('small',team))
-    }else row.append(node('small',vehicle))
+    }else if(p.bot==null)row.append(node('small',vehicle))
+    if(p.bot!=null)botSeat(row,{host:owner(),name:p.name,level:p.bot,removeDisabled:count<=min,
+      change:level=>send({type:'bot',action:'level',id:p.id,level}),
+      remove:()=>send({type:'bot',action:'remove',id:p.id})})
     return row
   }))
-  const count=players.filter(p=>p.bot!=null).length
   $('botControls').hidden=!owner()
-  const humans=players.length-count,min=pairs?Math.max(4-humans,humans%2):state.raceMode==='last'?Math.max(0,2-humans):0
-  botControls($('botBar'),{host:owner(),count,min,limit:12-humans,onChange:bot})
-  $('clearBots').hidden=!owner()||count<=min
-  $('clearBots').textContent=pairs?t('Zusätzliche Bots entfernen','Remove extra bots'):t('Alle Bots entfernen','Remove all bots')
+  botControls($('botBar'),{host:owner(),count,min,limit:12-humans,onChange:bot,clearButton:$('clearBots')})
   for(const [key,sign] of [['add','+'],['remove','−']]){
     const button=$('botBar').querySelector('[data-bot-action='+key+']')
     const text=sign+(pairs?' 2 Bots':' Bot')
@@ -545,3 +544,5 @@ addEventListener('pagehide',()=>{
 })
 connect()
 poll()
+
+parent.PARTY?.tv?.(window,()=>({...state,subject:state?.players&&focus()}))

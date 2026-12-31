@@ -50,7 +50,7 @@ class Match{
   this.contacts=[]
   this.clashPriority=new Map()
   this.stunMs=TACKLE_STUN_MS.includes(stunMs)?stunMs:TACKLE_STUN_MS[0]
-  this.teams=roster.map(({name,id})=>({name,id,c:0,pts:0,cd:0,goals:0,conceded:0,hits:0,saves:0}))
+  this.teams=roster.map(({name,id,botLevel})=>({name,id,botLevel:id===-1?(botLevel??1):undefined,c:0,pts:0,cd:0,goals:0,conceded:0,hits:0,saves:0}))
   this.n=roster.length;this.ar=arena(this.n,size,obstacles);this.time=sec;this.clock=0;this.ev=[];this.serial=0
   this.reset();this.delay=2.5
  }
@@ -105,12 +105,12 @@ class Match{
   p.no=.26;p.shot=.22;p.dx=d.x;p.dy=d.y
   this.teams[p.k].charge=0
  }
- kick(p,input,charge){
+ kick(p,input,charge,skill=1){
   let b=this.held(p),s=this.target(p,input.x,input.y)
   if(!b)return
   let keeper=this.p[TEAM_SIZE*s.t+1],side=lateral(s,keeper)>0?-1:1
   if(Math.abs(lateral(s,keeper))<5)side=Math.random()<.5?-1:1
-  let u=side*this.ar.g*(.52+.22*Math.random())
+  let u=side*this.ar.g*(skill===0?Math.random()*1.14:skill===2?.73+.07*Math.random():.52+.22*Math.random())
   let d=vec(b,at(s,u,-4)),power=charge>=POWER_CHARGE
   this.launch(p,d,power?1080:650+charge*360,power?1:0,s.t,b)
   if(power){this.event('super',p,p.k);if(this.ballCount==1)this.freeze=.32}
@@ -323,21 +323,33 @@ class Match{
     this.move(p,input.x,input.y,(input.run?246:195)*(possession?.88:1),dt)
    }else{
     t.old=empty()
+    // Only the outfield player changes. Keepers and disconnected humans keep their usual rules.
+    const skill=t.botLevel??1,easy=skill===0,hard=skill===2
     let dest=p.home,sp=133
     if(possession){
      let goal=this.target(p,0,0);dest=at(goal,0,35);sp=149
-     if(p.hold>(this.n>=6?.25:.34)+Math.min(.85,dist(p,dest)/(this.n>=6?730:570))){
-      this.kick(p,empty(),Math.random()<(this.n>=6?.30:.16)?.61:.18)
+     const range=dist(p,dest)
+     const pressed=hard&&this.p.some(m=>!m.keeper&&m.k!==k&&m.stun<=0&&dist(m,p)<96)
+     const release=hard?(pressed||range<100?.15:POWER_CHARGE):
+      (this.n>=6?.25:.34)+Math.min(.85,range/(this.n>=6?730:570))+(easy?.22:0)
+     if(p.hold>=release){
+      const power=hard?p.hold>=POWER_CHARGE:Math.random()<(easy?.04:this.n>=6?.30:.16)
+      this.kick(p,empty(),power?.61:.18,skill)
      }
     }else if(this.live.length){
-     let b=this.nearest(p),owner=this.p[b.owner]
-     dest={x:b.x+b.vx*.10,y:b.y+b.vy*.10};sp=158
-     if(this.n>=5&&depth(s,b)>s.d+50&&dist(p,b)>205){
+     const b=hard?this.threat(s,p):this.nearest(p),owner=this.p[b.owner]
+     const lead=easy?0:hard?clamp(dist(p,b)/650,.08,.28):.10
+     dest={x:b.x+b.vx*lead,y:b.y+b.vy*lead};sp=158
+     if(hard&&owner&&owner.k!==k&&depth(s,b)<s.d){
+      const cover=at(s,0,45)
+      dest={x:b.x*.72+cover.x*.28,y:b.y*.72+cover.y*.28}
+     }else if(!easy&&this.n>=5&&depth(s,b)>s.d+50&&dist(p,b)>205){
       dest={x:b.x*.45+p.home.x*.55,y:b.y*.45+p.home.y*.55}
      }
      if(!t.cd&&p.stun<=0){
       let victim=owner||this.p.find(m=>m.k!=k&&!m.keeper&&dist(m,p)<60&&!m.immune)
-      if(victim&&dist(victim,p)<94&&Math.random()<dt*(owner==victim?1.38:.18)){
+      const rate=easy?.5:hard?(owner===victim?4.5:.08):owner===victim?1.38:.18
+      if(victim&&dist(victim,p)<94&&(!hard||!victim.immune)&&Math.random()<dt*rate){
        let d=vec(p,victim);this.bash(p,d.x,d.y);t.cd=2.8
       }
      }
@@ -430,7 +442,7 @@ class Match{
   return {time:this.time,delay:this.delay,goal:this.goal,ev,end:this.ended,
    b:balls[0],balls,
    p:this.p.map(p=>[p.x|0,p.y|0,Math.round(p.dx*10),Math.round(p.dy*10),Math.round(p.stun*60),Math.round(p.dash*60),Math.round(hypot(p.vx,p.vy)),Math.round(p.shot*60)]),
-   teams:this.teams.map((t,k)=>({id:t.id,name:t.name,f:0,c:t.c,a:0,pts:t.pts,cd:+t.cd.toFixed(2),
+   teams:this.teams.map((t,k)=>({id:t.id,name:t.name,botLevel:t.botLevel,f:0,c:t.c,a:0,pts:t.pts,cd:+t.cd.toFixed(2),
     block:this.tackleBlock(k),ack:t.ack,charge:+t.charge.toFixed(2),goals:t.goals,conceded:t.conceded,hits:t.hits,saves:t.saves}))}
  }
 }

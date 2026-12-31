@@ -409,8 +409,10 @@ async function run(){
     await guest.click('#saveName')
     await guest.click('[data-game=kart95] .enter')
     await until(()=>state.players.length===2)
-    await frame.evaluate(()=>window.reportSocket.send(JSON.stringify({type:'bot',action:'add',level:2})))
+    await frame.click('[data-bot-action=add]')
     await until(()=>state.players.length===3)
+    await frame.locator('select.room-skill').first().selectOption('2')
+    await until(()=>state.players.some(p=>p.bot===2))
     const other=guest.frames()[1]
     await other.waitForFunction(()=>window.reportLobby)
     await other.evaluate(()=>{
@@ -431,7 +433,7 @@ async function run(){
     await until(()=>state.tick>=10)
     const launch=await frame.evaluate(()=>window.boostGrid)
     assert.ok(launch?.settings.speedFx)
-    assert.ok(launch.players.some(p=>p.bot!=null&&p.boost>0))
+    assert.ok(launch.players.some(p=>p.bot===2&&p.boost>0))
     assert.ok(launch.players.some(p=>p.bot==null&&p.id!==launch.hostId&&p.boost>0))
     // Replay the actual opening snapshot at fixed positions to inspect both
     // remote karts without depending on grid occlusion or screenshot timing.
