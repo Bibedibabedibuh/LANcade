@@ -307,10 +307,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       }
       if(owner&&!session&&m.type==='rematch'&&m.round===round&&show.done)return start(c)
       if(owner&&!session&&m.type==='lobby'&&show.done){
-        show.stop()
-        race=null
-        revision++
-        return publish()
+        return returnToLobby()
       }
       return show.handle(m,owner,!!p&&!p.dnf)
     }
@@ -411,7 +408,16 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     for(const c of users.values())c.ws?.close(4001)
     for(const ws of viewers)ws.close(4001)
   }
-  return {
+  function returnToLobby(){
+    const previous=race
+    race=null
+    clearInterval(previous?.timer)
+    previous?.stop?.()
+    show.stop()
+    revision++
+    publish()
+  }
+  return {returnToLobby,
     debugState:()=>race,
     connect,watch,leave,updateUser,close,status,leaderChanged:()=>publish(),presentationDone:show.finished}
 }

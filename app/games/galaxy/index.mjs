@@ -185,7 +185,7 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     }
     if(game){
       if(podium.handle(m,owner,!!pilot(c.id)))return
-      if(owner&&!session&&m.type==='lobby'&&podium.done){podium.stop();game=null;change()}
+      if(owner&&!session&&m.type==='lobby'&&podium.done){return returnToLobby()}
       return
     }
     const b=bots.find(b=>b.id===m.id)
@@ -273,7 +273,10 @@ export function createGame({broadcastView,beforeStart,onStart,host,session=false
     change()
   }
   const timer=setInterval(advance,1000/30).unref()
-  return {
+  function returnToLobby(){
+    podium.stop();game=null;change()
+  }
+  return {returnToLobby,
     debugState:()=>game,
     presentationDone:podium.finished,leaderChanged:broadcast,watch:broadcast,connect,status,leave,updateUser({id,name,profileColor}){
     if(!clients.has(id))return

@@ -32,6 +32,11 @@ export function jumpTraining(en){
     const grade=targets[goal]
     set(tip,t('Ziel: ','Aim for ')+label[grade]+' · '+reward(grade))
   }
+  function redrawStill(){
+    if(!dialog.open||phase==='run')return
+    track.resize()
+    track.draw(frame,horse,phase==='ready'?0:arrival+550,0,false)
+  }
   function open(state,own,key){
     binding=key
     phase='ready'
@@ -43,12 +48,10 @@ export function jumpTraining(en){
     if(!track){
       track=new Track($('trainCanvas'))
       // Resizing clears the backing canvas even during a frozen result.
-      new ResizeObserver(()=>{
-        if(!dialog.open||phase==='run')return
-        track.resize()
-        track.draw(frame,horse,phase==='ready'?0:arrival+550,0,false)
-      }).observe($('trainCanvas'))
+      new ResizeObserver(redrawStill).observe($('trainCanvas'))
     }
+    if(track.selectCourse&&track.course!==state.course)
+      track.selectCourse(state.course).then(redrawStill)
     track.resize()
     pin.hidden=true
     button.disabled=false

@@ -1,14 +1,18 @@
 import {intensity} from './contact.js'
 import {crashLevels,detonations,lengths,sampleRate,synthesize,warningLevels,warningTicks,signature} from './sfx.js'
 import {roomScore} from '../room-score.js'
+import {lobby,soundtrack} from './music.js'
+import {propulsion,recordings,profiles} from './engine-audio.js'
+import {fall} from './rules.js'
 const track={
   name:'Pressure lock',gain:.76,bpm:166,root:50,scale:'minor',voices:['pulse','synth','chip'],
   harmony:'1163114211631452',bass:'r.or.f.r',comp:'.2.1..3.',drums:['036ab','47ce','02689bef'],
   line:'15..31.2 1..5.23. 6.35..21 3.21.7.. 13.5.7.3 1..2.31. 4.65..13 2-.3.2.. '+
        '1.53a.71 3..56.35 6.57.21. 3.27..35 1-.2.5.7 4.3.15.. 56.75.32 2--.3.2.'
 }
-const levels={...crashLevels,...warningLevels,freefall:.5,scrape:.32,cityCrash:.75,forgeCrash:.75,plasmaCrash:.75,pickup:.51,hit:.57,blast:.78,boost:.46,brake:.46,
-  jump:.43,jumpGap:.56,land:.4,landGap:.55,landHard:.45,low:.41,up:.36,shield:.49,activate:.45,perfect:.45}
+const levels={...crashLevels,...warningLevels,freefall:.5,scrape:.32,cityCrash:.54,forgeCrash:.54,plasmaCrash:.54,pickup:.51,hit:.57,blast:.55,warp:.46,overdrive:.46,boost:.46,brake:.46,
+  steer:.34,lock:.048,rail:.11,tunnel:.22,fly:.22,shieldIdle:.075,scanner:.46,scanPing:.17,transit:.21,off:.24,attack:.36,pit:.52,gap:.31,tick:.34,go:.43,record:.44,
+  jump:.43,jumpGap:.56,land:.47,landGap:.61,landHard:.5,low:.41,up:.36,shield:.49,activate:.45,perfect:.45}
 
 // Energy is also granted for close passes and flawless sectors. Keep the
 // pickup timbre and pitch exclusive to the 2 / 5 / 10 point cells.
@@ -18,12 +22,14 @@ export function pickupValue(p,prev){
 }
 
 export function audio(){
-  let count=0,current=-1,disc,musicBus,bed,fx,closed=false,muted,fxMuted,worker,wind,air,bass,fan,wet,jet,pan,pass,flyby,side
+  let music,sector=0,inRoom=false,awards=false,bed,fx,closed=false,muted,fxMuted,worker,wind,air,bass,fan,wet,jet,pan,pass,flyby,side
   const samples=new Map(),voices=new Set()
+  const files=recordings()
+  let bank,propulsionBus,variation=0,fieldPilot,scanning=false,charged=false,warping=false,nextScan=0,nextShield=0
   const directions=[]
-  let duckUntil=0,channel=0
+  let duckUntil=0,duckLevel=1,channel=0
   function approach(g,remaining,x){
-    const kind=signature(g)
+    const kind=signature(g)||(fall(g.k)?'gap':null)
     if(!kind||!directions.length||!active||!wantsFX())return
     const direction=directions[channel++%directions.length]
     let distance=Infinity,pan=0
@@ -39,46 +45,31 @@ export function audio(){
     buffer.copyToChannel(pcm[0],0);buffer.copyToChannel(pcm[1],1)
     samples.set(kind,buffer)
   }
-  // Start during lobby setup. Hosts without module workers can still render
-  // a missing cue locally once. Each subsequent play reuses the same buffer.
-  try{
-    worker=new Worker(new URL('./sfx-worker.js',import.meta.url),{type:'module'})
-    worker.onmessage=e=>cache(e.data.kind,e.data.pcm)
-    worker.onerror=e=>{e.preventDefault();worker.terminate()}
-  }catch{ /* no workers on this host */ }
-  let ctx,score,engine,vol,active=false,enabled=true
+  // Only render the synthetic backup if the packaged recording cannot be loaded.
+  const ready=files.cues().then(data=>{
+    if(!closed){bank=data;samples.clear()}
+    return true
+  }).catch(()=>{
+    if(!closed)try{
+      worker=new Worker(new URL('./sfx-worker.js',import.meta.url),{type:'module'})
+      worker.onmessage=e=>cache(e.data.kind,e.data.pcm)
+      worker.onerror=e=>{e.preventDefault();worker.terminate()}
+    }catch{ /* no workers on this host */ }
+    return false
+  })
+  let ctx,engine,vol,active=false,enabled=true
   const allowed=()=>enabled&&!document.hidden
-  const wantsMusic=()=>active&&allowed()&&window.LANcadeAudio?.music!==false
+  const wantsMusic=()=>allowed()&&window.LANcadeAudio?.music!==false&&
+    (active||awards||(inRoom&&window.lancadeRoomMusic===true))
   const wantsFX=()=>allowed()&&window.LANcadeAudio?.effects!==false
-  // Alternate the two discs, advancing on rematch as well as track end.
-  function playDisc(){
-    if(!count||!ctx||!wantsMusic()||closed)return
-    if(!disc){
-      disc=new Audio()
-      musicBus=ctx.createGain();musicBus.gain.value=.29
-      ctx.createMediaElementSource(disc).connect(musicBus);musicBus.connect(bed)
-      disc.onended=()=>{current=(current+1)%count;playDisc()}
-    }
-    const src='/vectorfall/disc/'+Math.max(0,current)
-    if(disc.getAttribute('src')!==src)disc.src=src
-    disc.play().catch(e=>{
-      if(closed||!wantsMusic()||e.name==='AbortError')return
-      if(e.name!=='NotAllowedError')count=0
-      score.play()
-    })
-  }
-  fetch('/vectorfall/disc/count').then(r=>r.ok?r.json():0).then(n=>{
-    if(!closed&&Number.isInteger(n)&&n>0){count=n;current=active?0:-1;sync()}
-  }).catch(()=>{})
   function sync(){
     if(!ctx||closed)return
     muted=!wantsMusic();fxMuted=!wantsFX()
-    if(muted||count)score.stop()
-    else score.play()
-    if(muted)disc?.pause()
-    else if(count)playDisc()
+    const leaving=!active&&!inRoom&&!awards&&allowed()&&window.LANcadeAudio?.music!==false
+    music.select(muted?null:active?sector:lobby,leaving?.6:.08)
     fx.gain.setTargetAtTime(fxMuted?0:.44,ctx.currentTime,.01)
     if(!active||fxMuted){
+      propulsionBus.stop()
       vol.gain.setTargetAtTime(0,ctx.currentTime,.025)
       air.gain.setTargetAtTime(0,ctx.currentTime,.025)
       for(const node of [jet,pass,wet])node.gain.setTargetAtTime(0,ctx.currentTime,.018)
@@ -89,14 +80,27 @@ export function audio(){
     }
   }
   function effect(kind,value=kind.startsWith('land')?1:5,destination=fx,offset=0,spatial=null){
-    if(!ctx||closed||!active||!wantsFX()||!Object.hasOwn(levels,kind))return
-    if(!samples.has(kind))cache(kind,synthesize(kind))
-    if(voices.size>=12){
-      const oldest=voices.values().next().value
+    if(!ctx||closed||(!active&&kind!=='record')||!wantsFX()||!Object.hasOwn(levels,kind))return
+    const cue=bank?.index[kind]
+    if(!cue){
+      if(!Object.hasOwn(lengths,kind))return
+      if(!samples.has(kind))cache(kind,synthesize(kind))
+    }
+    const warning=kind==='gap'||Object.hasOwn(warningLevels,kind)
+    const priority=warning||kind==='pit'||detonations.includes(kind)?3:
+      kind==='rail'||kind==='shieldIdle'||kind==='lock'||kind==='scanPing'?0:1
+    // Reserve four engine and two sector voices, even during a crossfade.
+    if(voices.size>=10){
+      let oldest
+      for(const voice of voices)if(!oldest||voice.priority<oldest.priority)oldest=voice
+      if(priority<oldest.priority)return
       oldest.stop();voices.delete(oldest)
     }
     const now=ctx.currentTime,src=ctx.createBufferSource(),amp=ctx.createGain()
-    src.buffer=samples.get(kind)
+    src.priority=priority
+    src.buffer=cue?bank.buffer:samples.get(kind)
+    if(cue&&(kind==='steer'||kind==='lock'||kind==='rail'||kind==='brush'||kind==='jump'))
+      src.playbackRate.value=1+((variation++%5)-2)*.018
     if(kind==='pickup')src.playbackRate.value=value>=10?1.19:value>=5?1:.86
     const hit=kind.startsWith('land')?value:1
     amp.gain.value=levels[kind]*Math.min(1.2,hit)
@@ -113,16 +117,23 @@ export function audio(){
     src.onended=()=>{voices.delete(src);src.disconnect();amp.disconnect()}
     // A late preview joins at the current phase instead of delaying the pass.
     if(offset){amp.gain.setValueAtTime(0,now);amp.gain.linearRampToValueAtTime(gainTarget,now+.008)}
-    src.start(start,offset)
+    if(cue){
+      const duration=cue[1]/sampleRate
+      if(offset>=duration){voices.delete(src);src.disconnect();amp.disconnect();return}
+      src.start(start,cue[0]/sampleRate+offset,duration-offset)
+    }else src.start(start,offset)
     // Let the transient and the sustained midrange clear the soundtrack.
     // Always return to unity, including with overlapping pad and item cues.
-    const shaft=detonations.includes(kind)||spatial?.strong
-    const strong=shaft||kind==='blast'||kind==='hit'||kind==='boost'||kind==='brake'
-    if(strong||((kind==='pickup'||kind==='shield'||kind==='perfect'||kind==='activate')&&now>=duckUntil)){
-      duckUntil=Math.max(duckUntil,now+lengths[kind]*.22)
+    const shaft=detonations.includes(kind)||kind==='pit'||spatial?.strong
+    const strong=shaft||kind==='blast'||kind==='hit'||kind==='boost'||kind==='warp'||kind==='overdrive'||kind==='brake'
+    if(strong||warning||kind==='pickup'||kind==='shield'||kind==='perfect'||kind==='activate'||kind==='scanner'||kind==='jumpGap'){
+      const depth=shaft?.72:warning?.79:strong?.85:.91
+      duckLevel=now>=duckUntil?depth:Math.min(depth,duckLevel)
+      const duration=cue?cue[1]/sampleRate:lengths[kind]
+      duckUntil=Math.max(duckUntil,now+(warning?.42:duration*.22))
       const gain=bed.gain
       gain.cancelScheduledValues(now)
-      gain.setTargetAtTime(shaft?.67:kind==='blast'?.84:strong?.89:.94,now,.013)
+      gain.setTargetAtTime(duckLevel,now,warning?.045:.013)
       gain.setTargetAtTime(1,duckUntil,.129)
     }
     return amp.gain
@@ -179,7 +190,7 @@ export function audio(){
     }
     if(f.age>=0&&!detonated&&f.age<26){
       detonated=true
-      effect(detonations[f.sector],5,fx,f.age/60)
+      effect(bank?'pit':detonations[f.sector],5,fx,f.age/60)
     }
   }
   function unlock(){
@@ -197,7 +208,7 @@ export function audio(){
       })
       sum.connect(limit);limit.connect(ctx.destination)
       bed=ctx.createGain();bed.connect(sum)
-      score=roomScore(ctx,track,bed)
+      music=soundtrack(ctx,bed,roomScore(ctx,track,bed))
       fx=ctx.createGain();fx.gain.value=.44;fx.connect(sum)
       // Two pooled stereo paths cover the overlap of consecutive warnings.
       for(let i=0;i<2;i++){
@@ -231,6 +242,12 @@ export function audio(){
       rush.connect(slip);slip.connect(jet);jet.connect(pan);pan.connect(fx)
       // Two early reflections without a feedback loop or convolution.
       wet=ctx.createGain();wet.gain.value=0;wet.connect(fx)
+      const sides=[-1,0,1].map(side=>{
+        const node=ctx.createStereoPanner()
+        node.pan.value=side*.73;node.connect(fx)
+        return node
+      })
+      propulsionBus=propulsion(ctx,fx,wet,files,(kind,side)=>effect(kind,5,sides[side+1]))
       impact=ctx.createStereoPanner();fragments=ctx.createStereoPanner()
       impact.connect(fx);fragments.connect(fx)
       const reflection=ctx.createGain();reflection.gain.value=.43
@@ -246,7 +263,7 @@ export function audio(){
       flyby.connect(pass);pass.connect(side);side.connect(fx);flyby.start()
     }
     if(ctx.state==='suspended')ctx.resume().catch(()=>{})
-    if(muted==null||disc?.paused||muted===wantsMusic()||fxMuted===wantsFX())sync()
+    if(muted==null||muted===wantsMusic()||fxMuted===wantsFX())sync()
   }
   function beep(freq,duration=.13,end=freq*1.35,direction=0,wave='triangle'){
     if(!ctx||!allowed()||window.LANcadeAudio?.effects===false)return
@@ -264,16 +281,49 @@ export function audio(){
     osc.start();osc.stop(t+duration)
   }
   for(const name of ['keydown','pointerdown'])addEventListener(name,unlock)
+  addEventListener('lancaderoommusic',sync)
+  parent.addEventListener('lancadeaudiochange',sync)
   document.addEventListener('visibilitychange',sync)
-  return {beep,effect,approach,unlock,descent,collision,route(side,locked){
+  return {beep,effect,approach,unlock,descent,collision,
+    fields(p,t,over){
+      if(!active||p.exit!=null||t<0||!wantsFX()){fieldPilot=null;return}
+      const scan=p.scan>t,warp=p.warp!=null&&t-p.warp.at<39
+      if(fieldPilot!==p.id){
+        fieldPilot=p.id;nextScan=t+48;nextShield=t+105
+      }else{
+        if((scanning&&!scan)||(charged&&!over)||(warping&&!warp))effect('off')
+        if(!scanning&&scan)nextScan=t+48
+        if(scan&&t>=nextScan){effect('scanPing');nextScan=t+54}
+        if(!p.shield)nextShield=t+100
+        else if(t>=nextShield){effect('shieldIdle');nextShield=t+175}
+      }
+      scanning=scan;charged=over;warping=warp
+    },
+    async ready(){return (await ready)&&await propulsionBus?.ready()},
+    // Let the shared award timeline gate the lobby cue, including its final timeout.
+    createScore:()=>({
+      play(){awards=true;unlock();sync()},
+      stop(){awards=false;sync()}
+    }),
+    sector(id){
+      if(sector===id)return
+      sector=id
+      if(active)propulsionBus?.sector(id)
+      if(active&&wantsMusic())music?.select(sector)
+    },
+    route(side,locked){
       if(side<0)beep(540,locked?.29:.16,locked?1080:810,side,'sine')
       else beep(locked?247:365,locked?.19:.115,locked?1240:915,side)
-    },set(on){
-      if(on&&!active&&count)current=(current+1)%count
-      if(!on){heard.clear();echoUntil=0}
-      active=on;sync()
+    },set(on,id=0){
+      inRoom=!on&&id===lobby
+      sector=id
+      if(!on){heard.clear();echoUntil=0;fieldPilot=null}
+      active=on
+      if(on||inRoom)unlock()
+      if(on)propulsionBus?.sector(id)
+      sync()
     },toggle(){enabled=!enabled;sync();return enabled},
-    speed(v,drive=0,steer=0,tunnel=0,d=0,approach=-90,passingSide=0,branch=0,shot,glide=0){
+    speed(v,drive=0,steer=0,tunnel=0,d=0,approach=-90,passingSide=0,branch=0,shot,glide=0,ship=0,lane){
       if(!engine||closed)return
       if(muted===wantsMusic()||fxMuted===wantsFX())sync()
       const now=ctx.currentTime,power=Math.min(1,v/720)
@@ -283,14 +333,18 @@ export function audio(){
       const gallery=branch<0,outer=branch>0
       const sweep=shot?.pass||0,across=shot?.pan||0
       const doppler=sweep?1-.32*Math.sign(shot.direction||1)*across*Math.sqrt(sweep):1
-      const beat=doppler*(1+.009*Math.sin(now*7.2)+.007*Math.sin(now*14.19))
+      const pitch=(profiles[ship]||profiles[0])[0]
+      const beat=pitch*doppler*(1+.009*Math.sin(now*7.2)+.007*Math.sin(now*14.19))
       bass.setTargetAtTime((44+30*load+drive*8-glide*8-(outer?6:0))*beat,now,.067)
       engine.frequency.setTargetAtTime((154+402*load+drive*75+glide*116)*beat,now,.043)
       fan.setTargetAtTime((gallery?432+186*load:353+763*load+drive*138)*beat,now,.055)
-      vol.gain.setTargetAtTime(running?.183+.045*power+.042*boost-.049*brake-.079*glide:0,now,.043)
+      propulsionBus.update(running,ship,load,boost,brake,steer,tunnel,d,branch,glide,doppler,sweep,shot,lane)
+      const base=propulsionBus.loaded?.56:1
+      vol.gain.setTargetAtTime(running?base*(.183+.045*power+.042*boost-.049*brake-.079*glide):0,now,.043)
       wet.gain.setTargetAtTime(running?Math.max(.21*glide,gallery?.37:outer?.035:.29*tunnel):active&&!fxMuted&&now<echoUntil?echo:0,now,.048)
-      jet.gain.setTargetAtTime(running?.22*Math.max(sweep,Math.abs(steer)):0,now,.024)
-      pan.pan.setTargetAtTime(.82*(sweep?across:steer),now,.021)
+      // Keep broadband air for camera fly-bys only. Lane changes use the coil pulse.
+      jet.gain.setTargetAtTime(running?.22*sweep:0,now,.024)
+      pan.pan.setTargetAtTime(.82*across,now,.021)
       // Reuse the fly-by voice between warnings. A traffic cue always wins.
       const trackside=sweep>0&&Math.abs(approach)>=30
       const plant=!trackside&&outer&&Math.abs(approach)>=30
@@ -300,12 +354,16 @@ export function audio(){
       pass.gain.setTargetAtTime(running?(trackside?.14*sweep:plant?.047/(1+36*phase**2):Math.abs(approach)<30?.143*proximity:0):0,now,.021)
       side.pan.setTargetAtTime(trackside?across:plant?.74*Math.sin(d*.09817):.73*passingSide,now,.036)
       wind.frequency.setTargetAtTime((410+power*1220+drive*376+glide*630)*(gallery?.64:outer?1.14:1),now,.046)
-      air.gain.setTargetAtTime(running?(.048+.081*power+.12*boost-.03*brake+.092*glide+.027*Math.cos(d*.14))*(gallery?.51:outer?1.24:1):0,now,.045)
+      // Lower the continuous wind floor by 3 dB without losing boost or jump cues.
+      const airflow=.71*(.048+.081*power+.027*Math.cos(d*.14))+.12*boost-.03*brake+.092*glide
+      air.gain.setTargetAtTime(running?base*Math.max(0,airflow)*(gallery?.51:outer?1.24:1):0,now,.045)
     },
     close(){closed=true
       worker?.terminate();samples.clear();voices.clear()
       for(const name of ['keydown','pointerdown'])removeEventListener(name,unlock)
+      removeEventListener('lancaderoommusic',sync)
+      parent.removeEventListener('lancadeaudiochange',sync)
       document.removeEventListener('visibilitychange',sync)
-      if(disc){disc.pause();disc.removeAttribute("src");disc.load()}score?.stop();ctx?.close()}}
+      propulsionBus?.close();files.close();bank=null;music?.close();ctx?.close()}}
 }
 

@@ -1,5 +1,5 @@
-// Fire seals and light sprites are cached. Range boundaries use screen pixels.
-import {fireRadius,fireDelay,aura,distance} from './rules.js'
+// Light sprites are cached. Range boundaries use screen pixels.
+import {aura,distance} from './rules.js'
 const tau=2*Math.PI
 const tiles=new Map()
 function tile(key,size,paint,height=size){
@@ -63,23 +63,6 @@ export function gemBar(c,x,y,level,tint,slots=5){
  c.drawImage(bar,Math.round(x*a+e)-half,Math.round(y*d+f))
  c.restore()
 }
-function border(g,r,ink){
- const R=r/2,steps=Math.ceil(R*tau*2)
- for(const layer of [0,1,2]){
-  g.fillStyle=ink[layer]
-  for(let i=0;i<steps;i++){
-   const u=i/steps,a=tau*u
-   const d=R-layer
-   const x=Math.round(Math.cos(a)*d),y=Math.round(Math.sin(a)*d)
-   if(layer===0)g.fillRect(x-1,y-1,3,3)
-   else g.fillRect(x,y,1,1)
-  }
- }
- for(let i=0;i<8;i++){
-  const a=i*tau/8
-  gem(g,Math.round(Math.cos(a)*R),Math.round(Math.sin(a)*R),ink,i%2?2:3)
- }
-}
 export function rangeMark(c,x,y,r,key){
  if(r<=0)return
  const [dark,shade,color,light]=inks[key]
@@ -91,11 +74,11 @@ export function rangeMark(c,x,y,r,key){
  c.translate(x*a+e,y*d+f)
  const rim=c.createRadialGradient(0,0,radius*.68,0,0,radius)
  rim.addColorStop(0,color+'00')
- rim.addColorStop(1,color+'24')
+ rim.addColorStop(1,color+'1c')
  c.beginPath();c.arc(0,0,radius,0,tau)
  c.fillStyle=rim;c.fill()
- c.lineWidth=3.5;c.strokeStyle=dark+'b0';c.stroke()
- c.lineWidth=1.6;c.strokeStyle=color+'e8';c.stroke()
+ c.lineWidth=2.6;c.strokeStyle=dark+'aa';c.stroke()
+ c.lineWidth=1.2;c.strokeStyle=color+'ca';c.stroke()
  for(let i=0;i<4;i++){
   c.rotate(Math.PI/2)
   c.beginPath();c.arc(0,0,radius,-.09,.09)
@@ -103,60 +86,6 @@ export function rangeMark(c,x,y,r,key){
   c.beginPath();c.moveTo(radius-4,0);c.lineTo(radius,-5);c.lineTo(radius+4,0);c.lineTo(radius,5);c.closePath()
   c.lineWidth=1.4;c.strokeStyle=dark;c.fillStyle=shade;c.fill();c.stroke()
   c.beginPath();c.arc(radius,0,1.9,0,tau);c.fillStyle=light;c.fill()
- }
- c.restore()
-}
-
-const flame=[
- '.....k.....','....krk....','....krkk...','..k.koork..','..kkroork..',
- '.krrooyork.','.krooyyorkk','krooywyyork','kroyywwyork',
- 'kroywwwyyok','.koywwwyok.','..koyyyok..','...kkkkk...'
-]
-function fireSeal(g){
- const R=fireRadius/2
- for(let y=-Math.floor(R);y<=R;y++)for(let x=-Math.floor(R);x<=R;x++){
-  const d=Math.hypot(x,y)
-  if(d>R)continue
-  g.fillStyle=d>R-7?'#6a1009a8':d>R-12?'#ed4a124c':(x+y)&1?'#ac170d42':'#dc340f30'
-  g.fillRect(x,y,1,1)
- }
- border(g,fireRadius,inks.fire)
- // Inward-facing barbs at the four compass points.
- for(let j=0;j<4;j++){
-  for(let i=0;i<8;i++){
-   const y=-Math.floor(R)+5+i
-   const w=4-Math.floor(i/2)
-   g.fillStyle='#481209';g.fillRect(-w,y,2*w+1,1)
-   g.fillStyle=i<3?'#ed4613':'#ff9222';g.fillRect(1-w,y,2*w-1,1)
-   if(i<6){g.fillStyle='#ffe27e';g.fillRect(0,y,1,1)}
-  }
-  g.rotate(Math.PI/2)
- }
- const colors={k:'#41120c',r:'#bd2110',o:'#ff7017',y:'#ffcc32',w:'#fff5af'}
- flame.forEach((row,j)=>[...row].forEach((p,i)=>{
-  if(colors[p]){g.fillStyle=colors[p];g.fillRect(i-5,j-16,1,1)}
- }))
-}
-export function fireMark(c,x,y,time,now,reduced){
- const size=2*Math.ceil(fireRadius/2)+11
- c.save()
- c.translate(Math.round(x),Math.round(y))
- c.drawImage(tile('fire',size,fireSeal),-size,-size,size*2,size*2)
- // Each lit segment is one elapsed tenth of a second. The damage edge stays fixed.
- const count=Math.round(fireDelay*10),lit=Math.round((fireDelay-time)*10),d=fireRadius/2-3.5
- for(let i=0;i<count;i++){
-  const angle=(i+.5)*tau/count-Math.PI/2
-  c.fillStyle=i<lit?'#fff39d':'#7a2814'
-  for(let j=-5;j<=5;j++){
-   const a=angle+j*.024
-   c.fillRect(Math.round(Math.cos(a)*d)*2-1,Math.round(Math.sin(a)*d)*2-1,3,3)
-  }
-  if(!reduced){
-   const f=(Math.floor(now/75)+i*7)%13
-   const r=fireRadius-10-(i%3)*7
-   c.fillStyle=f<4?'#fff29a':f<9?'#ff9b26':'#f54417'
-   c.fillRect(Math.round(Math.cos(angle)*r),Math.round(Math.sin(angle)*r)-f*2,2,f<7?4:2)
-  }
  }
  c.restore()
 }
@@ -174,6 +103,25 @@ export function fallenGlow(c,x,y,alpha){
  c.save()
  c.globalAlpha*=alpha
  c.drawImage(light,x-48,y-48)
+ c.restore()
+}
+export function powderSmoke(c,x,y,size,u){
+ const smoke=tile('powder',96,g=>{
+  for(const [a,b,r] of [[-26,1,18],[-13,7,22],[6,-4,30],[18,-20,17],[28,-11,19],[15,11,16],[-13,-11,20]]){
+   const cloud=g.createRadialGradient(a,b,0,a,b,r)
+   cloud.addColorStop(0,'#e1d9c8b0')
+   cloud.addColorStop(.52,'#b3aca074')
+   cloud.addColorStop(1,'#968e8400')
+   g.fillStyle=cloud
+   g.fillRect(a-r,b-r,2*r,2*r)
+  }
+ })
+ c.save()
+ c.translate(x+u*size*.18,y-u*size*.24)
+ c.rotate(-.43+u*.58)
+ c.globalAlpha*=.57*(1-u)**1.5
+ const w=size*(.08+.31*u)
+ c.drawImage(smoke,-w/2,-w*.45,w,w*.9)
  c.restore()
 }
 export function halo(c,x,y,r,color,alpha=.72){
@@ -200,19 +148,26 @@ function glow(g){
  g.fillStyle=light;g.fillRect(-48,-48,96,96)
 }
 export function burst(c,x,y,r,u,color){
- const count=Math.max(12,Math.min(96,Math.round(r*.55)))
- c.fillStyle=color
- for(let i=0;i<count;i++){
-  const a=tau*i/count,d=r*u*(1-.04*(i%3))
-  c.fillRect(Math.round(x+d*Math.cos(a))-2,Math.round(y+d*Math.sin(a))-2,4,4)
+ // Broken wave front with lifting embers. Stable phase at every zoom.
+ const n=Math.max(9,Math.min(32,Math.ceil(r*.24)))
+ c.save();c.translate(x,y)
+ c.globalAlpha*=1-u*u
+ for(let i=0;i<n;i++){
+  const a=i*2.4,d=r*u*(1-.07*(i%3))
+  const X=Math.cos(a)*d,Y=Math.sin(a)*d*.72-12*u*(1-u)
+  c.beginPath();c.moveTo(X,Y)
+  c.lineTo(X+Math.cos(a)*6*(1-u),Y+Math.sin(a)*4*(1-u))
+  c.strokeStyle=color;c.lineWidth=1.6;c.stroke()
+  if(!(i%3))halo(c,X,Y,5,color,.38)
  }
+ c.restore()
 }
 export function explosionLight(c,x,y,diameter,u,reduced){
  if(reduced||u>=1)return
  const r=diameter*(.85+.22*Math.min(1,u*5))
  c.save()
  c.globalCompositeOperation='lighter'
- c.globalAlpha=.46*(1-u)**2
+ c.globalAlpha*=.36*(1-u)**2
  c.drawImage(tile('light',96,glow),x-r,y-r,2*r,2*r)
  c.restore()
 }

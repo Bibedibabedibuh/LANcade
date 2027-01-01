@@ -22,11 +22,15 @@ async function render({order,old}){
  for(const kind of [...order,'mixed','mute']){
    window.cached=0
    const fx=audio()
-   for(let i=0;i<200&&window.cached<expected;i++)await new Promise(r=>setTimeout(r,10))
-   if(window.cached!==expected)throw Error('sound bank failed '+window.cached)
+   if(!fx.ready){
+     for(let i=0;i<200&&window.cached<expected;i++)await new Promise(r=>setTimeout(r,10))
+     if(window.cached!==expected)throw Error('sound bank failed '+window.cached)
+   }
    window.LANcadeAudio.effects=kind!=='mute'
    window.dispatchEvent(new Event('pointerdown'))
-   fx.set(true);fx.speed(0)
+   fx.set(true)
+   if(fx.ready&&!await fx.ready())throw Error('Missing remastered audio')
+   fx.speed(0)
    if(kind==='mixed'||kind==='mute'){
      fx.speed(720,1)
      fx.approach({hazard:'traffic',closed:[1]},21,0)
@@ -122,12 +126,13 @@ async function renderCollisions({rows,old}){
    const fx=audio()
    // Verify the real worker once per bank. For the other takes the
    // same pre-rendered PCM is available through the synchronous fallback.
-   if(!id){
+   if(!id&&!fx.ready){
      for(let i=0;i<400&&window.cached<Object.keys(lengths).length;i++)await new Promise(r=>setTimeout(r,10))
      if(window.cached!==Object.keys(lengths).length)throw Error('sound cache failed '+window.cached)
      window.Worker=undefined
    }
    fx.unlock();fx.set(true)
+   if(fx.ready&&!await fx.ready())throw Error('Missing remastered audio')
    const stops=[]
    for(let i=0;i<96;i++){
      stops.push(ctx.suspend(i/60).then(()=>{
@@ -181,7 +186,7 @@ async function run(){
    await page.context().route('**/*',route=>{
      const url=new URL(route.request().url()).pathname
      if(url==='/')return route.fulfill({contentType:'text/html',body:'<body></body>'})
-     if(url.endsWith('/count'))return route.fulfill({json:0})
+     if(/^\/vectorfall\/effects\/[\w-]+\.(ogg|txt)$/.test(url))return route.fulfill({path:path.join('app/public',url)})
      if(!/^\/(vectorfall\/)?[\w-]+\.js$/.test(url)&&url!=='/triggerfriends/three.module.min.js')return route.abort()
      const file=path.join(old&&url.startsWith('/vectorfall/')?root+'before':'app/public',url)
      let body=fs.readFileSync(file,'utf8').replace('samples.set(kind,buffer)','samples.set(kind,buffer);window.cached++')

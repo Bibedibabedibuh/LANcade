@@ -74,7 +74,7 @@ async function run(){
   await h.locator('.room-lobby-count').filter({hasText:'2/12'}).waitFor()
   assert(await h.isDisabled('#start'))
   assert(await m.isHidden('#bots'))
-  assert.equal(await phone.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Not ready')
+  assert.equal(await phone.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Ready?')
   await h.click('[data-bot-action=add]')
   await h.locator('.room-lobby-count').filter({hasText:'3/12'}).waitFor()
   const botName=await h.locator('#roster .room-bot-name').textContent()
@@ -114,7 +114,7 @@ async function run(){
       {mapping:'standard',buttons:Array.from({length:16},(_,i)=>({pressed:i===6})),axes:[]}
     ]})
   })
-  await m.waitForFunction(()=>document.querySelector('#boostKey').textContent==='B')
+  await m.waitForFunction(()=>document.querySelector('#boostKey').textContent==='B / RB')
   await phone.keyboard.down('KeyS')
   await m.waitForFunction(()=>document.querySelector('#boostKey').textContent==='Space')
   await m.evaluate(async()=>{
@@ -158,8 +158,10 @@ async function run(){
   if(await h.isVisible('#finishReport'))await h.click('#finishReport')
   await h.waitForSelector('#again:visible',{timeout:20000})
   await h.click('#details')
-  await h.waitForSelector('#statistics[open] tbody')
-  const rows=await h.locator('#statistics tbody tr').evaluateAll(trs=>trs.map(tr=>[...tr.cells].map(c=>c.textContent.trim())))
+  // The shared ceremony can also show the pre-bonus scores in a nested table.
+  const statistics=h.locator('#statistics[open] #statTable > table tbody')
+  await statistics.waitFor()
+  const rows=await statistics.locator('tr').evaluateAll(trs=>trs.map(tr=>[...tr.cells].map(c=>c.textContent.trim())))
   console.log('Full race results',rows)
   assert.equal(rows.length,3)
   assert(rows.some(row=>row[1]==='Mika'))

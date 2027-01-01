@@ -7,7 +7,7 @@ import {lanAwards} from './lan-rules.mjs'
 import {packProfile} from './pack-rules.mjs'
 import {roomRules,randomCourses} from './room-rules.mjs'
 import {Presentation,honors} from '../../presentation.mjs'
-import {battleRequirement,cupBoardMs,courseVoteMs,courseDrawMs} from '../../public/kart95/track.js'
+import {battleRequirement,cupBoardMs,victoryMs,courseVoteMs,courseDrawMs} from '../../public/kart95/track.js'
 import {makeRace,cupLineup,countdownTicks,step,active,results} from './race.mjs'
 import {DRIFT,FIRE,BACK,drivers,driverClass,availableDriver,variants,tracks,selectableCourse,courseInCup,cupFor,lanCupOrder,packs} from '../../public/kart95/track.js'
 import {guestSheet,itemSheet,catalogSheet} from './packs.mjs'
@@ -209,8 +209,9 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       }
       race.baseResult=base.map(({id,rank,teamRank,points})=>({id,rank,teamRank,points}))
     }
-    const reel=!race.baseResult&&options.mode!=='trial'&&eligible.length
-    podium.begin(players.length,race.awards??honors(eligible,[['hits','Volltreffer','Meiste Treffer'],['gain','Aufholjagd','Gewonnene PlÃ¤tze']]),broadcast,reel?3200+(race.cupBoard?cupBoardMs:0):0)
+    // Keep the closing shot on the same clock as the board and bonus reveals.
+    const lead=eligible.some(p=>p.rank===1)?victoryMs+(race.cupBoard?cupBoardMs:0):0
+    podium.begin(players.length,race.awards??honors(eligible,[['hits','Volltreffer','Meiste Treffer'],['gain','Aufholjagd','Gewonnene PlÃ¤tze']]),broadcast,lead)
     broadcast()
     if(options.mode!=='trial'&&options.mode!=='arena'){
       const ranked=race.teams?.length?players.map(p=>({...p,rank:p.teamRank})):players
@@ -325,7 +326,7 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
       if(boss&&!session&&msg.type==='rematch'&&msg.round===round&&options.mode==='race'){
         startRound(c,true,msg.mirror===true)
       }else if(boss&&!session&&msg.type==='lobby'){
-        podium.stop();race=null;phase='lobby';cup=[];heat=0;changed()
+        return returnToLobby()
       }else podium.handle(msg,boss,!!rider(c.id))
       return
     }
@@ -440,7 +441,11 @@ export function createGame({host,session=false,beforeStart,beforePractice,onStar
     closed=true;clearTimeout(next?.timer);clearInterval(timer);podium.stop()
     for(const c of people.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
   }
-  return {
+  function returnToLobby(){
+    clearTimeout(next?.timer);next=null;drawCourse=null;inputs.clear()
+    podium.stop();race=null;phase='lobby';cup=[];heat=0;changed()
+  }
+  return {returnToLobby,
     debugState:()=>next ? null : race,
     connect,status,leave,close,presentationDone:podium.finished,
     leaderChanged(){broadcast(true)},

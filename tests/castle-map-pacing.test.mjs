@@ -63,7 +63,7 @@ test('Freimark · vorderste Einheit kehrt nach dem Ausweichen nicht in die Kolon
 })
 
 test('Offene Felder · keine Zusatzskalierung für Flieger, Beute oder Bonusjagden',()=>{
- const fixed=team(8,'4')
+ const fixed=team(8,'4'),lane=team(9,'4')
  for(const layout of [13,14]){
   const field=team(layout,'4')
   for(const w of [1,5,6,9,14,21,24,26,34,44,84,104]){
@@ -74,7 +74,9 @@ test('Offene Felder · keine Zusatzskalierung für Flieger, Beute oder Bonusjagd
   }
   for(const w of [17,32,55,100,110]){
    const a=field.unit(w),b=fixed.unit(w)
-   assert.ok(a.max>b.max&&a.speed>b.speed)
+   // Compare the open route with a fixed route without the pass's early HP peak.
+   assert.ok(a.max>lane.unit(w).max&&a.speed>b.speed)
+   if(w>=45)assert.ok(a.max>b.max)
    assert.deepEqual([a.dmg,a.bounty,a.experience],[b.dmg,b.bounty,b.experience])
   }
  }

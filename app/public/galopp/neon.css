@@ -1,0 +1,122 @@
+/* Neon Circuit. The dimensions are relative to the playable viewport,
+   excluding LANcade's own top bar. */
+#track,#trainCanvas,#impact canvas {image-rendering:auto}
+#stage::after {display:none}
+#hud {
+  --mint:#55fcff;--gold:#ffdd49;--navy:#0a0c29;--pane:#0a0c29ef;
+  --cyan-edge:0 0 1.2vw #00baff88,inset 0 0 1.2vw #177eb766;
+  --pink-edge:0 0 1.1vw #ff20d678;
+  --race:'Arial Black',Barlow,Arial,sans-serif;
+  --unit:min(1vw,1.93vh);
+}
+#hud .instruments {display:contents}
+#hud .stat,#hud #pulse,#hud #actions button {
+  position:absolute;display:flex;align-items:center;
+  border:max(1px,.12vw) solid var(--mint);border-radius:.32vw;
+  background:var(--pane);box-shadow:var(--cyan-edge);color:white;
+  font:900 max(12px,1.41vw)/1 var(--race);letter-spacing:-.03em;
+  text-transform:uppercase;transform:skewX(-11deg)
+}
+#hud #position {left:2.6%;top:5%;height:11%;padding:0 1.2vw 0 .45vw;gap:.32vw}
+#hud #rank {color:var(--gold);font-size:max(22px,3vw);font-weight:900;padding-left:1.04vw;border-left:1px solid #ffffff50}
+#hud #field {color:white;font-size:max(13px,1.56vw);font-weight:900;padding-top:.78vw}
+#hud .race-badge {position:static;background:none;padding:0;border:0;gap:.7vw;max-width:none;display:flex;font:inherit;margin-right:.65vw}
+#hud .race-badge i {align-self:flex-end;width:calc(var(--unit)*6.6);height:12.8vh;margin:-2vh 0 -.3vh -.9vw;transform:skewX(11deg);filter:drop-shadow(1px 0 #14152d)}
+#hud .race-badge span {display:block;max-width:12vw;overflow:hidden;text-overflow:ellipsis}
+#hud .race-badge span::before {content:'Jockey';display:block;color:var(--mint);font:900 max(9px,.91vw)/1 Arial,sans-serif;letter-spacing:.11em;margin-bottom:.46vw}
+#hud .pace {top:5%;right:2.4%;display:block;min-width:11vw;text-align:center;border-color:#ff6ef5;box-shadow:var(--pink-edge);padding:.5vw 1vw .69vw}
+#hud #level {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#hud #speed {font-size:max(22px,3vw);font-weight:900}
+#hud .pace small {font:900 max(9px,.91vw) var(--race);color:var(--mint);letter-spacing:.05em}
+.charge {display:flex;justify-content:space-between;font:900 max(10px,.93vw)/1.1 Arial,sans-serif;letter-spacing:.05em;margin:.2vw 0 .25vw;gap:6px}
+.charge b {color:var(--gold)}
+.gauge {height:max(4px,.45vw);background:repeating-linear-gradient(90deg,transparent 0 8%,var(--navy) 8% 10%),linear-gradient(to right,var(--gold) var(--charge),#78859480 var(--charge))}
+#hud #progress {position:absolute;top:5%;width:32%;left:34%;padding:0;max-width:none}
+#hud #route {height:max(.73vw,7px);background:#384353;border:.15vw solid #13192a;box-shadow:0 2px 6px #000a;border-radius:1vw}
+#hud #route::after {width:1.7vw;height:1.7vw;top:-.64vw;right:-.2vw;background-size:.86vw .86vw;box-shadow:0 0 0 1px #13192a}
+#hud #markers i {width:.66vw;height:.66vw;border-width:1px}
+#hud #markers i.you {width:max(11px,1.38vw);height:max(11px,1.38vw);background:var(--gold);border:2px solid #15172d;box-shadow:none}
+#hud #metres {margin:6.7vh 0 0;color:white;font:900 max(11px,1.16vw) var(--race);text-shadow:0 2px 4px #000,0 0 6px #000}
+#hud #pulse {top:7.6%;min-height:4%;gap:.95vw;padding:.48vw 1vw;transform:translateX(-50%) skewX(-11deg);font-size:max(11px,1.1vw)}
+#hud #pulse::before,#hud #pulse::after {display:none}
+#hud #chain {color:var(--gold)}
+#hud .beats {gap:.25vw}
+#hud .beats i {width:.9vw;height:.95vw;background:#ffffff4d}
+#hud .beats i.lit {background:var(--mint)}
+#hud .beats i.beat {background:var(--gold);transform:scaleY(1.38);box-shadow:0 0 .6vw #ffdd4944}
+#hud #actions {display:contents}
+#hud #actions button {bottom:max(4%,env(safe-area-inset-bottom));min-height:max(40px,3.4vw);padding:.65vw 1.18vw;flex-direction:row;gap:.6vw;max-width:24vw;touch-action:none;opacity:1}
+#hud #actions b {font-weight:inherit;gap:.64vw;white-space:nowrap}
+#hud #actions svg {display:none}
+#hud #actions kbd {order:-1;display:block;font:800 max(10px,1vw)/1 Arial,sans-serif;background:#ffffff20;border:1px solid currentColor;border-radius:.32vw;padding:.35vw .51vw;box-shadow:none;text-transform:uppercase}
+#hud #actions small {font:900 max(11px,1.05vw)/1 var(--race);color:#e0e0ef}
+#hud #actions #crop {left:2.6%}
+#hud #actions #crop:not(.rest,.bad,.pressed) small {display:none}
+#hud #actions #jump,#hud #actions #right {right:2.6%;border-color:#ff6ef5;box-shadow:var(--pink-edge)}
+#hud #actions .strike {bottom:max(14%,calc(4% + 50px));font-size:max(12px,1vw);min-height:38px}
+#hud #actions #left {left:2.6%}
+#hud #actions .strike:not(.warn,.opponent) {visibility:hidden}
+#hud #actions #turbo {left:auto;top:max(18%,calc(5% + 70px));right:2.8%;bottom:auto;translate:none;font-size:max(11px,.98vw);min-width:0;min-height:38px;padding:.45vw .72vw}
+#hud #actions #turbo:disabled:not(.boost,.draft) {visibility:hidden}
+#hud #actions #turbo:enabled,#hud #actions #turbo.boost {border-color:var(--gold);color:var(--gold);box-shadow:0 0 1vw #ffc04477}
+#hud #actions #turbo:enabled small {display:none}
+#hud #actions #crop.now {background:var(--pane);border-color:var(--gold);box-shadow:0 0 1vw #ffd35599}
+#hud #actions #jump:enabled:not(.now) {background:var(--pane)}
+#hud #actions #jump.now kbd,#hud #actions .parry kbd {color:var(--navy)}
+#hud #actions #crop.bad,#hud #actions .strike.warn {background:#9e1842;border-color:#ff819c}
+#hud #actions .strike.parry,#hud #actions #jump.now {color:var(--navy);background:var(--gold);border-color:white}
+#hud #actions #jump.now small,#hud #actions .parry small {color:inherit}
+#hud #actions #jump.near:not(.now) {border-color:var(--gold)}
+#hud #actions button.pressed {transform:translateY(2px) skewX(-11deg);outline:2px solid white;outline-offset:-4px}
+#hud #commentary {top:25%;right:2.6%;font-size:clamp(13px,1.1vw,19px);border-left-color:#ff57e4}
+#hud #commentary::before {display:none}
+#hud #cue {top:21%;font-size:clamp(20px,4.7vh,54px)}
+#hud #sprint {top:17.3%}
+#hud:has(#sprint:not([hidden])) #cue {top:29%}
+#hud #jumpCue {top:24%;font-size:clamp(18px,3.7vh,42px)}
+#hud #jumpCue.now {font-size:clamp(21px,4.8vh,50px)}
+#hud:has(#jumpCue:not([hidden])) #sprint {top:36%;left:3%;translate:none;max-width:29%}
+#hud:has(#jumpCue:not([hidden])) #commentary {visibility:hidden}
+.playing #audio {top:auto;bottom:calc(50% - 18px);left:1%;width:34px;height:34px;background:#0a0c29c7}
+#hud #watch,#hud #standings,#hud #impact {background:var(--pane);border:1px solid var(--mint);box-shadow:var(--cyan-edge)}
+#hud #standings {top:18%}
+@media(min-aspect-ratio:1/1) and (max-height:520px) {
+  #hud .stat,#hud #position,#hud #progress {top:3%}
+  #hud #pulse {top:7%;padding:3px 7px}
+  #hud #metres {margin-top:calc(4vh + 16px)}
+  #hud #jumpCue {top:29%}
+  #hud #actions button {max-width:29vw}
+  #hud #actions .strike {bottom:calc(4% + 44px);min-height:34px}
+  #hud #actions #turbo {top:22%;min-height:30px}
+  #hud #commentary {top:34%}
+  #hud #sprint {top:22%;max-width:42%}
+  #hud #cue {top:26%}
+  #hud .race-badge i {height:13vh}
+  #hud #standings {top:16%}
+}
+@media(max-aspect-ratio:1/1),(max-width:640px) {
+  #hud #position,#hud .pace {top:2.5%;height:8%;min-height:40px;padding:4px 8px;display:flex}
+  #hud .pace {display:block;min-width:23vw;height:auto}
+  #hud .race-badge span {max-width:30vw;font-size:12px}
+  #hud .race-badge i {width:11vw;height:8vh}
+  #hud #position {gap:3px}
+  #hud #progress {top:12%;width:68%;left:16%}
+  #hud #route::after {width:12px;height:12px;top:-3px;background-size:6px 6px}
+  #hud #pulse {top:14%;padding:4px 8px;gap:7px;min-height:22px}
+  #hud .beats i {width:2.5vw;height:2.4vw}
+  #hud #metres {margin-top:calc(2vh + 20px)}
+  #hud #jumpCue {top:31%}
+  #hud #jumpCue.now {font-size:min(7vw,31px)}
+  #hud #cue {top:27%}
+  #hud #actions button {max-width:43%;width:max-content;padding:6px 9px;min-width:30vw;min-height:50px;flex-direction:column;bottom:max(2.6%,env(safe-area-inset-bottom))}
+  #hud #actions .strike {bottom:calc(max(2.6%,env(safe-area-inset-bottom)) + 56px);min-height:44px}
+  #hud #actions #turbo {top:35%;right:3%}
+  #hud #actions #turbo kbd {display:inline}
+  #hud #actions button b {flex-direction:row;gap:5px}
+  #hud #sprint {left:50%;translate:-50% 0;max-width:94%;top:23%}
+  #hud:has(#jumpCue:not([hidden])) #sprint {display:none}
+  #hud #commentary {max-width:88%;top:23%;right:50%}
+  #hud:has(#sprint:not([hidden]),#cue:not([hidden]),#jumpCue:not([hidden])) #commentary {display:none}
+  #hud #standings {top:21%}
+  .playing #audio {bottom:auto;top:12%;left:1%;width:30px;height:30px}
+}

@@ -377,6 +377,16 @@ class PartyEngine {
         if(hostId==null || string.IsNullOrEmpty(m.id))return false;
         Peer peer;
         clients.TryGetValue(m.id,out peer);
+        if(m.op=="backToRoom"){
+            if(!session&&peer!=null&&m.id==hostId&&(game.mode=="run"||game.mode=="done")){
+                game.players.RemoveAll(x=>(x.bot&&game.training)||x.left||departed.Contains(x.key));
+                Reseat();
+                game.Reset("lobby");
+                TrimSeats();
+                Publish();
+            }
+            return true;
+        }
         if(m.op=="leader"){
             if(Seat(m.id)!=null){
                 hostId=m.id;

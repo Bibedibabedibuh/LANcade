@@ -274,6 +274,31 @@ class Peer extends EventEmitter{
   issue(m){this.emit('message',JSON.stringify(m))}
   close(){this.readyState=3;this.emit('close')}
 }
+test('Blitz · Zeitablauf, einmalige Wertung und Revanche mit denselben Regeln',()=>{
+  const users=seats(2),host=new Peer(),guest=new Peer(),results=[]
+  let now=0
+  const room=createGame({host:users[0],clock:()=>now,onResult:r=>results.push(r)})
+  try{
+    room.connect(host,users[0]);room.connect(guest,users[1])
+    const rules={type:'settings',combat:1,turnPreset:2,turnRounds:5}
+    guest.issue(rules)
+    assert.equal(host.state.settings.combat,0)
+    host.issue(rules)
+    host.issue({type:'start',round:0})
+    now=200000
+    for(const peer of [host,guest])peer.issue({type:'input',round:1})
+    assert.equal(host.state.phase,'finished')
+    assert.equal(room.debugState().turn.number,5)
+    assert.equal(results.length,1)
+    assert.deepEqual(results[0].places.flat().sort(),users.map(u=>u.id).sort())
+    assert.ok(guest.state.report)
+    host.issue({type:'start',round:1})
+    assert.equal(host.state.round,2)
+    assert.equal(host.state.turn.number,1)
+    assert.equal(guest.state.settings.turnTime,10)
+    assert.equal(results.length,1)
+  }finally{room.close()}
+})
 test('Startplätze · alle Zyklen, neue Reihenfolge und unveränderte Identitäten',()=>{
   let seed=34983
   for(let n=2;n<=12;n++){

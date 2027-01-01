@@ -1,10 +1,10 @@
 import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
-import {defaults,modes} from './board.mjs'
+import {defaults,modes,lifeCounts} from './board.mjs'
 import {arenaFlags,preset,extras,closingMs} from '../../public/cableclash/arena.js'
 import {publicStyles,validStyle} from '../../public/cableclash/styles.js'
 import {titles} from './events.mjs'
-import {createRound,advance,input,interval,rank} from './simulation.mjs'
+import {createRound,advance,input,interval,standings} from './simulation.mjs'
 
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar})=>({id,name,avatar})
@@ -61,10 +61,13 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(count!==lastCountdown){lastCountdown=count;broadcast(true)}
       return
     }
-    if(!lastCountdown&&elapsed<Math.min(game.nextMove,game.end))return
+    if(!lastCountdown&&elapsed<Math.min(game.nextMove,game.end??Infinity))return
     lastCountdown=0
     advance(game,elapsed)
     if(!game.finished)return broadcast(true)
+    finishRound()
+  }
+  function finishRound(){
     const people=game.players.filter(p=>p.botLevel==null)
     const awards=titles(game.players,game.rng)
     show.begin(game.players.length,awards,()=>broadcast(),closingMs)
@@ -112,16 +115,14 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(gate)gate(ws,()=>start(c,ws,serial))
       else start(c,ws,serial)
     }else if(m.type==='lobby'&&game?.finished&&!session){
-      show.stop()
-      game=null
-      training=false
-      broadcast()
+      return returnToLobby()
     }else if(!game){
       const i=bots.findIndex(b=>b.id===m.id)
       if(m.type==='config'){
         if([60,90,120,180].includes(m.duration))options.duration=m.duration
         if([0,1,2].includes(m.speed))options.speed=m.speed
         if(modes.includes(m.mode))options.mode=m.mode
+        if(lifeCounts.includes(m.lives))options.lives=m.lives
         if(m.arena!=null)Object.assign(options,preset(m.arena))
         for(const key of [...arenaFlags,...extras])if(typeof m[key]==='boolean')options[key]=m[key]
       }else if(m.type==='clearBots')bots.length=0
@@ -142,20 +143,21 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
   function beforeLeave(){
     // The timer may not have processed the buzzer yet. Settle the round
     // before applying a leave or a reconnect timeout at or after the deadline.
-    if(game&&!game.finished&&clock()-startAt>=game.end)update()
+    if(game&&!game.finished&&(game.end==null||clock()-startAt>=game.end))update()
   }
   function remove(c){
     if(closed||c.ws||c.id===host.id||clients.get(c.id)!==c)return
     beforeLeave()
     clients.delete(c.id)
     const p=player(c.id)
-    if(p&&!game.finished){
+    if(p&&!game.finished&&p.lives!==0){
       p.dnf=true
       p.body=[]
       p.pending=0
       p.spawn=null
       p.queue=[]
-      game.places=rank(game.players,options.mode)
+      standings(game)
+      if(game.finished)return finishRound()
     }
     broadcast()
   }
@@ -214,7 +216,13 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
     clients.clear()
   }
-  return {
+  function returnToLobby(){
+    show.stop()
+    game=null
+    training=false
+    broadcast()
+  }
+  return {returnToLobby,
     debugState:()=>game,
     connect,watch,beforeLeave,leave,close,updateUser,status,presentationDone:show.finished}
 }

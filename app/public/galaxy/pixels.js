@@ -1,3 +1,4 @@
+import {W} from './rules.js'
 // Original 5 x 7 glyphs. Each number is one row, most significant bit first.
 // Keep the strokes hard-edged at fractional zoom by snapping both endpoints.
 const font={
@@ -106,23 +107,33 @@ function spans(rows,width){
   return runs.get(rows)
 }
 const round=Math.round
+export const fieldScale=c=>c.fieldWidth?c.fieldWidth/W:c.canvas.width/640
+// Map the flight area and the instrument panel separately. Snap once at the
+// output resolution so text stays crisp even at fractional display scales.
 export function hudBox(c,x,y,w,h,col){
-  const sx=c.canvas.width/640,sy=c.canvas.height/(c.logicalHeight??360)
-  const l=round(x*sx),t=round(y*sy)
+  const panel=c.fieldWidth&&x>=W
+  const sx=panel?(c.canvas.width-c.fieldWidth)/(640-W):fieldScale(c)
+  const sy=(panel&&c.panelHeight||c.canvas.height)/(c.logicalHeight??360)
+  const start=panel?c.fieldWidth+(x-W)*sx:x*sx
+  const l=round(start),t=round(y*sy)
   c.fillStyle=col
-  c.fillRect(l,t,round((x+w)*sx)-l,round((y+h)*sy)-t)
+  c.fillRect(l,t,(w===640?c.canvas.width:round(start+w*sx))-l,round((y+h)*sy)-t)
 }
 export function label(c,value,x,y,color='#edf5ff',size=10,align='left',maxAdvance=Infinity){
-  const sx=c.canvas.width/640,sy=c.canvas.height/(c.logicalHeight??360)
+  const panel=c.fieldWidth&&x>=W
+  const sx=panel?(c.canvas.width-c.fieldWidth)/(640-W):fieldScale(c)
+  const sy=(panel&&c.panelHeight||c.canvas.height)/(c.logicalHeight??360)
+  const anchor=panel?c.fieldWidth+(x-W)*sx:x*sx
   const chars=Array.from(String(value))
   if(!chars.length)return
   const big=size>=18&&chars.every(ch=>display[ch])
   const baseCols=big?7:5,baseRows=big?9:7
-  const advance=round(Math.min(maxAdvance,size*(big?.63:.626))*sx*chars.length)/chars.length
-  const height=Math.max(baseRows,round(size*(big?.81:.765)*sy))
+  const fontScale=c.logicalHeight?Math.min(sx,sy*1.45):panel?Math.min(sx,sy*1.14):sx
+  const advance=round(Math.min(maxAdvance*sx,size*(big?.63:.626)*fontScale)*chars.length)/chars.length
+  const height=Math.max(baseRows,round(size*(big?.81:.765)*Math.min(sy*1.14,Math.max(sy,fontScale))))
   const hd=height>=baseRows*2&&advance>=baseCols*2+1
   const cols=baseCols*(hd?2:1),rows=baseRows*(hd?2:1)
-  const start=round(x*sx-advance*chars.length*(align==='center'?.5:align==='right'?1:0))
+  const start=round(anchor-advance*chars.length*(align==='center'?.5:align==='right'?1:0))
   const top=round(y*sy)-height
   c.fillStyle=color
   for(let i=0;i<chars.length;i++){

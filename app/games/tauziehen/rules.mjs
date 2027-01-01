@@ -61,7 +61,7 @@ export function startRound(players, round, now, random = Math.random, botName = 
   return {
     state: {...lobby(rows, round), phase: 'running', countdown: COUNTDOWN},
     bots: rows.filter(p => p.bot && !p.balance).map(player => scheduleBot(player, 0, random)),
-    random, botName,
+    random, botName, recent: new Map(),
     clock: now, from: 0, target: 0, changed: 0, nextTap: new Map(), expires: new Map(),
   }
 }
@@ -114,6 +114,12 @@ export function advance(game, now) {
 function travel(game, elapsed) {
   const s = game.state
   s.elapsed = elapsed
+  // Use active match time so pauses, skipped frames and reconnects do not
+  // change the expression. Only the count, never the timestamps, goes out.
+  for (const [player, times] of game.recent) {
+    while (times.length && times[0] <= elapsed - 1000) times.shift()
+    player.pace = times.length
+  }
   const progress = Math.min(1, (s.elapsed - game.changed) / TRAVEL)
   s.pull = game.target + (game.from - game.target) * (1 - progress) ** 2
   if (progress === 1 && Math.abs(game.target) === 1) {
@@ -156,8 +162,16 @@ export function tap(game, id, now) {
   return true
 }
 
+function countPull(game, p) {
+  let times = game.recent.get(p)
+  if (!times) game.recent.set(p, times = [])
+  times.push(game.state.elapsed)
+  p.pace = times.length
+}
+
 export function pull(game, p) {
   const s = game.state
+  countPull(game, p)
   p.hits++
   s.totals[p.team]++
   const bot = s.players.find(q => q.balance)
@@ -165,6 +179,7 @@ export function pull(game, p) {
     // Divide the cumulative count so that fractional pulls are carried over
     // and no rounding error depends on frame rate or input order.
     const hits = Math.floor(s.totals[p.team] / (s.players.length / 2))
+    if (hits > bot.hits) countPull(game, bot)
     s.totals[bot.team] += hits - bot.hits
     bot.hits = hits
   }

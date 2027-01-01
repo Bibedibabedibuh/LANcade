@@ -18,6 +18,7 @@ export function shieldText(protection){
 }
 export function crashText(crash,atEnd){
   const reason=causes[crash.reason]??causes.collision
+  if(crash.carry===0)return reason+(english?' · Eliminated':' · Ausgeschieden')
   const next=atEnd?atBuzzer:english?'Respawn with '+crash.carry+' segments':'Neustart mit '+crash.carry+' Gliedern'
   return reason+' · '+next
 }
@@ -73,8 +74,9 @@ export function setupArena(send){
     row.append(icon(key),title,element('span',description))
     $('powerHelp').querySelector('div').append(row)
   }
-  for(const [name,description] of Object.values(happenings)){
+  for(const [key,[name,description]] of Object.entries(happenings)){
     const row=element('span')
+    if(key==='overload')row.id='overloadHelp'
     row.append(element('strong',name),element('span',description))
     $('eventHelp').querySelector('div').append(row)
   }
@@ -86,16 +88,30 @@ export function configure(options,host){
   }
   $('powerHelp').hidden=!options.powers
   $('eventHelp').hidden=!options.events
+  const lms=options.mode==='lms'
+  $('overloadHelp').hidden=lms
+  $('returnShield').hidden=lms&&options.lives===1
+  if(lms&&options.lives===1){
+    $('returnInfo').textContent=english?'One life. No respawn.':'Ein Leben. Kein Wiedereinstieg.'
+    return
+  }
   $('returnInfo').textContent=english?
     (options.retain?'Keep 25%, rounded down, at least 4 segments (32 → 8).':'Restart with 4 segments (32 → 4).')+
-    ' Your length is zero while waiting, even at the buzzer.':
+    (lms?' You only respawn with lives left.':' Your length is zero while waiting, even at the buzzer.'):
     (options.retain?'Du behältst 25 %, abgerundet, mindestens 4 Glieder (32 → 8).':'Du startest mit 4 Gliedern neu (32 → 4).')+
-    ' Während du wartest, zählt deine Länge als 0, auch beim Abpfiff.'
+    (lms?' Du kehrst nur mit übrigen Leben zurück.':' Während du wartest, zählt deine Länge als 0, auch beim Abpfiff.')
 }
 
 let rival,announced,flash='',until=0,lastBeep=0
 export function competition(s,last,me,fresh,sound){
   if(fresh){announced=null;until=lastBeep=0;flash='';$('effects').replaceChildren();delete $('effects').dataset.keys}
+  if(s.options.mode==='lms'){
+    const alive=s.players.filter(p=>!p.dnf&&p.lives>0).length
+    const message=(me?.lives===0?(english?'Out · ':'Ausgeschieden · '):'')+alive+(english?' left':' im Spiel')
+    $('chase').classList.toggle('close',alive===2)
+    if($('chase').textContent!==message)$('chase').textContent=message
+    return
+  }
   const ranked=s.players.filter(p=>!p.dnf).sort((a,b)=>a.rank-b.rank)
   rival=me&&(ranked.find(p=>p.id!==me.id&&p.rank===me.rank)??
     ranked.filter(p=>p.points>me.points).at(-1)??ranked.find(p=>p.id!==me.id))
@@ -184,8 +200,8 @@ function updatePowers(p,time){
     if(node.textContent!==text)node.textContent=text
   })
 }
-export function showClock(s,me,left,sound,reduced){
-  const time=s.end-left,seconds=Math.ceil(left/1000)
+export function showClock(s,me,time,sound,reduced){
+  const left=(s.end??Infinity)-time,seconds=Math.ceil(left/1000)
   const dial=$('finalDial')
   if(dial.hidden!==(left>15000))dial.hidden=left>15000
   if(left<=15000){

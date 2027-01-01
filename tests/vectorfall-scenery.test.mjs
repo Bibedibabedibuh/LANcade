@@ -5,7 +5,7 @@ import {cx,cy,yaw,pitch,bank,inside,section,boxMaterial,route} from '../app/publ
 import {trackFrustum} from '../app/public/vectorfall/visibility.js'
 import {trim,trimUV} from '../app/public/vectorfall/trim.js'
 import {bridgeAt} from '../app/public/vectorfall/scenery.js'
-import {BLOCK,travel,course} from '../app/public/vectorfall/rules.js'
+import {BLOCK,travel,course,sectors,sectorKit} from '../app/public/vectorfall/rules.js'
 
 test('visual centreline, tangent and banking agree throughout a long run',()=>{
   const delta=.01
@@ -17,6 +17,28 @@ test('visual centreline, tangent and banking agree throughout a long run',()=>{
     assert.ok(Math.abs(bank(z))<.13)
     assert.ok(Math.abs(pitch(z))<.15)
     assert.ok(!(inside(z)&&bridgeAt(Math.floor(z/8))))
+  }
+})
+
+test('Eight synchronized worlds rotate every four blocks without changing the course clock',async()=>{
+  const {condition,weatherNames}=await import('../app/public/vectorfall/conditions.js')
+  const {palettes}=await import('../app/public/vectorfall/route.js')
+  assert.equal(new Set(sectors).size,8)
+  const random=new Set()
+  for(let seed=0;seed<128;seed++)random.add(course(seed,{mode:'standard',sector:-1,tempo:100})(0).sector)
+  assert.equal(random.size,8)
+  for(const sector of sectors.keys()){
+    const settings={mode:'standard',sector,tempo:100,events:true,protect:0}
+    const a=course(31415,settings),b=course(31415,settings)
+    for(let i=0;i<=36;i++){
+      const block=a(i),id=block.sector
+      assert.equal(id,(sector+Math.floor(i/4))%sectors.length)
+      assert.ok([0,1,2].includes(sectorKit(id)))
+      assert.equal(palettes[id].length,6)
+      assert.deepEqual(block,b(i))
+      const c=condition(block,block.base+250,true)
+      if(c)assert.equal(weatherNames[c.kind].split('|').length,2)
+    }
   }
 })
 
@@ -34,15 +56,16 @@ test('districts stay within reusable panel and instance buffers on wide split tr
     assert.ok(instances.instanceMatrix.array.subarray(0,instances.count*16).every(Number.isFinite))
     return n
   }
-  for(const sector of [0,1,2]){
+  for(const sector of sectors.keys()){
     for(const fork of [false,true]){
       const path={gates:[],band:()=>({sector,fork,n:5}),gap:()=>fork?13.4:0,
         roads:()=>fork?[-13.4,13.4]:[0]}
       for(let j=0;j<380;j+=4){
         const z=8*j,n=verify(z,path,1)
-        if(fork)assert.equal(verify(z,path,0),n)
+        if(fork&&sector<3)assert.equal(verify(z,path,0),n)
+        else verify(z,path,0)
         const distant=verify(z,path,-1)
-        if(fork)assert.equal(distant,n)
+        if(fork&&sector<3)assert.equal(distant,n)
         const uv=mesh.attributes.uv.array.subarray(0,distant*8)
         assert.ok(uv.every(v=>v>=0&&v<=1))
         counts.add(n)

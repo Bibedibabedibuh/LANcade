@@ -2,6 +2,7 @@ import {W,bed,col,floor,G,HZ,clamp,ax,muzzle,charge,weapons,lengthFor,colors,gro
   available,remoteShot,inZone,NAPALM,NUKE,BOUNCE,STRIKE,SHEEP,BANANA,SQUAD,TELEPORT,lead,BOUNTY,
   allies,TEAMS,LIVES,ROULETTE,teleportLanding} from '../../public/rohrkrepierer/rules.js'
 import {beforeStep,afterStep,spin} from './finale.mjs'
+import {startTurns,beforeTurn,afterTurn,canAct,accepts,pass,shotFired} from './turns.mjs'
 import {terrain,materialAt,crater,build,settle,foamTick} from './terrain.mjs'
 import {supplies,detonate,storeWeapon} from './supply.mjs'
 import {bot} from './bots.mjs'
@@ -10,7 +11,8 @@ import {records,recordHit} from './awards.mjs'
 import {teamPlan} from './lineup.mjs'
 import {launch,contact,finishSalvo,loss as recordLoss,knockout} from './recap.mjs'
 
-export function match(roster,{map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,tiebreak=0}={},seed=123,positions){
+export function match(roster,settings={},seed=123,positions){
+  const {map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,tiebreak=0}=settings
   let s=seed>>>0
   const random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
   const n=roster.length
@@ -37,6 +39,7 @@ export function match(roster,{map=0,duration=180,wind=5,bounty=2,mode=0,teams=2,
     g.players.push(p)
   }
   if(mode===ROULETTE){spin(g);g.spinAt=15*HZ}
+  if(settings.combat===1)startTurns(g,settings)
   return g
 }
 function event(g,type,p,x=p.x,y=p.y,extra={}){
@@ -58,10 +61,13 @@ function recordBlock(g,p,h,n){
 export function act(g,p,key,targetX){
   const t=g.tick
   if(t<0||p.dead||p.dnf||g.done||g.last)return
+  if(g.turn&&!canAct(g,p,key))return
   if(g.sudden&&(key==='shield'||p.weapon!==0))return
   if(g.roulette!=null&&p.weapon!==g.roulette&&p.weapon!==TELEPORT)return
   if(key==='shield'&&p.shieldReady<=t){
-    p.shield=t+90;p.shieldReady=t+9.5*HZ;p.absorb=50;event(g,'shield',p)
+    if(g.turn){p.shield=g.end;g.turn.shielded=true}
+    else{p.shield=t+90;p.shieldReady=t+9.5*HZ}
+    p.absorb=g.turn?25:50;event(g,'shield',p)
   }
   if(key==='mode'&&p.weapon===BOUNCE)p.timer=p.timer===5?2:p.timer+1
   if(key==='mode'&&p.weapon===STRIKE)p.approach*=-1
@@ -84,7 +90,9 @@ export function act(g,p,key,targetX){
     else p.reserve.splice(p.reserve.indexOf(w),1)
     if(!available(p,w))p.weapon=g.roulette??0
   }
-  p.safe=t;p.shots++
+  p.safe=t
+  if(destination&&g.turn)g.turn.teleported=true
+  else p.shots++
   if(destination)return warp(g,p,destination)
   const m=muzzle(p,g.L,p.power)
   p.vx-=m.vx*.05
@@ -94,17 +102,29 @@ export function act(g,p,key,targetX){
   if(w===STRIKE)b.approach=p.approach
   g.shots.push(b)
   event(g,'fire',p,m.x,m.y,{w})
+  if(g.turn)shotFired(g)
 }
 export function input(g,p,m){
   if(g.done||g.last||p.dnf||!Number.isSafeInteger(m.seq)||m.seq<=p.seq||!Number.isInteger(m.tick)||
     m.tick<g.tick-30||m.tick>g.tick+8||![-1,0,1].includes(m.dir)||!Number.isFinite(m.angle)||
     !Number.isInteger(m.weapon)||!weapons[m.weapon]||(m.weapon>=4&&m.weapon!==g.roulette&&!available(p,m.weapon))||!Number.isFinite(m.power))return
   if(g.sudden&&m.weapon!==0||g.roulette!=null&&m.weapon!==g.roulette&&m.weapon!==TELEPORT)return
+  if(g.turn&&!accepts(g,p,m))return
   p.last=g.tick;p.seq=m.seq
   if(p.dead)return
+  if(g.turn){
+    if(m.action==='pass')return pass(g)
+    if(g.turn.stage==='escape'){p.dir=g.turn.distance>0?m.dir:0;return}
+    if(g.turn.stage==='resolve'){
+      const b=remoteShot(g,p)
+      if(b&&b.id===m.shot)b.trigger=true
+      return
+    }
+  }
   p.dir=m.dir;p.goal=clamp(m.angle,-12,192);p.weapon=m.weapon
+  if(g.turn&&g.turn.capacity&&g.turn.distance<=0)p.dir=0
   // Pre-aim while simulation is paused. The first live tick keeps this angle.
-  if(g.tick<0)p.angle=p.goal
+  if(g.tick<0||g.turn)p.angle=p.goal
   if(m.adjust)p.power=clamp(Math.round(m.power),10,100)
   // Reject presses sent before the round or sudden-death duel opened.
   if((m.action==='down'||m.action==='teleport')&&m.tick<p.lock)return
@@ -319,7 +339,10 @@ function fly(g,b,live,impacts){
       if(weapons[b.w].zone&&!b.bomb){
         const {id,owner,x,y,w,origin,angle,power,approach}=b
         const z={id,owner,x,y,w,origin,angle,power,approach,salvo:b.salvo,start:t,end:t+weapons[w].duration}
-        if(w===NAPALM)z.left=z.right=weapons[w].r
+        if(w===NAPALM){
+          z.left=z.right=weapons[w].r
+          if(g.turn){z.end=g.end;z.burns={}}
+        }
         g.zones.push(z)
         if(w!==NAPALM){
           contact(g,b)
@@ -364,6 +387,11 @@ export function resolve(g,impacts){
     for(const p of g.players){
       if(p.dead||p.dnf||p.safe>t||allies(p,g.players[z.owner])||!inZone(z,p.x))continue
       if(surface(g,p.x)-p.y>18)continue
+      if(g.turn){
+        z.burns??={}
+        if((z.burns[p.slot]??0)>=4)continue
+        z.burns[p.slot]=(z.burns[p.slot]??0)+1
+      }
       hits[p.slot].push({o:g.players[z.owner],n:8,broken:false,dx:0,noImpulse:true,source:'fire'})
     }
   }
@@ -431,6 +459,7 @@ export function resolve(g,impacts){
       if(n>best){killer=h.o;best=n;weapon=h.shot?.w}
     }
     if(best)event(g,'hit',p,p.x,p.y,{n:hp-Math.max(0,p.hp),direct})
+    if(g.turn?.stage==='resolve'&&g.rules.turnSlow&&(best>=45||p.hp<=0&&!p.dead))g.turn.slowUntil=t+15
     if(p.hp<=0&&!p.dead)defeated.push({p,killer,weapon})
     else if(best&&p.hp>0)p.records.close=Math.max(p.records.close,100-p.hp)
   }
@@ -438,15 +467,27 @@ export function resolve(g,impacts){
   for(const {p,killer,weapon} of defeated)award(g,p,killer,false,weapon)
   for(const b of impacts)if(b.w===TELEPORT&&!g.players[b.owner].dead)teleport(g,b,true)
 }
+function flood(g,level){
+  for(const p of g.players){
+    if(p.dead||p.dnf||p.out||p.y<level)continue
+    const n=Math.min(35,p.hp)
+    recordLoss(p,g.tick,n,undefined,'flood')
+    p.hp-=n
+    event(g,'hit',p,p.x,p.y,{n})
+    if(!p.hp)award(g,p)
+  }
+}
 export function tick(g){
   if(g.done)return
   const t=++g.tick
   if(t<0)return
-  beforeStep(g)
+  if(g.turn)beforeTurn(g)
+  else beforeStep(g)
   g.events=g.events.filter(e=>t-e.t<55)
   for(const p of g.players){
     if(p.dnf||p.out||g.last)continue
     if(p.dead){if(t>=p.dead)respawn(g,p);continue}
+    if(g.turn&&p.slot!==g.turn.slot)continue
     if(p.bot!=null)bot(g,p,act)
     else if(t-p.last>30){p.dir=0;p.since=null}
     p.angle+=clamp(p.goal-p.angle,-2.5,2.5)
@@ -460,8 +501,13 @@ export function tick(g){
   settle(g);foamTick(g)
   for(const p of g.players){
     if(p.dnf||p.dead)continue
-    const old=p.y
+    const old=p.y,left=p.x
+    const driving=g.turn?.slot===p.slot&&g.turn.capacity&&['aim','escape'].includes(g.turn.stage)
     steer(g,p)
+    if(driving){
+      g.turn.distance=Math.max(0,g.turn.distance-Math.abs(p.x-left))
+      if(!g.turn.distance){p.dir=0;p.vx=0}
+    }
     finishSalvo(g,p)
     if(p.air)p.fall=Math.min(p.fall??old,p.y)
     else if(p.fall!=null){
@@ -479,7 +525,8 @@ export function tick(g){
     }
   }
   if(!g.sudden&&!g.last)supplies(g,event)
-  afterStep(g)
+  if(g.turn)afterTurn(g,flood)
+  else afterStep(g)
 }
 export function result(players){
   const humans=players.filter(p=>p.bot==null),places=[]

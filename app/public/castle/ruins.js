@@ -1,4 +1,4 @@
-import {stronghold,effect} from './art.js'
+import {art,stronghold,effect} from './art.js'
 import {halo} from './indicators.js'
 
 // The outpost has two lower wings and a raised central hall. Preserve the
@@ -48,10 +48,26 @@ function outpost(d,theme){
 // Custom structures already carry the team colour and biome in their atlas tile.
 const wrecks=new WeakMap()
 export function ruinTile(theme,level,tint,sprite){
- const key=[theme,level,tint].join('/')
+ const key=!sprite&&art.ruin?theme:[theme,level,tint].join('/')
  const store=sprite?wrecks:cache,id=sprite??key
  if(store.has(id))return store.get(id)
  const canvas=document.createElement('canvas')
+ if(!sprite&&art.ruin){
+  canvas.width=canvas.height=320
+  const c=canvas.getContext('2d')
+  c.drawImage(art.ruin,0,theme*320,320,320,0,0,320,320)
+  // Ruins have no allegiance. Preserve stone and scorched wood around the slate.
+  const pixels=c.getImageData(0,0,320,320),d=pixels.data
+  for(let i=0;i<d.length;i+=4){
+   const r=d[i],g=d[i+1],b=d[i+2]
+   if(r<=g*1.65||r<=b*1.35)continue
+   const ash=r*.38+g*.45+b*.17
+   d[i]=ash*.93;d[i+1]=ash;d[i+2]=ash*1.06
+  }
+  c.putImageData(pixels,0,0)
+  store.set(id,canvas)
+  return canvas
+ }
  canvas.width=canvas.height=160
  const c=canvas.getContext('2d')
  if(sprite){
@@ -93,8 +109,8 @@ export function smoke(c,x,y,time,offset){
  const frame=(Math.floor(time/115)+offset*13)%32
  if(!smokeFrames[frame]){
   const tile=document.createElement('canvas')
-  tile.width=60;tile.height=92
-  const g=tile.getContext('2d')
+  tile.width=120;tile.height=184
+  const g=tile.getContext('2d');g.scale(2,2)
   for(let j=0;j<92;j++){
    const h=j/92,z=(j+92-frame*2)%64
    const mid=14+h*24+Math.sin(z*Math.PI/16)*h*5

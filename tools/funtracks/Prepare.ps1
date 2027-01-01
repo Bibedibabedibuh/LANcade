@@ -1,5 +1,5 @@
 param(
-    [string]$Disc = 'C:\Temp\IGNITION',
+    [string]$Disc = (Join-Path $PSScriptRoot '..\..\Privatarchiv\Quellen\IGNITION'),
     [switch]$Download
 )
 $ErrorActionPreference = 'Stop'

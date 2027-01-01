@@ -1,6 +1,6 @@
-import {crystal} from './spellbringer.js'
 import {daylight} from './daylight.js'
 import {halo} from './indicators.js'
+import {magicTint} from './combat-view.js'
 import {explosive} from './air.js'
 
 // Coordinates refer to the unscaled sprite. The origin of a torch is its
@@ -9,44 +9,22 @@ const amber='#ff8b23'
 const torch=(x,y)=>({x,y,torch:true})
 const glow=(x,y,color=amber,r=16)=>({x,y,color,r})
 const pane=(x,y,rows)=>({x,y,rows,width:Math.max(...rows.map(row=>row.length))})
-const front=pane(75,65,['....22','...232','..2321','.23231','.3231','.231','.21','.1'])
-// Snow changes the shape and position of the outpost entrance.
-const winterOutpost=[
- pane(84,57,['..1111','.122321','1232321','1233232','1223331','.12221','.12211','.111']),
- torch(80,67),torch(96,60)
-]
 const keep=[
- [pane(78,66,['..111','..2321','.23231','.32321','.23221','.3221','.221','.21','.1']),torch(74,76),torch(89,66)],
- [pane(81,74,['..111','.23221','122321','123231','132321','12321','1221','121','11']),torch(76,85),torch(92,75)],
- [front,torch(70,74),torch(85,67)],
- [front,torch(70,74),torch(85,67),
-  pane(128,41,['11','12','12','13','13','13','12','12','11']),
-  pane(138,39,['1','.1','.2','..2','..1']),
-  pane(20,128,['.21','121','131','121','11']),pane(34,128,['12','131','132','121','.1']),
-  pane(128,128,['.21','121','131','121','11']),pane(142,128,['12','131','132','121','.1'])]
+ [glow(80,107,amber,13)],[torch(60,113),torch(93,113)],
+ [torch(60,112),torch(95,112)],[torch(61,121),torch(99,121)]
 ]
+// Locations in the visual coordinate system, independent of atlas density.
 const fittings=[
- // Arrow slits, then the recessed embrasures beneath the cannon's shutters.
- [pane(64,84,['.11','1221','1221','1231','1231','1231','1231','1231','1231','1231','1231','1221','1221','121','11']),
-  pane(84,79,['1','11','12','.12','..12','..12','..12','...12','...12','....11'])],
- [pane(48,82,['.....1','....21','..1221','122331','123331','123331','123321','123321','12221','..121','....1']),
-  pane(82,82,['1','12','1221','123221','1233221','1233321','1233321','123321','12221','121','1'])],
- [glow(66,24,'#40caff',22)],[glow(57,22,'#ffdb68',22)],[glow(65,29,'#96ed38',20)],[glow(67,26,'#c760ff',21)],
- [torch(60,102)], // ladder upright
- [torch(20,97)], // left pit prop
- [glow(65,40,'#b5df42',13)],
- // The chapel has stained glass. Preserve all three coloured panes.
- [torch(52,104),glow(72,90,'#ffd678',14),glow(86,65,'#ffe79d',15),glow(96,46,'#ffdb73',13)],
- [pane(48,51,['.11','121','132','132','121','11']),pane(57,45,['.1','12','13','13','12','11'])],
- [],
- [glow(64,60,'#318fff',34)],
- [glow(88,70,'#ff580d',17)], // forge coals
- [glow(89,90,'#ffa126',15)], // recessed entrance beneath the eagle's beak
- [torch(79,106),glow(91,94,amber,12)], // shop door
- [glow(crystal.x,crystal.y,'#ad71ff',27)],
- [],[],
- [glow(60,65,amber,13)], // Apotheke
- [glow(74,34,'#ac89ff',21)] // Arkanladen
+ [torch(46,95),torch(68,95)],[torch(44,91),torch(79,91)],
+ [glow(64,31,'#76e8ff',21)],[glow(64,47,'#ffdf44',20)],
+ [glow(64,57,'#b4f036',23)],[glow(64,25,'#c47dff',21)],
+ [torch(47,87),torch(81,87)],[glow(60,81,amber,12)],
+ [glow(64,33,'#ffb545',17)],[glow(62,64,'#acff81',18)],
+ [torch(38,93),torch(64,93)],[],
+ [glow(64,51,'#56bbff',25)],[glow(77,84,'#ff5a1a',20)],
+ [glow(62,73,amber,14)],[glow(57,86,amber,12)],
+ [glow(64,36,'#cc88ff',27)],[],[glow(45,99,amber,10),glow(77,99,amber,10)],
+ [glow(48,89,'#a4ff70',11)],[glow(78,91,'#ce96ff',12)]
 ]
 const strongholdOrc=[glow(67,94,'#ff440c',23),glow(82,88,'#ff5015',17),torch(49,109),torch(103,98)]
 const workshops={
@@ -67,7 +45,7 @@ export function sockets(b,level,theme=0){
  const width=b.spriteWidth??(castle?188:67+b.level*2),scale=width/(b.sheet?96:castle&&!b.orc?160:128)
  const left=Math.round(b.x-width/2),top=Math.round(b.y-(b.spriteTop??(castle?134:width*.8)))
  const list=b.orc?strongholdOrc:b.sheet?workshops[b.k]:
-  castle?(theme===1&&level===1?winterOutpost:keep[level-1]):fittings[b.k]
+  castle?keep[level-1]:fittings[b.k]
  return (list??[]).map(light=>{
   const x=left+light.x*scale,y=top+light.y*scale
   const size=castle?1:.72
@@ -161,9 +139,23 @@ export function lightsFor(view,t,now){
  for(const {p,color} of view.shots)if(color){
   add(p.x,p.groundY,78+p.height*.34,color,(.28+night*.20)/(1+p.height*.013))
  }
- for(const f of view.fx)if(explosive(f)&&now>=f.start&&now<f.start+f.duration){
+ const reduced=view.reduced.matches
+ const wet=1+.22*(view.conditions?.rain??0)
+ for(const f of view.fx){
   const u=(now-f.start)/f.duration
-  add(f.x,f.y,92+(f.r||0)*.62+u*50,'#ff7915',(1-u)**2*(view.reduced.matches ? .15 : .37))
+  if(u<0||u>=1||f.sparse&&u>.55)continue
+  const factor=wet*(reduced?.42:1)*(f.sparse?.46:1)
+  if(explosive(f)){
+   add(f.x,f.y,92+(f.r||0)*.62+u*50,'#ff7915',(1-u)**2*factor*.39)
+  }else if(view.graphics?.level!==0&&(f.type==='class'||f.type==='contact'||f.artSkill!=null)){
+   const hit=f.to??f,col=magicTint(f)??'#ffe19a'
+   const power=(f.type==='contact'?.17:f.shape==='chain'?.52:.32)*factor*(1-u)
+   add(hit.x,hit.y,Math.min(116,35+(f.r||0)*.6),col,power)
+   if(f.to&&['chain','sun','thread'].includes(f.shape))add((hit.x+f.x)/2,(hit.y+f.y)/2,70,col,power*.72)
+  }
+ }
+ for(const f of t.fields??[])if(f.kind==='meteor'||f.kind==='tree'||f.kind==='fuse'){
+  add(f.x,f.y,65,f.kind==='tree'?'#68ff93':'#ff751b',f.kind==='meteor'?.4/(1+f.time):.17)
  }
  return lights
 }

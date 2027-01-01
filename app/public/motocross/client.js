@@ -1,8 +1,8 @@
 import {botLevels as levels} from '../bot-levels.js'
 import {botControls,botLevelValue} from '../bot-controls.js'
 import {ceremony,statistics} from '../ceremony.js'
-import {LENGTH,score,compare,modes,designs,multiplier,snowballs,iceFields,springs,ramps,section,gust,avalanche,startMark,startWindow,
-  water,target} from './physics.js'
+import {LENGTH,score,compare,modes,designs,multiplier,snowballs,iceFields,springs,ramps,section,gust,sweepDuration,startMark,startWindow,
+  water,target,crevasses} from './physics.js'
 import {createScene,riderColor} from './scene.js'
 import {bikeAudio} from './audio.js'
 import {boostStarted,nitroHint,interpolateRider,landingZoneText,tunnelSpeed,tunnelLimit} from './feedback.js'
@@ -27,6 +27,15 @@ function previewRace(){
 }
 window.addEventListener('lancadepersonalchange',previewRace)
 let replay=[],photoEnd=0
+let sweep
+const disasters={
+  alpine:['Lawine','Avalanche','Von der Lawine erfasst','Caught in the avalanche'],
+  forest:['Erdrutsch','Landslide','Im Erdrutsch verschüttet','Buried in the landslide'],
+  desert:['Sandsturm','Sandstorm','Vom Sandsturm verschluckt','Lost in the sandstorm'],
+  canyon:['Felssturz','Rockslide','Von Felsen verschüttet','Buried in the rockslide'],
+  city:['Stadteinsturz','City collapse','Unter Trümmern begraben','Buried under rubble']
+}
+const disasterLabel=(end=false)=>disasters[state.design][(end?2:0)+(document.documentElement.lang==='en'?1:0)]
 const format=s=>s==null?'–':s.toFixed(2).replace('.',document.documentElement.lang==='en'?'.':',')+' s'
 let ws,id,state,previous,received=0,stopped=false,watch=false,retry,noticeTimer,follow,signalUntil=0
 const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
@@ -54,7 +63,7 @@ let padActive=false
 function boostBinding(gamepad){
   padActive=gamepad
   const label=gamepad?party.keys.padLabel('motocross','nitro'):party.keys.label('motocross','nitro')
-  text($('boostKey'),label.split(' / ')[0])
+  text($('boostKey'),gamepad?label:label.split(' / ')[0])
 }
 function bindings(){
   boostBinding(padActive)
@@ -71,9 +80,14 @@ $('trackDesign').add(new Option('Zufällig','random'))
 $('trackDesign').onchange=()=>{
   if(host())send({type:'design',design:$('trackDesign').value,round:state.round})
 }
+$('pursuit').onchange=()=>{
+  if(host())send({type:'pursuit',pursuit:$('pursuit').value,round:state.round})
+}
 $('raceMode').onchange=()=>{
   if(host()&&state.phase==='lobby'){
     const mode=$('raceMode').value
+    // Presets apply mode and pursuit synchronously, before the next snapshot.
+    $('pursuit').value=state.pursuitByMode[mode]
     text($('objective'),goals[mode])
     send({type:'mode',mode,round:state.round})
   }
@@ -88,6 +102,8 @@ function changeBot(action,botId,level=Number($('level').value)){
 function menu(){
   const {players}=state
   $('raceMode').disabled=!host()
+  $('pursuit').disabled=!host()
+  $('pursuit').value=state.pursuit
   $('trackDesign').disabled=!host()
   $('trackDesign').value=state.design
   $('raceMode').value=state.mode
@@ -121,7 +137,9 @@ function menu(){
   bindings()
   ready()
 }
+const gapLabel=()=>document.documentElement.lang==='en'?'Glacier gap':'Gletscherspalte'
 const crashTips={
+  get crevasse(){return [gapLabel(),document.documentElement.lang==='en'?'More speed or air boost':'Mehr Anlauf oder Luftboost']},
   ceiling:['Tunneldecke getroffen','Vor der Rampe abbremsen'],
   obstacle:['Hindernis getroffen','△ Mehr Anlauf nehmen'],
   spin:['Drehung zu schnell','↻ Früher loslassen'],
@@ -134,7 +152,13 @@ function crashSignal(p,label){
   signal(tip?label+' · '+tip[1]:label,tip?1350:1100,true)
   if(p.out==null)crashNotice={id:p.id,until:signalUntil,advice:tip?.[1]}
 }
-const outcome=p=>p.noStart?'Nicht gestartet':p.dnf?'Nicht im Ziel':p.out!=null?'KO · '+format(p.elapsed):p.survived?'Überlebt':format(p.finish??p.elapsed)
+function outcome(p){
+  if(p.swept)return disasterLabel()+' · '+Math.floor(p.furthest)+' m'
+  if(p.noStart)return 'Nicht gestartet'
+  if(p.dnf)return 'Nicht im Ziel'
+  if(p.out!=null)return 'KO · '+format(p.elapsed)
+  return p.survived?'Überlebt':format(p.finish??p.elapsed)
+}
 function report(){
   const {players,mode,report:timing}=state
   const free=mode==='freestyle'
@@ -144,7 +168,7 @@ function report(){
     rows.sort((a,b)=>compare(a,b,mode))
     return rows.map((p,i)=>{
       p.rank=p.dnf?null:i&&compare(p,rows[i-1],mode)===0?rows[i-1].rank:i+1
-      return {...p,own:p.id===id,hint:p.dnf&&free?outcome(p):levels[p.bot],
+      return {...p,own:p.id===id,hint:(p.dnf||p.swept)&&free?outcome(p):levels[p.bot],
         values:free?[p.tricks,p.bonus,score(p)]:[score(p),p.bonus,outcome(p)],
         detail:free?score(p)+' ★':outcome(p)}
     })
@@ -153,7 +177,7 @@ function report(){
     send:(type,data)=>send({type,...data}),host:host(),session:state.session,canAdvance:host()||!watch&&!mine()?.dnf,
     columns:free?['Trickpunkte','Bonus','Punkte']:['Punkte','davon Bonus','Fahrzeit'],meta:modes[mode],
     description:goals[mode]+' Jeder eindeutige Titel bringt 50 Bonuspunkte.',
-    summary:()=>players.every(p=>p.dnf)?{label:'Runde beendet',name:'Kein Sieger',
+    summary:()=>players.length===1&&players[0].swept?{label:'Game Over',name:disasterLabel(true),info:outcome(players[0])}:players.every(p=>p.dnf)?{label:'Runde beendet',name:'Kein Sieger',
       info:players.every(p=>p.noStart)?'Niemand hat die Startmarke erreicht.':'Nicht im Ziel'}:null,
     again:host()&&(()=>send({type:'rematch',round:state.round})),againToLobby:true,
     back:()=>party.back(),
@@ -181,7 +205,7 @@ function tankStatus(p){
 }
 function showControls(p,now){
   const local=p.id===id&&!viewing()&&!p.crash
-  if(!local||p.boost)hintUntil=0
+  if(!local||p.boost&&p.grounded)hintUntil=0
   const gas=local&&controls.gas&&!controls.brake
   $('play').classList.toggle('accelerating',!!gas)
   $('boostKey').classList.toggle('pressed',local&&now<pressUntil)
@@ -280,7 +304,7 @@ function poll(){
       if(gp&&codes.some(c=>c<32?gp.buttons[c]?.pressed:gp.axes[(c-32)>>1]*(c%2?1:-1)>(pad.has(key) ? .35 : .55))){
         held.add(key)
         if(pad.has(key))continue
-        if(context==='motocross'&&Object.hasOwn(actions,key))boostBinding(true)
+        if(context==='motocross'&&Object.hasOwn(actions,key)){boostBinding(true);audio.unlock()}
         else if(!context.endsWith('Menu')||key==='add')press(key)
       }
     }
@@ -289,6 +313,33 @@ function poll(){
   drive()
 }
 
+function pulse(el,frames,duration){
+  if(!globalThis.LANcadeMotion?.matches)el.animate(frames,{duration,easing:'ease-out'})
+}
+// Retain the three visible rows across snapshots so overtakes slide into place.
+function nearby(focusId){
+  const box=$('nearby')
+  const active=sorted().filter(r=>!r.dnf&&r.out==null)
+  box.hidden=active.length<6||globalThis.lcPersonal?.names===false
+  if(box.hidden)return
+  const start=Math.max(0,Math.min(active.length-3,active.findIndex(r=>r.id===focusId)-1))
+  const group=active.slice(start,start+3)
+  for(const row of [...box.children])if(!group.some(r=>r.id===row.dataset.id))row.remove()
+  group.forEach((r,i)=>{
+    let row=[...box.children].find(el=>el.dataset.id===r.id)
+    if(!row){
+      row=node('div')
+      row.dataset.id=r.id
+      row.append(node('b'),node('span'))
+      box.append(row)
+    }
+    row.style.transform='translateY('+i*100+'%)'
+    row.style.setProperty('--team',riderColor(r.id,focusId))
+    row.classList.toggle('focus',r.id===focusId)
+    text(row.firstChild,r.rank)
+    text(row.lastChild,r.name)
+  })
+}
 function ranking(){
   $('rows').replaceChildren(...sorted().map(p=>{
     const row=node('div'),name=node('span',p.name)
@@ -307,6 +358,7 @@ function signal(value,duration=950,crash=false){
   signalUntil=performance.now()+duration
   el.classList.toggle('crash',crash)
   el.hidden=!value
+  if(value)pulse(el,[{scale:'.84',opacity:.25},{scale:'1.06',offset:.55},{scale:'1',opacity:1}],220)
 }
 function warning(p,tunnelApproach){
   if(state.mode==='sudden'&&p.id===id&&!p.started&&!p.dnf&&state.elapsed>=startWindow-3)
@@ -316,17 +368,30 @@ function warning(p,tunnelApproach){
   if(p.grounded&&p.x>water.start-12&&p.x<water.end)return 'Wasser · Wheelie!'
   if(i===2&&p.x<lip)return 'Doppelschanze · Nitro!'
   if(tunnelApproach)return 'Felstunnel · Max. '+tunnelLimit+' km/h'
+  if(state.design==='alpine'&&crevasses.some(g=>ahead(g.lip)||p.x>=g.lip&&p.x<g.end))return gapLabel()+'!'
   if(i===8&&p.x<target.end&&!p.precision)return 'Grün landen · +20 Nitro'
   if(p.snowTime>.35&&p.snowTime<1.15)return 'Bruchgefahr!'
   if(snowballs.some(ahead))return state.design==='alpine'?'Schneeball · Wheelie!':'Felsbrocken · Wheelie!'
   if(iceFields.some(x=>x-13<p.x&&p.x<x+16))return state.design==='alpine'?'Glatteis':'Rutschgefahr!'
-  const front=avalanche(p.elapsed)
-  if(front<900&&p.elapsed>=32&&p.x-front<30&&p.x-front>-5)return state.design==='alpine'?'Lawine!':'Staubwolke!'
   if(ahead(lip)&&springs.includes(lip))return 'Sprungfeder'
   if(Math.abs(gust(p.x,p.elapsed))>1.5&&p.x<lip+35)return gust(p.x,p.elapsed)>0?'Wind →':'Wind ←'
   if(state.cut)return 'Elimination · '+state.cut+' m'
   if(p.x>LENGTH-290)return 'Finale'
   return ''
+}
+function pursuitHud(p){
+  const marker=$('front'),alert=$('danger')
+  const front=state.front==null?null:state.front-p.lap*LENGTH
+  const distance=front==null?Infinity:p.x-front
+  marker.hidden=front==null||front<0&&p.lap>0&&distance>100
+  if(!marker.hidden)marker.style.left=Math.max(0,100*front/LENGTH)+'%'
+  alert.hidden=distance>50
+  if(!alert.hidden){
+    text(alert.firstChild,disasterLabel())
+    text(alert.lastChild,Math.ceil(Math.max(0,distance))+' m')
+    alert.className=distance<=10?'critical':distance<=25?'close':''
+  }
+  audio.disaster(state.pursuit!=='off'?state.design:null,distance)
 }
 function hud(old){
   if(viewing()&&(focus().dnf||focus().out!=null||focus().finish!=null)){
@@ -334,6 +399,7 @@ function hud(old){
     if(next)follow=next.id
   }
   const p=focus(),was=old?.players.find(x=>x.id===p.id)
+  pursuitHud(p)
   const now=performance.now()
   if(crashNotice){
     if(crashNotice.id!==p.id||now>=crashNotice.until)signal('')
@@ -345,7 +411,15 @@ function hud(old){
   $('watch').hidden=!viewing()
   text($('focus'),p.name)
   $('focus').translate=false
-  text($('position'),p.rank+' / '+state.players.length)
+  text($('position'),p.rank)
+  text($('fieldSize'),'/ '+state.players.length)
+  nearby(p.id)
+  if(was&&p.id===lastFocus&&state.phase==='running'){
+    if(p.rank!==was.rank)pulse($('position'),[{filter:'brightness(2)'},{filter:'none'}],280)
+    if(p.tricks>was.tricks)pulse($('points'),[{scale:'1.3',color:'#54ffce'},{scale:'1'}],320)
+    if(p.perfect>was.perfect)pulse($('speed'),[{scale:'1.12',color:'#54ffce'},{scale:'1'}],260)
+    if(boostStarted(p,was))pulse($('telemetry'),[{filter:'brightness(1.9)'},{filter:'none'}],270)
+  }
   const free=state.mode==='freestyle'
   text($('clockLabel'),free?'Restzeit':'Fahrzeit')
   text($('time'),free?Math.ceil(state.remaining)+' s':format(p.finish??p.elapsed))
@@ -356,6 +430,7 @@ function hud(old){
   text($('fuel'),Math.floor(p.nitro))
   $('tank').firstElementChild.style.width=p.nitro+'%'
   $('telemetry').classList.toggle('ready',p.nitro>=30)
+  $('telemetry').classList.toggle('firing',p.boost>0)
   const gas=showControls(p,now)
   text($('points'),p.tricks)
   $('pending').hidden=!free||!p.pending
@@ -368,8 +443,8 @@ function hud(old){
   $('distance').style.width=100*p.x/LENGTH+'%'
   for(const [i,dot] of [...$('dots').children].entries()){
     const r=state.players[i]
-    if(!r)continue
-    dot.hidden=r.dnf||r.out!=null
+    dot.hidden=!r||r.dnf||r.out!=null
+    if(dot.hidden)continue
     dot.style.left=100*r.x/LENGTH+'%'
     dot.style.background=riderColor(r.id,p.id)
     dot.style.zIndex=r.id===p.id?1:0
@@ -416,6 +491,7 @@ function hud(old){
     if(p.feedback==='trick'||p.feedback==='land'){
       if(p.feedback==='trick')audio.cue('trick')
       audio.cue(p.landing==='perfect'?'perfect':'land')
+      if(p.landing==='perfect')audio.cue('turbo')
       const mixed=p.rotations.length>1
       const moves=p.rotations.map(n=>(n<0?'Frontflip':'Backflip')+
         (mixed&&Math.abs(n)===1?'':' ×'+Math.abs(n)))
@@ -428,13 +504,31 @@ function hud(old){
     if(p.feedback==='snow')signal(state.design==='alpine'?'Schneeball!':'Felsbrocken!',650,true)
     if(p.feedback==='break')signal('Eingebrochen!',650,true)
     if(p.feedback==='lap')signal('Runde '+(p.lap+1))
-    if(p.feedback==='crash')crashSignal(p,p.crashCause==='ceiling'?'Tunneldecke getroffen':'Sturz!')
+    if(p.feedback==='crash')crashSignal(p,['ceiling','crevasse'].includes(p.crashCause)?crashTips[p.crashCause][0]:'Sturz!')
     if(p.feedback==='finish')signal('Ziel! · '+format(p.finish),2400)
   }
 }
 let lastFocus
+function beginSweep(rider,duration){
+  sweep={rider,end:performance.now()+duration}
+  signal('')
+  board(false)
+  $('watch').hidden=$('danger').hidden=true
+  $('play').hidden=false
+  $('swept').hidden=false
+  text($('swept').firstElementChild,rider.id===id?'Game Over':rider.name)
+  text($('swept').lastElementChild,disasterLabel(true))
+  audio.engine(null)
+  audio.disaster(state.design,0,true)
+}
+function endSweep(){
+  sweep=null
+  $('swept').hidden=true
+  audio.disaster()
+}
 function receive(next){
   const old=state
+  const watched=old&&racing()?focus()?.id:null
   state=next
   if(old?.design!==next.design)scene.setDesign(next.design,$('landscape'))
   if(old?.design!==next.design||old?.phase!==next.phase)previewRace()
@@ -447,6 +541,7 @@ function receive(next){
   }
   const changed=old?.phase!==next.phase||old.round!==next.round
   if(changed){
+    if(next.phase==='lobby'||old?.round!==next.round)endSweep()
     const launch=old?.phase==='countdown'&&next.phase==='running'
     if(!launch){clear();board(false);signal('');scene.reset();follow=mine()?.id}
     if(!racing())audio.engine(null)
@@ -464,6 +559,15 @@ function receive(next){
     if(racing())$('dots').replaceChildren(...next.players.map(()=>node('i')))
   }
   if(next.phase==='lobby')return menu()
+  const swept=next.players.find(p=>p.id===watched&&p.swept&&!old?.players.find(r=>r.id===p.id)?.swept)
+  if(next.phase==='finished'&&!photoEnd&&next.report.elapsed<0){
+    const last=next.players.find(p=>p.swept&&Math.abs(p.elapsed-next.elapsed)<.001)
+    if(last&&!sweep)beginSweep(swept||last,-next.report.elapsed)
+    if(sweep){$('play').hidden=false;return}
+  }
+  if(next.phase==='running'&&swept)beginSweep(swept,sweepDuration)
+  if(sweep&&next.phase==='running')return
+  if(sweep)endSweep()
   if(next.phase==='finished'){if(!photoEnd)report();return}
   previous=changed?null:old
   received=performance.now()
@@ -474,6 +578,22 @@ function receive(next){
 function draw(now){
   if(stopped)return
   poll()
+  if(sweep){
+    const {rider,end}=sweep
+    if(now<end){
+      const age=1-(end-now)/sweepDuration
+      scene.draw([rider],rider.id,now,rider.elapsed,null,false,false,false,{design:state.design,distance:0,age})
+      requestAnimationFrame(draw)
+      return
+    }
+    endSweep()
+    if(state.phase==='finished'){
+      $('play').hidden=true
+      state.report.elapsed=0
+      report()
+    }
+    else if(racing()){previous=null;hud();lastFocus=focus().id}
+  }
   if(photoEnd){
     if(now>=photoEnd){
       photoEnd=0
@@ -499,7 +619,9 @@ function draw(now){
     }
     const fraction=Math.min(1,Math.max(0,(now-received)/40))
     const riders=state.players.map((p,i)=>interpolateRider(previous?.players[i],p,fraction))
-    scene.draw(riders.filter(r=>!r.dnf&&r.out==null),focus().id,now,state.elapsed,state.cut,false,state.mode==='sudden',!viewing())
+    const p=focus(),front=state.front==null?null:previous?.front==null?state.front:previous.front+(state.front-previous.front)*fraction
+    const threat=front==null?null:{design:state.design,distance:p.x+p.lap*LENGTH-front}
+    scene.draw(riders.filter(r=>!r.dnf&&r.out==null&&r.lap===p.lap),p.id,now,state.elapsed,state.cut,false,state.mode==='sudden',!viewing(),threat)
     if(now>signalUntil)$('signal').hidden=true
   }
   requestAnimationFrame(draw)

@@ -30,6 +30,10 @@ $target = Join-Path $runtime 'LANcade.exe'
 [void][IO.Directory]::CreateDirectory($runtime)
 $staged = Join-Path $runtime ("LANcade-" + [guid]::NewGuid().ToString('N') + ".exe")
 try {
+  if (!(Test-Path "$build\node_modules\sharp\package.json")) {
+    & npm.cmd ci --prefix $build --ignore-scripts --no-audit --no-fund
+    if ($LASTEXITCODE) {throw 'WebP-Werkzeug konnte nicht installiert werden.'}
+  }
   & $NodeExe "$build\package.cjs" $staged
   if ($LASTEXITCODE) {throw 'Fehler beim Paketbau.'}
   $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($staged)

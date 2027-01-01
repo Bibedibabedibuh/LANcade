@@ -19,7 +19,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
   function draw() {
     // People take priority over manual bots. A balancing bot only fills the last odd seat.
     bots = Math.min(bots, CAPACITY - seats.size)
-    return drawTeams([...seats.values()].map(p => ({...profile(p), online: p.ws?.readyState === 1})), random, bots, botName, waiting)
+    return drawTeams([...seats.values()].map(p => ({...profile(p), figure: p.figure, online: p.ws?.readyState === 1})), random, bots, botName, waiting)
   }
   const rows = () => game?.state.players ?? waiting
   const player = id => rows().find(p => !p.bot && p.id === id)
@@ -83,7 +83,14 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const owner = p.id === host.id
     if (msg.type === 'leave') return leave(p)
     if (!game) {
-      if (!owner || msg.round !== round) return
+      if (msg.round !== round) return
+      if (msg.type === 'portrait') {
+        // Zero selects the public profile image. Never accept a URL or another seat.
+        if (!Number.isInteger(msg.index) || msg.index < 0 || msg.index > 12 || msg.index === (p.figure ?? 0)) return
+        player(p.id).figure = p.figure = msg.index
+        return broadcast()
+      }
+      if (!owner) return
       if (msg.type === 'bot') {
         if (msg.action === 'level') {
           const bot = waiting.find(q => q.bot && !q.balance && q.id === msg.id)
@@ -112,10 +119,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     }
     if (!running()) {
       if (owner && !session && msg.type === 'lobby' && msg.round === round) {
-        show.stop()
-        game = null
-        waiting = draw()
-        return publish()
+        return returnToLobby()
       }
       const rider=player(p.id)
       return show.handle(msg, owner, !!rider&&!rider.dnf)
@@ -221,7 +225,13 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     seats.clear()
     viewers.clear()
   }
-  return {
+  function returnToLobby(){
+    show.stop()
+    game = null
+    waiting = draw()
+    publish()
+  }
+  return {returnToLobby,
     debugState:()=>game,
     connect, watch, status, beforeLeave, leave, updateUser, close, presentationDone: show.finished}
 }

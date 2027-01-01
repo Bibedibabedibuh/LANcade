@@ -47,7 +47,7 @@ export const settings={
  gold:['Gold (%)',[50,75,100,125,150,200,300],100,
   'Bestimmt, wie viel Gold Abschüsse und Goldminen einbringen. Nur lebende Helden teilen sich die Beute. 200 % verdoppelt die Erträge. Das Startgold bleibt gleich.'],
  xp:['Erfahrung (%)',[50,75,100,125,150,200,300],100,
-  'Bestimmt die Erfahrung pro besiegtem Gegner. Bei 200 % erhalten lebende Helden doppelt so viele Erfahrungspunkte und steigen schneller auf.'],
+  'Bestimmt die Erfahrung pro besiegtem Gegner. Der Anteil jedes lebenden Helden zählt im Kampf voll, bei Turmwache zur Hälfte. Gold bleibt unverändert.'],
  speed:['Bautempo (%)',[50,75,100,125,150,200,300],100,
   'Gilt für Neubauten, Turm- und Schlossausbau sowie Forschung. Bei 200 % dauert alles halb so lange, bei 50 % doppelt so lange.'],
  gate:['Torregel',['Belagerung','Durchbruch'],0,
@@ -114,6 +114,7 @@ export const buildingCurrency=k=>k>=13?'Stein':'Gold'
 export const buildingFunds=(t,h,k)=>k>=13?t.stone:h.gold
 export const repairCost=20,repairCooldown=90
 export const repairAmount=(t,c)=>Math.min((t.maxHp??c.base)-t.hp,Math.ceil((t.maxHp??c.base)*.05))
+export const supportSpacing=170
 export const support=k=>k>=7&&k<=12
 export const tech=[
  ['Mechanik',200,'Turmstufe 2 → 3 · Giftturm, ab Zitadelle auch Blitzturm'],
@@ -439,7 +440,7 @@ export function blocked(map,t,p,k,builder){
  function conflict(sites){
   for(const b of sites){
    if(b.x===p.x&&b.y===p.y)return 'Bauplatz belegt'
-   if(support(k)&&support(b.k)&&distance(b,p)<170)return 'Unterstützungstürme brauchen 170 Abstand'
+   if(support(k)&&support(b.k)&&distance(b,p)<supportSpacing)return 'Unterstützungstürme brauchen '+supportSpacing+' Abstand'
   }
  }
  const error=conflict(t.buildings)
@@ -452,6 +453,8 @@ export function blocked(map,t,p,k,builder){
  if(occupiedSite(t,p,builder))return 'Einheit auf dem Bauplatz'
  if(map.field)return fieldError(map.field,t,p)
 }
+// Eight simulation seconds, independent of host speed or wall time.
+export const combatXpTicks=80
 // Shift 124 base XP out of the first three levels and spread it across
 // levels 5 to 9. The total to level 10 and the late game stay unchanged.
 export const nextXP=h=>{

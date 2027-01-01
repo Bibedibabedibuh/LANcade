@@ -262,7 +262,7 @@ Alle drei Karten nutzen Kacheln für Boden, Ufer, Wege und Übergänge. Das Spie
 
 Die Burgwache zeigt den gemeinsamen Steinvorrat und eine Vorschau auf bis zu drei kommende Wellen. Achtet auf die Kennzeichnungen für Bosse, Elitegegner und Bonuswellen. Die Inventarplätze werden auf den Heldenstufen 1, 3, 6, 10, 15 und 20 freigeschaltet.
 
-Mit **Umschalt + Mausrad** neigst du die Kamera auf allen drei Karten zwischen 0 und 28 Grad. Das Mausrad allein zoomt. In der Spielhilfe unter **?** kannst du den Regler **Kameraneigung** verwenden. **Draufsicht** setzt ihn auf 0 Grad zurück. Die geneigte Ansicht benötigt WebGL 2. Ohne WebGL 2 bleibt das Spiel in der Draufsicht spielbar. Die Neigung ändert weder die Laufwege noch die Minikarte.
+Mit **Umschalt + Mausrad** neigst du die Kamera auf allen sieben Karten zwischen 0 und 36 Grad. Das Mausrad allein zoomt. In der Spielhilfe unter **?** kannst du den Regler **Kameraneigung** verwenden. **Draufsicht** setzt ihn auf 0 Grad zurück. Die geneigte Ansicht benötigt WebGL 2. Ohne WebGL 2 bleibt das Spiel in der Draufsicht spielbar. Die Neigung ändert weder die Laufwege noch die Minikarte.
 
 Klicke unter **Schlachtfeld** auf die Vorschau, um die Karte zu vergrößern. Pfeile zeigen in der Übersicht die Laufrichtung von den Portalen zum Schloss an. Die sechs Landschaften verwenden dieselben Wege und Bauplätze. Die Zwillingsklamm startet im Frostpass, die anderen Karten im Grünwald. Sobald du selbst eine Landschaft auswählst, bleibt sie beim Kartenwechsel erhalten.
 

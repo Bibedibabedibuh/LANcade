@@ -5,7 +5,7 @@ const path=require('node:path')
 const ready=require('./ready-all.cjs')
 const out=path.resolve(__dirname,'../out/vectorfall')
 require('node:fs').mkdirSync(out,{recursive:true})
-const exe=process.argv[2]&&path.resolve(process.argv[2])
+const exe=process.argv[2]&&!process.argv[2].startsWith('--')&&path.resolve(process.argv[2])
 const server=spawn(exe||process.execPath,exe?['--test']:['app/server.mjs','--test'],{windowsHide:true})
 const url=new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(Error('server timeout')),30000)
@@ -20,7 +20,7 @@ let browser,host
 async function run(){
   const address=await url
   const fullGrid=process.argv.includes('--full-grid')
-  browser=await chromium.launch({channel:'chrome',headless:true,args:fullGrid||process.argv.includes('--finale')?['--enable-gpu','--use-angle=d3d11']:['--enable-unsafe-swiftshader']})
+  browser=await chromium.launch({channel:'chrome',headless:true,args:fullGrid||process.argv.includes('--worlds')||process.argv.includes('--finale')||process.argv.includes('--powers')?['--enable-gpu','--use-angle=d3d11']:['--enable-unsafe-swiftshader']})
   async function player(name,guest=false){
     const p=await browser.newPage({viewport:{width:1366,height:800}})
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
@@ -106,6 +106,104 @@ async function run(){
   await host.locator(card).scrollIntoViewIfNeeded()
   await host.locator(card).screenshot({path:path.join(out,'card.png')})
   const h=await enter(host)
+  if(process.argv.includes('--worlds')){
+    const guest=await player('Mika',true),g=await enter(guest)
+    const {sectors}=await import('../app/public/vectorfall/rules.js')
+    assert.deepEqual(await h.locator('#sector option').allTextContents(),['Zufall',...sectors])
+    assert.ok(await g.locator('#sector').isDisabled())
+    for(let i=0;i<sectors.length;i++){
+      await h.locator('#sector').selectOption(String(i))
+      await g.locator('#sectorPreview[src="'+i+'.webp"]').waitFor({state:'attached'})
+      assert.equal(await g.locator('#sector').inputValue(),String(i))
+      for(const f of [h,g])await f.locator('#sectorPreview').evaluate(img=>img.decode())
+    }
+    await ready(host,guest)
+    await h.locator('#start').click()
+    for(const f of [h,g]){
+      await f.locator('#district').filter({hasText:sectors.at(-1)}).waitFor()
+      await checkScene(f)
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS all sector previews, settings and live start on both clients')
+    return
+  }
+  if(process.argv.includes('--powers')){
+    require('node:fs').mkdirSync(path.join(out,'powers'),{recursive:true})
+    const help=async f=>{
+      await f.locator('[aria-controls="room-page-help"]').click()
+      await f.locator('[data-topic=options]>summary').click()
+      await f.locator('details[data-topic="extra"] summary').click()
+      await f.locator('#vfPowers').waitFor()
+    }
+    await help(h)
+    assert.equal(await h.locator('#vfPowers dt').count(),4)
+    assert(await h.locator('.room-player-keys').isVisible())
+    const colors=await h.locator('.vf-cell-key span').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).color))
+    assert.equal(new Set(colors).size,3)
+    const guest=await player('Mika',true)
+    await guest.locator('button.language:visible').first().click()
+    const g=await enter(guest)
+    await help(g)
+    await h.locator('#vfPowers dt').nth(4).waitFor()
+    assert.match(await g.locator('#vfPowers').innerText(),/Drone.*60 energy/)
+    await h.locator('.room-tab').first().click()
+    for(const mode of ['pure','hard','standard']){
+      await h.locator('#mode').selectOption(mode)
+      await g.locator('.room-mode-row[aria-current][data-mode-key='+mode+']').waitFor()
+      assert.equal(await g.locator('#vfPowers').isVisible(),mode==='standard')
+      assert.equal(await g.locator('.room-action-table tbody tr').count(),0)
+      assert.equal(await g.locator('#vfPowers dt').count(),mode==='standard'?7:0)
+    }
+    await h.locator('[aria-controls="room-page-help"]').click()
+    await h.locator('#vfPowers').waitFor()
+    await h.locator('#vfPowers dt').first().evaluate(el=>el.scrollIntoView({block:'center'}))
+    await shot(host,'powers/help')
+    await h.locator('.room-tab').first().click()
+    await h.locator('#protect').selectOption('30')
+    await ready(host,guest)
+    await h.locator('#start').click()
+    await h.locator('#clock').filter({hasText:/0:0[1-8]/}).waitFor()
+    await h.locator('#powerState').filter({hasText:'Aktiv'}).waitFor()
+    await host.locator('#game iframe').focus()
+    await host.keyboard.press('KeyQ')
+    await h.locator('#purpose').filter({hasText:'Zielspur'}).waitFor()
+    await h.locator('#powerState').filter({hasText:'nötig'}).waitFor()
+    await host.keyboard.press('KeyE')
+    await shot(host,'powers/scanner')
+    await g.locator('#purpose').filter({hasText:'Absorbs'}).waitFor()
+    await host.setViewportSize({width:800,height:450})
+    await h.locator('body').evaluate(async()=>{
+      const pad={axes:[0,0],buttons:[{},{},{},{pressed:true}]}
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]})
+      for(let j=0;j<5;j++)await new Promise(requestAnimationFrame)
+      delete navigator.getGamepads
+    })
+    await h.locator('#ability').filter({hasText:'Overdrive'}).waitFor()
+    assert.match(await h.locator('#controls').textContent(),/Y.*X/)
+    await shot(host,'powers/handheld')
+    await host.keyboard.press('KeyQ')
+    await h.locator('#ability').filter({hasText:'Warp Drive'}).waitFor()
+    await host.keyboard.press('KeyQ')
+    await h.locator('#ability').filter({hasText:'Stabilisator'}).waitFor()
+    await host.keyboard.press('KeyQ')
+    await h.locator('#powerState').filter({hasText:'Startschutz'}).waitFor()
+    for(const [width,height] of [[640,360],[480,320],[390,690],[960,540]]){
+      await host.setViewportSize({width,height})
+      await h.locator('#controls').filter({hasText:'Q'}).waitFor()
+      const overflow=await h.locator('#powerPanel').evaluate(async panel=>{
+        await new Promise(requestAnimationFrame)
+        const left=document.getElementById('energyPanel'),speed=document.getElementById('velocity')
+        const box=x=>x.getBoundingClientRect()
+        return [panel,left,...panel.querySelectorAll('*')].some(x=>x.scrollWidth>x.clientWidth+1&&x.clientWidth>0)||
+          box(left).right>box(speed).left||box(speed).right>box(panel).left
+      })
+      if(width===390)await shot(host,'powers/narrow')
+      assert.ok(!overflow,'Overlap at '+width)
+    }
+    assert.deepEqual(errors,[])
+    console.log('PASS power hints, German host, English guest, mode switch, keyboard, controller and HUD sizes')
+    return
+  }
   if(process.argv.includes('--finale')){
     await h.locator('#add').click()
     await h.locator('#count').filter({hasText:'2 / 12'}).waitFor({state:'attached'})

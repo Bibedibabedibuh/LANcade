@@ -63,6 +63,7 @@ async function measure({photos,movie}){
    if(f.endsWith('/scene.js'))body=body.replace('gl.render(world,cam)','gl.render(world,cam);window.info=gl.info.render')
    return route.fulfill({contentType:'text/javascript',body})
  })
+ await require('./vectorfall-artwork.cjs')(p)
  await p.goto('http://localhost:4417/')
  const {images,results}=await p.evaluate(measure,{photos,movie})
  for(const [key,data] of Object.entries(images))fs.writeFileSync(dir+'/'+key+(movie?'.webp':'.png'),Buffer.from(data,'base64'))

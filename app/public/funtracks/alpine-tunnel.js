@@ -35,8 +35,8 @@ export const uniformFloats=tunnelLightOffset+tunnelLights.length
 // Bake the fixed tubes into a single 16 x 16 tile atlas. Dynamic objects
 // still use the same light positions in the shader. Each chart samples
 // the actual two triangles, including the turns and the uphill grade.
-export function tunnelBake(pages,vertices){
-  const rgba=new Uint8Array(256*256*4)
+export function tunnelBake(pages,vertices,baked){
+  const rgba=baked?baked():new Uint8Array(256*256*4)
   const layer=pages.push(rgba)-1
   let tile=0
   return function bake(i){
@@ -49,6 +49,7 @@ export function tunnelBake(pages,vertices){
       vertices[first+j*12+6]=layer+(dx+.5+s*15)/256
       vertices[first+j*12+7]=(dy+.5+t*15)/256
     }
+    if(baked)return
     const eye=position(main[i],0,70,main[i].len*.5)
     function normal(p,q){
       const [x,y,z]=p.map((v,j)=>v-a[j]),[u,v,w]=q.map((v,j)=>v-a[j])

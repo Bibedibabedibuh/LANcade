@@ -5,8 +5,9 @@ import {personalPreview} from './personal-preview.js'
 // remain subject to the game's ownership, availability and server replies.
 const nativeFields={
   aimgott:{speed:2.5,padSpeed:2.5},
-  brickstorm:{genre:'tetris',track:0},
-  bugbusters:{shell:'prism',ghost:true},
+  brickstorm:{track:-4},
+  panic:{track:'random'},
+  bugbusters:{shell:'prism',ghost:true,track:'random'},
   cableclash:{cableStyle:'classic',plugStyle:'rj45',highlight:'normal',nameTags:'own',gridStyle:'subtle'},
   kart95:{graphics:'deluxe',automatic:false},
   triggerfriends:{gore:1,mouseAim:1,sensitivity:100,missionHelp:1},
@@ -240,7 +241,9 @@ export function personalSettings({id,party,personal,make,t}){
         show()
         el.addEventListener('input',show)
       }
-      const prev=saved.fields?.[name]??(!migrate&&!['aimgott','cableclash'].includes(id)?initial:undefined)
+      let prev=saved.fields?.[name]??(!migrate&&!['aimgott','cableclash'].includes(id)?initial:undefined)
+      // Removed tracks must not inherit another profile's current selection.
+      if(id==='brickstorm'&&name==='track'&&prev!==undefined&&![...el.options].some(o=>o.value===String(prev)))prev=initial
       if(prev!==undefined&&read(el)!==prev)apply(el,prev)
       el.addEventListener(el.tagName==='BUTTON'?'click':'input',()=>queueMicrotask(save),{signal:stop.signal})
       el.addEventListener('change',save,{signal:stop.signal})

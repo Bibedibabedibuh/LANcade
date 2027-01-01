@@ -17,6 +17,7 @@ test('Pixel Plague • desktop and handheld resolution, previews and live miniat
   await page.route('http://pixel.test/**',route=>{
    const file=new URL(route.request().url()).pathname.slice(1)
    if(!file)return route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="de"><body style="margin:0"><canvas id="field"></canvas></body></html>'})
+   if(file==='bot-label.js')return route.fulfill({path:path.resolve(__dirname,'../app/public/bot-label.js'),contentType:'text/javascript'})
    if(!/^[a-z]+\.js$/.test(file))return route.abort()
    return route.fulfill({path:path.resolve(__dirname,'../app/public/bugbusters',file),contentType:'text/javascript'})
   })

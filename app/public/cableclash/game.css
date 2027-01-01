@@ -99,6 +99,8 @@ aside header{justify-content:space-between}
 #table{position:absolute;inset:0 auto 0 50%;transform:translateX(-50%);margin:auto;width:min(430px,90%);height:fit-content;max-height:98%;background:#070e20f5;border:1px solid #6987a5;overflow:auto;padding:12px;border-radius:12px;touch-action:pan-y}
 .row{display:flex;align-items:center;gap:12px;padding:4px 8px;font-size:16px}
 .row.mine{color:var(--signal);background:#184048}
+.row.out{opacity:.68}
+#game[data-mode=lms] #points{color:var(--signal)}
 .position,.score,.cableLength{font-variant-numeric:tabular-nums;font-weight:800;text-align:right}
 .cableLength{color:#a6d9fc}
 #table .cableLength small{margin-right:.4em;font-weight:600}
@@ -236,12 +238,12 @@ aside header{justify-content:space-between}
 body.lc-pre[data-ui=cableclash] #menu #intro{justify-content:safe center;overflow:visible}
 body.lc-pre[data-ui=cableclash] #menu aside{gap:10px;height:auto;min-height:0}
 #menu .instructions p{padding:9px 0;font-size:clamp(14px,1vw,17px)}
-.instructions details{border-top:1px solid #40536b;padding-block:7px;font-size:14px;color:#c0cee6}
-.instructions summary{font-weight:700;color:white;cursor:pointer}
-.instructions details div>span{display:flex;align-items:center;gap:6px;margin-top:5px}
-.instructions details canvas{width:28px;height:28px;flex:none}
-.instructions details strong{min-width:100px;font-size:14px}
-#eventHelp strong{min-width:118px;color:var(--lc-gold)}
+:is(#powerHelp,#eventHelp) summary{font-weight:700;color:white;cursor:pointer}
+:is(#powerHelp,#eventHelp) div>span{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 8px;padding:8px 0;border-bottom:1px solid #40536b}
+#powerHelp canvas{width:28px;height:28px;grid-row:span 2}
+#powerHelp strong,#powerHelp div>span>span{grid-column:2}
+#eventHelp strong,#eventHelp div>span>span{grid-column:1/-1}
+#eventHelp strong{color:var(--lc-gold)}
 #game.final #time{color:#ffdc71;border-color:#ff9a42}
 #game.final #grid{animation:finale .8s ease-in-out infinite alternate}
 #game.reduced #grid{animation:none}

@@ -37,7 +37,7 @@ async function run(){
     })
   }
   listen(host)
-  if(mode==='edge-en')await host.addInitScript(()=>localStorage.setItem('lancade.language','en'))
+  if(mode==='edge-en'||mode==='massTurns')await host.addInitScript(()=>localStorage.setItem('lancade.language','en'))
   await host.addInitScript(()=>{
     if(navigator.userAgent.includes('LANcadeHandheld/1'))return
     window.mockButtons=[]
@@ -741,7 +741,7 @@ async function run(){
     return
   }
   let guest,phone
-  if(mode==='session'||mode==='phone'){
+  if(mode==='session'||mode==='phone'||mode==='turns'||mode==='massTurns'){
     guest=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1})
     listen(guest)
     await guest.goto(invite);await guest.fill('#nick','Mika');await guest.click('#saveName')
@@ -761,7 +761,80 @@ async function run(){
   await h.locator('#setup').waitFor()
   assert.equal(await host.locator('#roomTitle').textContent(),'Tank Tantrum')
   assert.equal(await h.locator('#setup h1').textContent(),'TANK TANTRUM')
-  assert.equal(await h.locator('title').textContent(),'Tank Tantrum · Kesselcup')
+  assert.equal(await h.locator('title').textContent(),mode==='massTurns'?'Tank Tantrum · Boiler Cup':'Tank Tantrum · Kesselcup')
+  if(mode==='turns'||mode==='massTurns'){
+    const change=async(key,value)=>{
+      await h.locator('#'+key).selectOption(String(value))
+      await until(()=>state.settings[key]===value)
+      await phone.locator('#'+key+':disabled option[value="'+value+'"]:checked').waitFor({state:'attached'})
+    }
+    assert.equal(state.settings.combat,0)
+    await change('combat',1)
+    await h.locator('#turnPreset').waitFor()
+    await snap('lobby')
+    for(const [preset,shots,time] of [[2,1,10],[0,1,20],[1,2,20]]){
+      await h.locator('#turnPreset').selectOption(String(preset))
+      await until(()=>state.settings.turnTime===time&&state.settings.turnShots===shots)
+      await phone.locator('#turnPreset option[value="'+preset+'"]:checked').waitFor({state:'attached'})
+    }
+    await change('turnTime',15)
+    await change('turnEscape',1)
+    await change('turnTime',20)
+    await snap('rules')
+    if(mode==='massTurns'){
+      await h.locator('#room-page-2').scrollIntoViewIfNeeded()
+      await h.locator('#fill').click()
+      await until(()=>state.players.length===12)
+    }
+    await readyAll(browser)
+    await h.locator('#start:enabled').click()
+    await until(()=>state?.turn?.stage==='aim')
+    if(mode==='massTurns'){
+      await snap('twelve')
+      await snap('small',guest)
+      await guest.setViewportSize({width:390,height:844})
+      await snap('portrait',guest)
+      assert.equal(await phone.locator('#turnOrder span').count(),12)
+      assert.deepEqual(errors,[])
+      return
+    }
+    const first=state.turn.slot,active=first?guest:host,waiting=first?host:guest
+    const aim=active.frameLocator('iframe'),next=waiting.frameLocator('iframe')
+    await aim.locator('#pass').waitFor()
+    assert.equal(await next.locator('#pass').isVisible(),false)
+    const other=state.players[1-first],goal=other.angle,power=other.power
+    const prepare=waiting.frames().find(f=>f.url().includes('/rohrkrepierer/'))
+    await next.locator('#planView').click()
+    await next.locator('#planView').filter({hasText:/Zuschauen|Follow/}).waitFor()
+    await prepare.evaluate(()=>window.focus())
+    await waiting.keyboard.press('Digit5')
+    await next.locator('#reticle').waitFor()
+    await waiting.keyboard.press('Digit3')
+    await next.locator('#reticle').waitFor({state:'hidden'})
+    await waiting.keyboard.down('KeyW');await sleep(330);await waiting.keyboard.up('KeyW')
+    await waiting.keyboard.press('KeyJ')
+    await sleep(150)
+    assert.equal(state.players[1-first].weapon,0)
+    assert.equal(state.players[1-first].power,power)
+    assert.equal(state.players[1-first].angle,goal)
+    await snap('play')
+    await snap('mobile',guest)
+    await aim.locator('#field').evaluate(()=>window.focus())
+    await active.keyboard.press('KeyJ')
+    await until(()=>state.turn.stage==='resolve')
+    await until(()=>state.turn.stage==='aim'&&state.turn.shots===1)
+    assert.equal(state.turn.slot,first)
+    await active.keyboard.press('KeyJ')
+    await until(()=>state.turn.stage==='escape')
+    await until(()=>state.turn.slot===1-first&&state.turn.stage==='aim')
+    await until(()=>state.players[1-first].weapon===2&&state.players[1-first].power>power)
+    const token=state.turn.id
+    await next.locator('#pass').click()
+    await until(()=>state.turn.id>token)
+    assert.deepEqual(errors,[])
+    console.log('OK · Turn presets, host/guest, private plan, Chaos, retreat and pass')
+    return
+  }
   if(mode==='check'){
     await h.locator('#variant').selectOption('2')
     await h.locator('#room-page-2').scrollIntoViewIfNeeded()

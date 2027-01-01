@@ -16,7 +16,7 @@ Die Auswahl zeigt ausschließlich die installierten Pakete. Die bisherigen LANca
 
 Der Host stellt drei optionale PNG-Dateien aus `kart95-packs` bereit. Alle lassen sich unabhängig von Classic und Horizons nutzen. Ohne die Dateien bleiben die Grundauswahl und die bisherigen Itemgrafiken verfügbar.
 
-- `guest-drivers.png` enthält Bomberman (CC-F8, Allround), Kirby (MR-F8, leicht), M. Bison und Blanka (HS-F2 und HS-F3, schwer), Chun-Li (HS-F4, wendig), Ryu und Ken (HS-F5 und HS-F8, Allround). Je Figur gibt es 20 Blickrichtungen aus elf gespeicherten Ansichten. Die schwarze Kontur um Kirby entsteht beim Zeichnen. Ken ist eine Variante von Ryu und teilt sein Fahrprofil. Mit `node build/kart95-guests.mjs C:/Temp/SMK-HACKS` lässt sich das Blatt aus den drei lokalen Dateien neu erzeugen.
+- `guest-drivers.png` enthält Bomberman (CC-F8, Allround), Kirby (MR-F8, leicht), M. Bison und Blanka (HS-F2 und HS-F3, schwer), Chun-Li (HS-F4, wendig), Ryu und Ken (HS-F5 und HS-F8, Allround). Je Figur gibt es 20 Blickrichtungen aus elf gespeicherten Ansichten. Die schwarze Kontur um Kirby entsteht beim Zeichnen. Ken ist eine Variante von Ryu und teilt sein Fahrprofil. Mit `node build/kart95-guests.mjs "<ROM-Ordner>"` lässt sich das Blatt aus den drei lokalen Dateien neu erzeugen.
 - `catalog-drivers.png` enthält die 34 gemerkten Fahrserien, Baby Mario aus dem Einzelblatt von Baby Luigi und den Original-Yoshi in vier Farben. Jeder der 39 Streifen enthält 20 Richtungen zu je 40 × 40 Pixeln. Die zusätzliche Höhe bietet Platz für Frisuren und Kopfbedeckungen. Die Radunterkante und der Maßstab bleiben mit den 32-Pixel-Karts kompatibel.
 - `items-smw.png` ist das bereitgestellte Spritesheet von Striker212 (663 × 267 Pixel). Die vier Dreier-Items, Blooper, Goldpilz, Stachi-Panzer, Kugelwilli, Bumerang und Super-Hupe verwenden die Symbole im Inventar und im HUD. Einzelne Geschosse behalten ihre Fahrbahngrafiken.
 
@@ -52,7 +52,7 @@ Alle drei Stufen erhöhen das Tempolimit um zehn Prozent. Ein Pilz hat Vorrang. 
 Die Messung verwendet die unveränderte US-ROM (CRC32 `cd80db86`) im [Snes9x-Libretro-Kern](https://docs.libretro.com/library/snes9x/) 1.63 af870e0. Für die Wiederholung liegt die DLL unter `out/kart95-snes/snes9x_libretro.dll`. Im Projektstamm ausführen, nachdem Classic installiert wurde.
 
 ```powershell
-python build/kart95-snes.py "C:\Temp\SMK\Super Mario Kart (USA).sfc"
+python build/kart95-snes.py "Privatarchiv\Quellen\SMK\Super Mario Kart (USA).sfc"
 node tests/kart95-replay.mjs
 ```
 
@@ -93,7 +93,7 @@ Die [US-Recompilation von mpolizel](https://github.com/mpolizel/SMKSNESRecomp) e
 Die lokale Prüfung mit Version 0.2.3 lässt sich mit [kart95-recomp.ps1](../build/kart95-recomp.ps1) wiederholen. Die Namen der Routinen sind eigene Arbeitsbezeichnungen. Die Ausgangskonfiguration benennt nur Reset und NMI. Das Skript ergänzt 16 Einstiegspunkte in einer Arbeitskopie. 15 erzeugen C-Funktionskörper. Für `UseGhost` bei `$80:E954` meldet das Werkzeug `unproven_callee_exit` und schaltet auf den Interpreter um. Die Ausgabe bleibt lokal in `out/kart95-recomp/src/gen`. Die Windows-App benötigt sie nicht.
 
 ```powershell
-./build/kart95-recomp.ps1 -Setup 'C:/Temp/SMK/RECOMP/supermariokart-0.2.3-windows-x64' -Rom 'C:/Temp/SMK/Super Mario Kart (USA).sfc'
+./build/kart95-recomp.ps1 -Setup 'Privatarchiv/Quellen/SMK/RECOMP/supermariokart-0.2.3-windows-x64' -Rom 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc'
 ```
 
 | HiROM-Adresse | Geprüfte Funktion |
@@ -106,7 +106,7 @@ Die lokale Prüfung mit Version 0.2.3 lässt sich mit [kart95-recomp.ps1](../bui
 | `$81:B73D`, `$81:B698`, `$81:B387` | Einsammeln, Ziehung und Anzeige. Der Zähler startet bei 193. Der Tastendruck verkürzt den Suchlauf. Nach dem passenden Symbol folgen 64 Schritte Blinken. |
 | `$80:E9CB` und `$80:EA3B` | Münz-, Stern- und Blitzaktivierung. Die übernommenen Anfangszähler werden in LANcade mit 60 Schritten pro Sekunde abgebaut. |
 
-Der [Regelimport](../build/kart95-rules.mjs) erzeugt [rules.js](../app/public/kart95/rules.js) aus denselben geprüften Eingaben wie der Streckenimport. Für einen erneuten Import aus dem Projektstamm genügt `node build/kart95-rules.mjs "C:/Temp/SMK/Super Mario Kart (USA).sfc" "C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps"`. Zum Spielen ist dieser Schritt nicht nötig.
+Der [Regelimport](../build/kart95-rules.mjs) erzeugt [rules.js](../app/public/kart95/rules.js) aus denselben geprüften Eingaben wie der Streckenimport. Für einen erneuten Import aus dem Projektstamm genügt `node build/kart95-rules.mjs "Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc" "Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps"`. Zum Spielen ist dieser Schritt nicht nötig.
 
 - **Fahrer** — Die Tabellen ab Dateioffset `0x18000` enthalten die acht Geschwindigkeiten, Zeiger auf 16 Beschleunigungswerte pro Profil und sechs Geländegrenzen. Die Ladefunktion bei `0x1F01F` zieht für 50 cc 128 Einheiten ab und addiert für 150 cc 160. Die Zuordnung wurde an den Befehlen der gelieferten US-Datei geprüft. Die [Adressübersicht von Epic Edit](https://epicedit.stifu.fr/smk_doc/pack3.htm) hilft beim Auffinden der Tabellen. LANcade rechnet die Werte auf seine Streckenmaße und 60 Schritte je Sekunde um. Die Umsetzung von Lenkung, Schlupf und Beschleunigung wird mit SNES-Messfahrten geprüft. 200 cc ergänzt die drei Originalklassen.
 - **Items** — `0x18B73` ordnet die 20 internen Kartennummern den Verteilungen zu. Die Zeiger bei `0x1B471` und `0x1B481` trennen Grand Prix und Match Race. Die Auswahl ab `0x1B698` vergleicht eine Zahl von 0 bis 31 mit aufeinanderfolgenden Schwellen. Der Import zählt die 32 möglichen Ergebnisse jeder Reihe für Classic und Horizons getrennt. Zur Gegenprobe dienen die [Häufigkeiten im Original](https://gamefaqs.gamespot.com/snes/588738-super-mario-kart/faqs/78534) und die [Beschreibung der Gegenstände](https://www.mariowiki.com/Super_Mario_Kart#Items).
@@ -138,9 +138,9 @@ Der [Offline-Renderer](../build/kart95-apu.c) führt das Soundprogramm der berei
 
 ```powershell
 python -m pip install --target out/kart-audio-tools --only-binary=:all: ziglang==0.13.0 imageio-ffmpeg==0.6.0
-$src='C:/Temp/SMK/RECOMP/supermariokart-0.2.3-windows-x64/snesrecomp/runner/src/snes'
+$src='Privatarchiv/Quellen/SMK/RECOMP/supermariokart-0.2.3-windows-x64/snesrecomp/runner/src/snes'
 & ./out/kart-audio-tools/ziglang/zig.exe cc -O3 -I $src build/kart95-apu.c "$src/apu.c" "$src/spc.c" "$src/dsp.c" "$src/dsp_shadow.c" "$src/dsp_clock.c" "$src/audio_shadow.c" -o out/kart-audio-tools/apu.exe
-node build/kart95-sound.mjs 'C:/Temp/SMK/Super Mario Kart (USA).sfc' 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+node build/kart95-sound.mjs 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 ```
 
 ### Import aus den zwei bereitgestellten Dateien
@@ -152,14 +152,14 @@ Der Import verwendet die Audiocaches unter `out/kart-audio-tools/classic` und `o
 Für die Ergebnisgrafik erzeugt `--finish` pro Paket einen Zeichensatz aus dem Videospeicher. Dazu auf einer Erstinstallation zuerst beide Pakete mit dem Importbefehl unten erstellen, damit der Eingabeplan die Streckendaten laden kann. Danach die [Zielmessung](Super-Kart-95-Messfahrten.md#r05--ausrollen-und-ergebnis-im-zeitfahren) vorbereiten und den Import wiederholen. Wer schon Audiocaches mit 49 Dateien hat, kann die Effekte und die Zielmusik mit `node build/kart95-sound.mjs $rom $patch --effects` aktualisieren.
 
 ```powershell
-python build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --navigation
-python build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --navigation --patch 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
-python build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --fish
-python build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --fish --patch 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
-python build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --hazards
-python build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --hazards --patch 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
-$rom = 'C:/Temp/SMK/Super Mario Kart (USA).sfc'
-$patch = 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+python build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --navigation
+python build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --navigation --patch 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+python build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --fish
+python build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --fish --patch 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+python build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --hazards
+python build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --hazards --patch 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+$rom = 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc'
+$patch = 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 node build/kart95-import.mjs $rom $patch
 node tests/kart95-clock.mjs --plan
 python build/kart95-snes.py $rom --finish

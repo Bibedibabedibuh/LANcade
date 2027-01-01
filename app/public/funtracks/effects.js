@@ -59,7 +59,7 @@ export function raceEffects(track,weather=0,offset=0,palette,course=track){
     function explode(x,y,z,native=false,own=false){
       const k=slot*40
       blast=Math.max(blast,1-Math.hypot(p[k+1]-x,p[k+3]-z)/950)
-      flash(x,y+39,z,time,.495,420,2.9,'burst')
+      flash(x,y+39,z,time,.88,420,2.6,'burst')
       const amount=reduced?.matches?8:native?26:36
       for(let j=0;j<amount;j++){
         const a=random()*Math.PI*2,v=random()*208
@@ -245,7 +245,8 @@ export function raceEffects(track,weather=0,offset=0,palette,course=track){
     }
     for(const f of flashes){
       if(!f.restore&&!f.burst)continue
-      const t=(time-f.time)/f.life
+      // The shock ring dissipates before the light from the burning debris.
+      const t=(time-f.time)/(f.burst ? .495 : f.life)
       if(t<0||t>=1||reduced?.matches)continue
       const radius=f.restore?58-17*t:172*(1-(1-t)**3)
       const alpha=f.restore?Math.sin(t*Math.PI):Math.max(0,1-t*2)
@@ -386,8 +387,18 @@ export function raceEffects(track,weather=0,offset=0,palette,course=track){
       flashes[keep++]=f
       if(age<0)continue
       const d=(x-f.x)**2+(y-f.y)**2+(z-f.z)**2
-      const power=f.power*(f.restore?Math.sin(age*Math.PI):(1-age)**2)
-      if(d<1800**2)visible.push({...f,power,priority:power*f.radius/(d+10000)})
+      if(d>=1800**2)continue
+      let power=f.power*(f.restore?Math.sin(age*Math.PI):(1-age)**2)
+      if(f.burst){
+        // One slot per explosion. The white-hot core cools into rising amber
+        // light, independent of the camera and of the driver's respawn.
+        const night=u[19],core=Math.max(0,1-age*6)**2
+        const rise=1-(1-age)**3
+        const radius=f.radius+night*120+rise*65
+        power*=reduced?.matches ? .64 : 1+.68*night+.55*core
+        visible.push({...f,y:f.y+rise*42,radius,power,priority:power*radius/(d+10000),
+          green:.52-.28*age+.30*core,blue:.085*(1-age)+.37*core,haze:reduced?.matches?0:68+rise*44})
+      }else visible.push({...f,power,priority:power*f.radius/(d+10000)})
     }
     flashes.length=keep
     visible.sort((a,b)=>b.priority-a.priority)
@@ -395,7 +406,9 @@ export function raceEffects(track,weather=0,offset=0,palette,course=track){
     for(let i=0;i<Math.min(8,visible.length);i++){
       const f=visible[i]
       const cool=f.restore||f.pickup
-      u.set([f.x,f.y,f.z,f.radius,f.power*(cool?.15:1),f.power*(cool?.8:f.bolt?1.17:f.life>.5 ? .47 : .74),f.power*(cool?1.3:f.bolt?1.63:.14),0],288+8*i)
+      const green=f.green??(cool ? .8 : f.bolt ? 1.17 : .74)
+      const blue=f.blue??(cool ? 1.3 : f.bolt ? 1.63 : .14)
+      u.set([f.x,f.y,f.z,f.radius,f.power*(cool ? .15 : 1),f.power*green,f.power*blue,f.haze??0],288+8*i)
     }
   }
   return {tick,build,lights,setPuddleColor,get markCount(){return marks.length}}

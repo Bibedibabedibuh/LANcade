@@ -41,7 +41,7 @@
       <p><b>02</b><span><strong>Glieder sammeln</strong>
         <span class="loot"><span><canvas width="44" height="44"></canvas>Chip +1</span><span><canvas width="44" height="44"></canvas>Kabelrolle +2</span><span><canvas width="44" height="44"></canvas>Goldstecker +3</span></span>
       </span></p>
-      <p><b>03</b><span><strong>Wiedereinstieg</strong><br><span id="returnInfo" translate="no"></span> Nach dem Wiedereinstieg bist du 1,5 s geschützt. Deine Sammelsumme bleibt erhalten.</span></p>
+      <p><b>03</b><span><strong>Wiedereinstieg</strong><br><span id="returnInfo" translate="no"></span> <span id="returnShield">Nach dem Wiedereinstieg bist du 1,5 s geschützt. Deine Sammelsumme bleibt erhalten.</span></span></p>
       <p id="arenaHelp" hidden><b>04</b><span><strong>Spielfeld</strong>
         <span id="wrapHelp">Nur Doppelpfeile öffnen den Rand. Du kommst genau gegenüber wieder heraus.</span>
         <span id="tunnelsHelp">Drei Wormhole-Paare verbinden gleichfarbige Öffnungen. Bei Gegenverkehr crashen beide.</span>
@@ -57,11 +57,13 @@
       <h3 id="parameterTitle">Parameter</h3>
       <div id="parameterFields">
         <label>Dauer<select id="duration"><option value="60">60 s</option><option value="90">90 s</option><option value="120" selected>120 s</option><option value="180">180 s</option></select></label>
+        <label hidden>Leben pro Spieler<select id="lives"><option value="1">1</option><option value="3" selected>3</option><option value="5">5</option></select></label>
         <label>Tempo<select id="speed"><option value="0">Gemütlich</option><option value="1" selected>Normal</option><option value="2">Schnell</option></select></label>
         <label class="winCondition">Siegbedingung<select id="mode">
           <option value="length">Endlänge</option>
           <option value="collected">Gesammelt</option>
           <option value="combined">Kombination</option>
+          <option value="lms">Last Cable Working (LMS)</option>
         </select></label>
       </div>
     </section>
@@ -90,7 +92,7 @@
       <div id="eventBox" hidden><strong id="eventName"></strong><small id="eventText"></small></div>
       <div id="turns" role="img" hidden><i hidden></i><i hidden></i><i hidden></i></div>
       <b id="time">02:00</b>
-      <button id="rank"><small>Platz</small><b id="place"></b><small>Punkte</small><b id="points"></b></button>
+      <button id="rank"><small>Platz</small><b id="place"></b><small id="scoreLabel">Punkte</small><b id="points"></b></button>
     </header>
     <div id="board"><canvas id="grid" aria-label="Patchfeld"></canvas>
       <div id="countdown" hidden></div>
@@ -130,7 +132,7 @@
   <section id="highscores" aria-label="Live-Rangliste">
     <header>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5c0 5-2 8-6 8S6 13 6 8zM6 5H2c0 5 1 7 5 7m11-7h4c0 5-1 7-5 7M12 16v5m-5 0h10"/></svg>
-      <h2>Highscores</h2><small>Länge</small><small>Punkte</small>
+      <h2>Highscores</h2><small>Länge</small><small id="scoreColumn">Punkte</small>
     </header>
     <ol id="scoreRows"></ol>
   </section>

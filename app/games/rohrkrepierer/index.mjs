@@ -4,13 +4,14 @@ import {roundAwards} from './awards.mjs'
 import {HZ,lead,TEAMS} from '../../public/rohrkrepierer/rules.js'
 import {rotation,teamPlan} from './lineup.mjs'
 import {match,tick,input,result} from './engine.mjs'
+import {defaults,changeRules} from '../../public/rohrkrepierer/turn-settings.js'
 
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar,profileColor})=>({id,name,avatar,profileColor})
 export function createGame({host,session=false,broadcastView,onChange,beforeStart,onStart,onResult,clock=()=>performance.now()}){
   const show=new Presentation(session),clients=new Map([[host.id,seat(host)]]),bots=[]
   const botName = createBotNames(() => clients.values(), () => bots)
-  const settings={map:0,duration:180,wind:5,bounty:2,mode:0,teams:2,tiebreak:0}
+  const settings={map:0,duration:180,wind:5,bounty:2,mode:0,teams:2,tiebreak:0,...defaults}
   const rotate=rotation()
   let composition,revision=0,confirmed=-1
   function preview(roster=lineup().filter(p=>p.online)){
@@ -49,7 +50,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     if(game){
       state.wanted=lead(players,game.bounty).wanted
       const {last,sudden,spinAt,roulette,nextRoll}=game
-      Object.assign(state,{last,sudden,spinAt,roulette,nextRoll})
+      Object.assign(state,{last,sudden,spinAt,roulette,nextRoll,turn:game.turn})
       const {tick,end,wind,rev,foam,shots,packs,zones,squads,events,L}=game
       Object.assign(state,{tick,end,wind,rev,foam,shots,packs,zones,squads,events,L,base:version,changes,columns:full?game.columns:undefined})
       if(full)fullAt=tick
@@ -79,8 +80,12 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   }
   function advance(){
     if(!game||game.done)return
-    const goal=Math.floor((clock()-epoch)*HZ/1000)
-    while(!game.done&&game.tick<goal)tick(game)
+    const now=clock()
+    while(!game.done&&game.tick<Math.floor((now-epoch)*HZ/1000)){
+      // Extend the match clock equally for all peers during impact slow motion.
+      if(game.turn?.slowUntil>game.tick)epoch+=1000/HZ
+      tick(game)
+    }
     if(!game.done)return
     for(const p of game.players)if(!p.online&&p.bot==null)p.dnf=true
     const awards=roundAwards(game.players,game.seed)
@@ -113,9 +118,11 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       return publish()
     }
     if(!game&&msg.type==='settings'){
+      changeRules(settings,msg)
       for(const [k,allowed] of Object.entries({map:[0,1,2],duration:[120,180,240,300],wind:[0,2,5,8],
         bounty:[0,1,2],mode:[0,1,2,3],teams:[2,3,4],tiebreak:[0,1]}))
         if(allowed.includes(msg[k]))settings[k]=msg[k]
+      if(settings.combat&&settings.turnWind&&!settings.wind)settings.wind=5
       publish()
     }
     if(msg.type==='start'&&(!game||game.done&&!session)&&msg.round===round){
@@ -124,10 +131,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       return beforeStart?beforeStart(ws,run):run()
     }
     if(msg.type==='lobby'&&game?.done&&!session){
-      game=null
-      show.stop()
-      trim()
-      publish()
+      return returnToLobby()
     }
     if(msg.type!=='bot'||game)return
     const i=bots.findIndex(b=>b.id===msg.id)
@@ -213,7 +217,13 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     for(const c of clients.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
     clients.clear()
   }
-  return {
+  function returnToLobby(){
+    game=null
+    show.stop()
+    trim()
+    publish()
+  }
+  return {returnToLobby,
     debugState:()=>game,
     status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
 }

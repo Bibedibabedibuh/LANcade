@@ -1,5 +1,5 @@
 import {crashHold} from './descent.js'
-import {BLOCK,FORK_LOCK,courseTime,flight,fall,sideGate,action} from './rules.js'
+import {driving,BLOCK,FORK_LOCK,courseTime,flight,fall,sideGate,action} from './rules.js'
 import {inside} from './scenery.js'
 
 export const views=['CHASE','LOW CHASE','SIDE','FRONT','TRACKSIDE','AERIAL','COCKPIT','ORBIT']
@@ -21,7 +21,7 @@ export function headline(p,t,track){
     if(action(gate.k)==='J')return 'jump'
   }
   if(p.air)return 'jump'
-  if(p.pad>0&&t-p.padAt<42)return 'boost'
+  if(driving(p,t)||p.pad>0&&t-p.padAt<42)return 'boost'
   if(p.threat&&p.threat.at-t<50)return 'critical'
   return 'field'
 }

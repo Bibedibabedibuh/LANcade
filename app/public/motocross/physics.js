@@ -2,9 +2,8 @@
 // radians. Positive y is up. A positive rotation lifts the front wheel.
 export const HZ=60, WHEELBASE=1.5, RADIUS=.36
 const dt=1/HZ, turn=2*Math.PI, gravity=20, maxSpin=8.5
-// Keep the level boost at 1.35 s of normal thrust. A near-vertical
-// ignition early in a jump can buy time for one more rotation.
-const airImpulseX=3.4, airImpulseY=8
+// Sample pitch on each ignition. Limit the climb when chaining impulses.
+const airImpulseX=5.2, airImpulseY=11, boostTime=1.35, repeatDelay=.18
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
 const smooth=t=>t*t*(3-2*t)
 export const sector=90
@@ -35,6 +34,11 @@ export const ramps=course.map(([run,len],i)=>({x:i*sector+run,end:i*sector+run+l
 export const water={start:69,end:84}
 export const secondRamp={x:232,end:242,height:2.6}
 export const jumps=[...ramps,secondRamp].sort((a,b)=>a.x-b.x)
+export const crevasses=[[0,11,18],[7,1,16],[13,1,17]].map(([i,a,b])=>{
+  const lip=ramps[i].end
+  return {lip,start:lip+a,end:lip+b}
+})
+export const inCrevasse=x=>crevasses.some(gap=>between(x,gap))
 export const tunnel={start:400,end:416,roof:5.35}
 export const target={start:780,end:787,margin:4,reward:20}
 export const between=(x,zone)=>x>=zone.start&&x<zone.end
@@ -80,7 +84,22 @@ export const deepSnow=[2,5,8,11].map(i=>i*sector+79)
 export const snowballs=[4,10].map(i=>i*sector+75)
 export const iceFields=[3,9].map(i=>i*sector+66)
 export const springs=[6,12].map(i=>ramps[i].end)
-export const avalanche=t=>Math.min(900,630+Math.max(0,t-34)*18)
+// Unwrapped metres, including extra Freestyle laps. Everyone races the same
+// front, independent of input, camera, respawns or network update frequency.
+export const pursuitLevels=['off','normal','extreme']
+export const sweepDuration=1800
+const stages=[[0,40],[420,48],[840,54],[1100,60],[Infinity,65]]
+export function pursuitFront(seconds,level){
+  if(level==='off'||seconds<5)return null
+  let distance=-45,time=(seconds-5)*(level==='extreme'?1.35:1)
+  for(const [end,kmh] of stages){
+    const speed=kmh/3.6
+    const duration=(end-distance)/speed
+    if(time<=duration)return distance+time*speed
+    time-=duration
+    distance=end
+  }
+}
 export function ballX(x,t){return x+7-14*((t%3)/3)}
 export function gust(x,t){
   return [3,9,13].includes(section(x))?Math.sin(t*2.1)*3:0
@@ -101,7 +120,7 @@ export function createRider(player){
   return {...player,x:0,y:RADIUS,vx:0,vy:0,angle:0,spin:0,grounded:true,
     elapsed:0,finish:null,crash:0,crashes:0,checkpoint:0,tricks:0,flips:0,
     event:0,feedback:'',combo:0,rotations:[],flight:0,lap:0,
-    nitro:0,boost:0,airBoost:false,turbo:0,draft:0,wheelie:0,pending:0,banked:0,wobble:0,slow:0,precision:'',
+    nitro:0,boost:0,boostCount:0,nitroHeld:false,airBoost:false,turbo:0,draft:0,wheelie:0,pending:0,banked:0,wobble:0,slow:0,precision:'',
     clean:0,bestClean:0,
     landedAt:0,snowTime:0,snowHit:-1,clearAt:0,near:false,closeCall:false,steered:false,
     landing:'',gain:0,streak:0,perfect:0,longest:0,airtime:0,best:0,
@@ -213,7 +232,7 @@ function recordTurns(p,angle){
   if(runs.at(-1)*extra>0)runs[runs.length-1]+=extra
   else runs.push(extra)
 }
-function fly(p,lean){
+function fly(p,lean,alpine){
   p.airtime+=dt
   if(lean)p.steered=true
   p.spin+=(lean*maxSpin-p.spin)*.24
@@ -238,6 +257,7 @@ function fly(p,lean){
   }
   if(p.vy>0)return
   if(p.y>support(p.x,p.angle))return
+  if(alpine&&inCrevasse(p.x))return crash(p,'crevasse')
   const angle=slope(p.x),error=Math.abs(p.angle-level-angle),spin=Math.abs(p.spin)
   // Give one actionable reason even when several limits were exceeded.
   if(hitObstacle(p))return crash(p,'obstacle')
@@ -296,7 +316,7 @@ function hitObstacle(p){
     return false
   })
 }
-export function step(p,input={},mode='classic'){
+export function step(p,input={},mode='classic',design='alpine'){
   if(p.finish!=null||p.out!=null||p.dnf)return
   p.elapsed+=dt
   if(p.crash>0){
@@ -314,15 +334,19 @@ export function step(p,input={},mode='classic'){
   }
   for(const k of ['boost','turbo','slow','wobble'])p[k]=Math.max(0,p[k]-dt)
   if(!p.boost||p.grounded)p.airBoost=false
-  if(input.nitro&&!p.boost&&p.nitro>=30&&!input.brake){
+  const pressed=input.nitroTap||input.nitro&&!p.nitroHeld
+  p.nitroHeld=!!input.nitro&&!input.brake&&p.nitro>=30
+  const ignite=p.grounded?input.nitro&&!p.boost:pressed&&(!p.airBoost||p.boost<=boostTime-repeatDelay)
+  if(ignite&&p.nitro>=30&&!input.brake){
     p.nitro-=30
-    p.boost=1.35
+    p.boost=boostTime
+    p.boostCount++
     // Sample the bike axis before this tick's steering. Do not also apply
     // the forward thrust of a boost carried over from a ramp.
     if(!p.grounded){
       p.airBoost=true
       p.vx+=airImpulseX*Math.cos(p.angle)
-      p.vy+=airImpulseY*Math.sin(p.angle)
+      p.vy=Math.min(25,p.vy+airImpulseY*Math.sin(p.angle))
     }
   }
   if(p.grounded){
@@ -332,12 +356,12 @@ export function step(p,input={},mode='classic'){
         if(!p.boost&&p.wheelie<15){p.slow=.65;signal(p,'snow')}
       }
     }
-    const front=avalanche(p.elapsed)
-    if(front>630&&front<900&&p.x<front&&p.x>front-5&&!p.boost)p.slow=.3
   }
   const lean=Number(!!input.back)-Number(!!input.forward),from=p.x,event=p.event
-  if(p.grounded)ride(p,input.gas,input.brake,lean,mode)
-  else fly(p,lean)
+  if(p.grounded){
+    ride(p,input.gas,input.brake,lean,mode)
+    if(design==='alpine'&&inCrevasse(p.x))return crash(p,'crevasse')
+  }else fly(p,lean,design==='alpine')
   if(p.crash)return
   if(hitObstacle(p))return crash(p,'obstacle')
   if(p.pending&&p.grounded&&!p.wheelie)settleWheelie(p)
@@ -399,6 +423,7 @@ export function compare(a,b,mode='classic'){
   if(mode==='freestyle')return score(b)-score(a)
   if(a.out!=null||b.out!=null){
     if(a.out==null||b.out==null)return a.out==null?-1:1
+    if(mode==='classic')return (b.furthest??b.x)-(a.furthest??a.x)
     return b.out-a.out||b.x-a.x
   }
   if(a.finish!=null&&b.finish!=null)return a.finish-b.finish

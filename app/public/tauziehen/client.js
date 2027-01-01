@@ -1,4 +1,5 @@
 import {drawScene} from './scene.js'
+import {dressBots,miniature} from './figures.js'
 import {botControls,botSeat} from '../bot-controls.js'
 import {gameReport} from '../ceremony.js'
 
@@ -10,6 +11,15 @@ const teamName=side=>side==='left'?'Team Blau':'Team Orange'
 const tint=side=>side==='left'?'blue':'orange'
 const podium=gameReport('Gib ihm Tauziehen')
 const canvas=$('canyon')
+const preview=document.createElement('canvas')
+preview.id='lineup'
+preview.setAttribute('aria-label',canvas.getAttribute('aria-label'))
+function mountPreview(){
+  const facts=document.querySelector('.host-facts')
+  if(facts&&!preview.isConnected)facts.after(preview)
+}
+window.addEventListener('lancaderoommenu',mountPreview)
+mountPreview()
 let ws,state,id,watch,stopped=false,seq=0,frame,retry,noticeTimer,reportTimer,flashTimer,goTimer
 let showing=false,digit=null,pressed=new Set(),gamepadActive=false
 const host=()=>id===state.hostId&&!watch
@@ -90,6 +100,8 @@ function seat(p){
   name.translate=false
   name.textContent=p.name
   if(!p.bot)party.portrait(name,p.id)
+  name.prepend(miniature(p))
+  name.classList.toggle('animal',!!p.figure||p.bot)
   row.append(name)
   const team=document.createElement('small')
   team.textContent=$(p.team).previousElementSibling.textContent
@@ -117,7 +129,17 @@ function readiness(){
     !party.ready?.all?'Warte, bis alle bereit sind.':host()?'':'Warte auf den Start …')
 }
 window.addEventListener('partyreadychange',readiness)
+let sentFigure
+function publishFigure(){
+  const index=globalThis.lcPersonal?.avatar
+  if(state?.phase!=='lobby'||watching()||index==null||ws?.readyState!==1)return
+  if(index===(sentFigure??me().figure??0))return
+  sentFigure=index
+  send({type:'portrait',index,round:state.round})
+}
+window.addEventListener('lancadepersonalchange',publishFigure)
 function menu(){
+  publishFigure()
   for(const side of ['left','right']){
     const team=state.players.filter(p=>p.team===side)
     $(side).replaceChildren(...(team.length?team.map(seat):[seat()]))
@@ -186,7 +208,18 @@ function report(received){
   })).sort((a,b)=>(a.rank??3)-(b.rank??3)||b.hits-a.hits)
   const timing={...state.report,elapsed:state.report.elapsed+performance.now()-received}
   showing=true
+  podium.root.dataset.winner=state.winner||'draw'
   podium.present({host:host(),rows,session:state.session,report:timing,canAdvance:!watching(),send,
+    onStep(){
+      for(const row of podium.root.querySelectorAll('#ranks [data-result-id]')){
+        const p=rows.find(p=>p.id===row.dataset.resultId)
+        if(!p)continue
+        row.dataset.team=p.team
+        const label=row.querySelector('.lc-name')
+        label.classList.toggle('animal',!!p.figure||p.bot)
+        label.prepend(miniature(p))
+      }
+    },
     columns:['Team','Züge'],unit:'Teamzüge',meta:state.forfeit?'Aufgabe':'Teamduell',
     description:'Das ganze Siegerteam teilt sich Platz eins. Der Ehrentitel gibt keine Punkte.',
     summary:()=>({name:state.winner?teamName(state.winner):'Unentschieden',label:state.forfeit?'Aufgabe':'Endstand',
@@ -199,12 +232,16 @@ $('personal').append(pullInfo)
 function receive(next){
   const now=performance.now(),changed=state?.phase!==next.phase||state.round!==next.round
   const previousHits=state&&me()?.hits
+  dressBots(next.players)
   state=next
   if(changed){
     clearTimeout(reportTimer)
     clearTimeout(goTimer)
     clearInput()
-    if(state.phase==='lobby')seq=0
+    if(state.phase==='lobby'){
+      seq=0
+      sentFigure=undefined
+    }
     digit=null
     showing=false
     podium.stop()
@@ -308,21 +345,29 @@ function gamepad(){
   gamepadActive=true
   pressed=next
 }
-function resize(){
+function fit(surface){
   const ratio=Math.min(window.devicePixelRatio||1,2)
-  const width=Math.round(canvas.clientWidth*ratio),height=Math.round(canvas.clientHeight*ratio)
-  if(width&&height&&(canvas.width!==width||canvas.height!==height)){
-    canvas.width=width
-    canvas.height=height
+  const width=Math.round(surface.clientWidth*ratio),height=Math.round(surface.clientHeight*ratio)
+  if(width&&height&&(surface.width!==width||surface.height!==height)){
+    surface.width=width
+    surface.height=height
   }
 }
+function resize(){fit(canvas);fit(preview)}
 const observer=new ResizeObserver(resize)
 observer.observe(canvas)
+observer.observe(preview)
+let lastPreview=0
 function paint(now){
   frame=requestAnimationFrame(paint)
   if(!state||document.hidden)return
   gamepad()
-  if(!showing)drawScene(canvas,state,id,now)
+  if(state.phase==='lobby'){
+    if(now-lastPreview>80&&preview.clientWidth){
+      lastPreview=now
+      drawScene(preview,state,id,now,party.playerPortrait)
+    }
+  }else if(!showing)drawScene(canvas,state,id,now,party.playerPortrait)
 }
 function connect(){
   if(!party||stopped)return
@@ -334,6 +379,7 @@ function connect(){
     if(msg.type==='welcome'){
       id=msg.id
       watch=!!msg.watch
+      sentFigure=undefined
       seq=Math.max(0,msg.lastSeq??0)
       clearInput()
       notice('')

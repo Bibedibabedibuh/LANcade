@@ -26,11 +26,14 @@ exports.instrument=async page=>page.addInitScript(()=>{
   }
 })
 exports.check=async (frame,id,toggle)=>{
-  assert.equal(await frame.evaluate(()=>typeof window.createLobbyJazz),'undefined',id+' must not load party music')
+  assert.equal(await frame.evaluate(()=>typeof window.lobbyTracks),'undefined',id+' must not load party music')
   const signal=()=>frame.waitForFunction(()=>window.roomSignal(),null,{timeout:5000})
   await signal()
-  if(id==='brickstorm'){
-    for(const value of ['10','11','12']){
+  if(id==='brickstorm'||id==='bugbusters'||id==='panic'){
+    const tracks=id==='panic'?['froggy-s-stage','gargantua-blargg-s-stage','lakitu-s-stage','lunge-fish-s-stage','poochie-s-stage','raphael-the-raven','yoshi-s-stage']:
+      id==='brickstorm'?['10','11','12']:['chill','fever']
+    if(id==='panic')assert.equal(await frame.locator('#track option').count(),8)
+    for(const value of tracks){
       await frame.selectOption('#track',value)
       await frame.waitForFunction(val=>document.querySelector('#nowPlaying').textContent===document.querySelector('#track').selectedOptions[0].textContent&&document.querySelector('#track').value===val,value)
       await frame.waitForTimeout(500)
@@ -48,6 +51,11 @@ exports.check=async (frame,id,toggle)=>{
     return true
   })
   assert(silent,id+' music still audible')
+  if(id==='bugbusters'){
+    await frame.evaluate(async()=>(await import('/bugbusters/audio.js')).fx('finish'))
+    await signal()
+    await frame.waitForTimeout(1000)
+  }
   if(id==='brickstorm'){
     await frame.evaluate(async()=>(await import('/brickstorm/music.js')).tone(70,0,.4))
     await signal()

@@ -70,19 +70,23 @@ button.primary{padding:12px 26px;background:var(--amber);border:0;border-bottom:
 button.primary:hover:enabled{background:#ffdb8d}
 #status{padding:12px;color:var(--amber);text-align:center}
 body.flying{background:#050a12;overflow:hidden;touch-action:none;user-select:none;--bar:38px;--pad:0px}
-.flying main{width:100%;padding:0}
+.flying main{width:100%;padding:0;position:relative}
 .flying header{height:var(--bar);margin:0;padding:0 9px;background:#0d1929;flex-wrap:nowrap}
 .flying h1{font-size:22px;text-shadow:none}
 .flying em{text-shadow:none}
 .flying #status{position:fixed;top:44px;background:#0b1526}
-#viewport{margin:auto;width:min(100vw,calc((100dvh - var(--bar) - var(--pad))*640/432))}
-#battle.solo #viewport{width:min(100vw,calc((100dvh - var(--bar) - var(--pad))*640/360))}
+.flying.docked header{position:absolute;z-index:3;right:var(--panel-right);top:var(--tools-y);width:var(--panel-width);justify-content:flex-end;gap:4px;padding-inline:6px;container-type:inline-size}
+.flying.docked h1{margin-right:auto;white-space:nowrap;font-size:19px}
+@container (max-width:455px){.flying.docked h1{display:none}}
+.flying.docked .tools{flex:1;justify-content:flex-end;gap:5px}
+.flying.docked .tools button{white-space:nowrap;padding-inline:8px}
+#viewport{margin:auto;width:var(--view-width)}
 #battle.solo :is(#ahead,#behind){display:none}
-#screen{position:relative;width:100%;aspect-ratio:16/9}
-#ahead,#behind{display:block;width:100%;aspect-ratio:640/36;image-rendering:pixelated;pointer-events:none}
-#game{display:block;width:100%;height:100%;image-rendering:auto;outline:none}
+#screen{position:relative;width:100%;height:var(--flight-height)}
+#ahead,#behind{display:block;width:100%;height:var(--band-height);image-rendering:pixelated;pointer-events:none}
+#game{display:block;width:100%;height:100%;image-rendering:pixelated;outline:none}
 #hud{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;image-rendering:pixelated}
-#battle #controls{position:absolute;z-index:2;right:1%;bottom:.83%;width:25.3%;height:6.4%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+#battle #controls{position:absolute;z-index:2;right:calc(var(--panel-width)*7/176);bottom:calc(var(--panel-bar) + var(--panel-height)*3/360);width:calc(var(--panel-width)*162/176);height:calc(var(--panel-height)*23/360);padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 #battle #controls:is(:hover,:focus-visible){outline:2px solid var(--cyan);outline-offset:-2px;background:#67dfff14}
 #keyList{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
 #race{padding:8px 12px 12px;background:#081322;border:1px solid #2c435a;border-radius:4px}

@@ -1,7 +1,7 @@
 import {flow,lanes} from './labyrinth.js'
 import {landmark} from './landmarks.js'
 import {ruinTile} from './ruins.js'
-import {stronghold,art} from './art.js'
+import {stronghold,art,aperture} from './art.js'
 export const portalsClosed=(state,config)=>config.waves!==0&&config.finale!==2&&(state.finalBoss||state.wave===config.waves&&config.finale!==1)&&state.remaining===0
 // Wayfinding symbols are drawn in overview pixels, independent of world zoom.
 function arrow(c,x,y,angle,size){
@@ -13,7 +13,23 @@ function arrow(c,x,y,angle,size){
 export function gate(c,x,y,size,theme=0,closed=false){
  const w=size*1.14
  stronghold(c,theme,4,x,y,w)
- if(closed)c.drawImage(art.grate,Math.round(x-w/2),Math.round(y-w/2),w,w)
+ const left=Math.round(x-w/2),top=Math.round(y-w/2)
+ if(closed){c.drawImage(art.grate,left,top,w,w);return}
+ c.save();c.translate(left,top);c.scale(w/160,w/160)
+ aperture(c)
+ const phase=size>=90?performance.now()/780:0
+ c.translate(80,101);c.scale(1,1.58)
+ const pool=c.createRadialGradient(0,0,1,0,0,24)
+ pool.addColorStop(0,'#e1fff9');pool.addColorStop(.24,'#7cf7ff')
+ pool.addColorStop(.65+.04*Math.sin(phase),'#1c9feb')
+ pool.addColorStop(1,'#0e184c')
+ c.fillStyle=pool;c.fillRect(-24,-26,48,53)
+ c.strokeStyle='#c1ffff88';c.lineWidth=1.1
+ for(let i=0;i<4;i++){
+  const angle=phase+i*1.57
+  c.beginPath();c.arc(0,0,10+i*3,angle,angle+1.9);c.stroke()
+ }
+ c.restore()
 }
 function arrows(c,points,spacing,size,placed){
  let next=spacing*.58
@@ -47,7 +63,7 @@ export function routePreview(canvas,map){
  }
  c.stroke()
 }
-export function overview(canvas,map,draw,theme,closed=false,destroyed=false,level=3){
+export function overview(canvas,map,draw,theme,closed=false,destroyed=false,level=3,tint){
  const c=canvas.getContext('2d'),{width:w,height:h}=canvas
  const sx=w/map.W,sy=h/map.H
  c.fillStyle='#101828';c.fillRect(0,0,w,h)
@@ -66,7 +82,7 @@ export function overview(canvas,map,draw,theme,closed=false,destroyed=false,leve
  const keep=(x,y,r)=>{
   c.save();c.shadowColor='#080509';c.shadowBlur=3;c.shadowOffsetY=2
   if(destroyed||!level)c.drawImage(ruinTile(theme,level),x-r*.625,y-r*.625,r*1.25,r*1.25)
-  else stronghold(c,theme,level-1,x,y,r*1.25)
+  else stronghold(c,theme,level-1,x,y,r*1.25,tint)
   c.restore()
  }
  for(const [p] of map.paths)gate(c,limit(p.x*sx,w),limit(p.y*sy,h),size,theme,closed)

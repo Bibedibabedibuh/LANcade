@@ -1,4 +1,9 @@
 // The simulation and both settings views use the same event names and option keys.
+export const WARNING_MS=5000,DUEL_RESULT_MS=3000
+export function eventDuration(name){
+  return name==='Blitzduell'?20000:name==='Erdbeben'?1500:12000
+}
+
 export const chaosOptions=[
   ['Goldrausch','Alle erhalten 12 Sekunden lang doppelte Spielpunkte. Zusammen mit Fever bleibt es bei 2×.',
     'Gold Rush','Everyone earns double points for 12 seconds. With Fever the multiplier stays at 2×.'],

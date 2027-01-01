@@ -4,7 +4,7 @@ import {BUG,H,stride,remaining,goal,coop,survival,newModes,closingMs,swapMs} fro
 import {inputTracker} from './inputs.js'
 import {sample,renderer} from './render.js'
 import {ordered,counterReason} from './hud.js'
-import {contribute,fx,music,toggle,sound,unlock} from './audio.js'
+import {contribute,fx,music,toggle,sound,unlock,soundtrack,reportScore} from './audio.js'
 import {ending} from './finale.js'
 import {practice} from './practice.js'
 
@@ -53,6 +53,7 @@ function showSpeed(){
 }
 $('audio').ariaPressed=String(sound())
 $('audio').onclick=()=>{$('audio').ariaPressed=String(toggle());fx('move')}
+soundtrack($('track'),$('nowPlaying'),t)
 $('ghost').checked=prefs.ghost=localStorage['bugbusters.ghost']!=='0'
 $('ghost').onchange=()=>{
  prefs.ghost=$('ghost').checked
@@ -224,7 +225,7 @@ function result(){
     (b.sent&&target?' → '+target.name:'')+(missing?' · '+missing+' × '+counterReason(b.reason,t):'')
    box.append(detail)
   },
-  onCue:({cue})=>fx(cue)})
+  createScore:reportScore,onCue:({cue})=>fx(cue)})
 }
 function switchView(){
  const mine=self(),spectating=!mine||mine.quit||mine.outAt!=null||mine.finish!=null
@@ -339,7 +340,7 @@ function render(previous){
  screen.update({p,rival,round:state.round,series:state.series,ownWins:mine?.wins,ownField:mine?.field,progress:state.progress,players,time,end,options,overview,prefs,outro,finale,following:follow&&!overview,spectating:spectating&&(!mine||!!viewId||overview||mine.quit)})
  const ratio=state.progress.total?1-state.progress.left/state.progress.total:Math.max(0,1-remaining(p)/goal(options))
  showSpeed()
- music(!outro&&time>=0,{last:end-time<=15000,ratio,danger,boss:options.mode==='boss'?state.progress.tier:0})
+ music(!outro&&time>=0,{round:state.round,last:end-time<=15000,ratio,danger,boss:options.mode==='boss'?state.progress.tier:0})
  return finale
 }
 function receive(msg){

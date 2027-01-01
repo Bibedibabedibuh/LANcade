@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 
-const source=process.argv[2]||'C:/Temp/IGNITION'
+const source=process.argv[2]||fileURLToPath(new URL('../../Privatarchiv/Quellen/IGNITION', import.meta.url))
 const root=fileURLToPath(new URL('../../out/funtracks/',import.meta.url))
 const cue=readFileSync(join(source,'BLEIFUSSFUN.CUE'),'ascii')
 const image=readFileSync(join(source,'BLEIFUSSFUN.BIN'))

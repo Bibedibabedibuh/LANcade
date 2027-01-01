@@ -1,6 +1,7 @@
+import {flightHeight} from './units.js'
 import {direction,actorFrame} from './motion.js'
 import {effect,art} from './art.js'
-// Composite War2 corpse frames on a stain at native pixel density.
+// Pool and remains share a world anchor, independent of atlas resolution.
 const inks={d:'#340400',r:'#800000',f:'#ac0800',h:'#e03810',p:'#fa9182',m:'#be4144',s:'#71212d',w:'#fff3cb',b:'#d8ba91',o:'#90604b'}
 function canvas(w,h){
  const img=document.createElement('canvas')
@@ -8,7 +9,7 @@ function canvas(w,h){
  return img
 }
 function puddle(seed){
- const img=canvas(90,64),c=img.getContext('2d')
+ const img=canvas(180,128),c=img.getContext('2d')
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  const blobs=[[45,32,12]]
  for(let i=0;i<38;i++){
@@ -17,20 +18,21 @@ function puddle(seed){
  }
  // Build a single silhouette before shading, so overlapping lobes merge.
  const mask=new Uint8Array(img.width*img.height)
- for(const [x,y,r] of blobs){
+ for(const [a,b,size] of blobs){
+  const x=a*2,y=b*2,r=size*2
   for(let j=Math.floor(y-r);j<=y+r;j++)for(let i=Math.floor(x-r);i<=x+r;i++){
-   if((i-x)**2+((j-y)*1.5)**2<r*r)mask[j*90+i]=1
+   if((i-x)**2+((j-y)*1.5)**2<r*r)mask[j*180+i]=1
   }
  }
  for(let k=0;k<mask.length;k++){
-  const x=k%90,y=Math.floor(k/90)
+  const x=k%180,y=Math.floor(k/180)
   if(!mask[k]){
-   if(!mask[k-91])continue
+   if(!mask[k-181])continue
    c.fillStyle='#280e2399'
-  }else if(!mask[k+90]||!mask[k+1])c.fillStyle=inks.d
-  else if(!mask[k-90]||!mask[k-1])c.fillStyle=inks.r
-  else if(!mask[k-180]&&rand()<.52)c.fillStyle=inks.h
-  else c.fillStyle=rand()<.12||Math.sin(x*.65+y*1.2)>.72?inks.f:inks.r
+  }else if(!mask[k+180]||!mask[k+1])c.fillStyle=inks.d
+  else if(!mask[k-180]||!mask[k-1])c.fillStyle=inks.r
+  else if(!mask[k-360]&&rand()<.52)c.fillStyle=inks.h
+  else c.fillStyle=rand()<.12||Math.sin(x*.32+y*.6)>.72?inks.f:inks.r
   c.fillRect(x,y,1,1)
  }
  return img
@@ -43,30 +45,30 @@ function variant(f){
  }
  return pools.get(id)
 }
-// Frame numbers in the actor atlas, not a contiguous range in every sheet.
-// Some units disintegrate, others leave bones without a flesh stage.
+// Every rig has three dedicated falling poses. The material of the remains
+// and their lifetime are independent of the animation sheet.
 const deaths=new Map()
-function death(rows,poses,step,remains,settle){
- for(const row of rows)deaths.set(row,{poses,step,remains,settle})
+function death(rows,step,remains,settle){
+ for(const row of rows)deaths.set(row,{step,remains,settle})
 }
-death([0],[9,10,11],205,'human',2250)
-death([3,4,29],[9,10,11],160,'human',2050)
-death([1,5,12,13,21,28,31],[9,10,11],145,'ash',900)
-death([2,8,15,19,24,26,27],[9,10,11],115,'ash',620)
-death([6,10,11],[9,10,11],180,'orc',2050)
-death([7],[1,4,7,11],85,'bones',700)
-death([9],[10,11],225,'orc',2450)
-death([14],[9],140,'bones',1050)
-death([16,17,22],[9,10,11],140,'bones',2250)
-death([23],[9,10,11],220,'bones',2750)
-death([25],[9,10,11],125,'ash',1600)
-death([18],[9,10,11],165,'bones',1100)
-death([20,30],[10,11],180,'human',1450)
+death([0],205,'human',2250)
+death([3,4,29],160,'human',2050)
+death([1,5,12,13,21,28,31],145,'ash',900)
+death([2,8,15,19,24,26,27],115,'ash',620)
+death([6,10,11],180,'orc',2050)
+death([7],105,'bones',700)
+death([9],180,'orc',2450)
+death([14],140,'bones',1050)
+death([16,17,22],140,'bones',2250)
+death([23],220,'bones',2750)
+death([25],125,'ash',1600)
+death([18],165,'bones',1100)
+death([20,30],140,'human',1450)
 export function deathPhase(row,ms){
  const d=deaths.get(row)
  if(!d)return
- const {poses,step,remains,settle}=d
- const pose=poses[Math.min(poses.length-1,Math.floor(ms/step))]
+ const {step,remains,settle}=d
+ const pose=9+Math.min(2,Math.floor(ms/step))
  const bones=remains==='bones'?settle:4500
  const body=ms<settle||remains==='ash'?null:ms<bones?(remains==='human'?0:5):
   10+5*Math.min(3,Math.floor((ms-bones)/2300))
@@ -75,19 +77,18 @@ export function deathPhase(row,ms){
 export function splatter(c,f,ms){
  const size=f.r*(.5+.5*Math.min(1,Math.max(0,ms/180)))
  const pool=size*[1,1.35,1.85][f.gore||0]
- if(f.type!=='bones')c.drawImage(variant(f),f.x-45*pool,f.y-32*pool,90*pool,64*pool)
+ if(f.type!=='bones'&&!f.wreck)c.drawImage(variant(f),f.x-45*pool,f.y-32*pool,90*pool,64*pool)
  const row=f.fallen?.row,angle=f.fallen?.angle??0
  const phase=deathPhase(row,ms)
  if(!phase)return
- if(phase.body!==null){
+ if(phase.body!==null&&!f.wreck){
   const {dir,flip}=direction(angle)
   effect(c,16,phase.body+dir,f.x,f.y,72*size,flip)
  }
  if(phase.opacity){
   c.save();c.globalAlpha*=phase.opacity
-  // The axe fighter replaces a hound with a single death pose. Use all three orc frames.
-  const pose=f.fallen.pack==='axeman'?9+Math.min(2,Math.floor(ms/160)):phase.pose
-  actorFrame(c,art.actors,row,pose,angle,f.x,f.y,46*f.r,f.tint,f.fallen.appearance,f.fallen.pack)
+  const lift=f.fallen.air?flightHeight*Math.max(0,1-(ms/290)**2):0
+  actorFrame(c,art.actors,row,phase.pose,angle,f.x,f.y-lift,f.fallen.size??46*f.r,f.tint,f.fallen.appearance,f.fallen.pack,f.fallen.lord)
   c.restore()
  }
 }
@@ -162,7 +163,7 @@ export function boneRain(c,view,f,u){
  c.restore()
 }
 export function debris(c,f,u,view={scale:1,left:0,top:0}){
- if(f.fallen?.hero)return
+ if(f.fallen?.hero||f.wreck)return
  prepareFragments()
  const {pieces,landed}=burst(Math.abs(Math.round(f.x*3+f.y))%24,f.gore||0)
  c.save()

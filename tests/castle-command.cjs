@@ -16,9 +16,9 @@ let browser
  await tab.click('#soloMode');await tab.click('[data-game=castle] .enter')
  const a=tab.frameLocator('iframe'),world=a.locator('#world')
  await a.locator('#roster button').first().waitFor()
- await a.locator('#players').click()
+ await a.locator('#room-page-2').scrollIntoViewIfNeeded()
  await a.locator('#add').click()
- await a.locator('#rules').click()
+ await a.locator('.room-tab').first().click()
  await readyAll(browser)
  // Exercise the command column with a full mid-match HUD.
  await world.evaluate(()=>{
@@ -28,6 +28,12 @@ let browser
    if(s?.team?.heroes){
     const t=s.team,h=t.heroes[0]
     Object.assign(h,{level:19,gold:786,skills:[4,3,1,2,2,1],hp:632,max:780,cap:240,mp:147,xp:132,points:3,bag:[0,1,5,7,null,null],paths:[0,0],chests:[33]})
+    if(window.xpProbe!=null){
+     h.combatTicks=window.xpProbe
+     h.xpHalf=1
+     if(window.xpProbe===-1)h.dead=12
+     if(window.xpProbe===-2)h.level=30
+    }
     Object.assign(t,{castle:3,hp:2470,stone:37,crystals:2,horde:19,kills:153})
     s.scores[0].hp=2470;s.scores[0].kills=153;s.scores[1].hp=2100;s.scores[1].kills=140
     s.wave=window.testWave||5;s.pause=0;s.waveLeft=32;s.tick+=410
@@ -84,11 +90,32 @@ let browser
   await tab.setViewportSize({width,height})
   await tab.mouse.move(10,16)
   await tab.waitForTimeout(350)
+  await world.evaluate(()=>window.xpProbe=0)
+  await a.locator('#status .xpState.watching').filter({hasText:'Turmwache · 50 % EP'}).waitFor()
   await fit()
+  await a.locator('#status .xpInfo .bar').filter({hasText:'132,5 /'}).waitFor()
+  if(width===1440)await a.locator('#status').screenshot({path:'shots/castle-xp-passive.png'})
+  await world.evaluate(()=>window.xpProbe=43)
+  await a.locator('#status .xpState.fighting').filter({hasText:'Im Kampf · 100 % EP'}).waitFor()
+  await fit()
+  const meter=a.locator('#status .xpState.fighting')
+  if(width===1440)await a.locator('#status').screenshot({path:'shots/castle-xp-active.png'})
+  assert.equal(await meter.locator('span').textContent(),'5 s')
+  assert.equal(await meter.evaluate(e=>Number(e.style.getPropertyValue('--remaining'))),43/80)
+  assert.ok(await meter.evaluate(e=>e.scrollWidth<=e.clientWidth))
   assert.equal(await a.locator('#actions .ability').count(),9)
   await tab.locator('iframe').screenshot({path:'shots/castle-'+file+'.png'})
  }
  await tab.setViewportSize({width:1440,height:900})
+ await a.locator('#status .xpInfo').hover()
+ await a.locator('#lc-hint').filter({hasText:'Aus 12 EP werden 6'}).waitFor()
+ await world.evaluate(()=>window.xpProbe=-1)
+ await a.locator('#status .xpState.fallen').filter({hasText:'0 % EP'}).waitFor()
+ await world.evaluate(()=>window.xpProbe=-2)
+ await a.locator('#status .bar').filter({hasText:'Meister'}).waitFor()
+ assert.equal(await a.locator('#status .xpState').count(),0)
+ await world.evaluate(()=>window.xpProbe=null)
+ await a.locator('#status .xpState').waitFor()
  assert.equal(await a.locator('#forecast .nextUnit').count(),3)
  await world.evaluate(()=>{window.testWave=3;window.rain=true})
  await a.locator('#forecast .nextUnit').filter({hasText:'Wyvern'}).hover()

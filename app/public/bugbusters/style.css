@@ -6,6 +6,7 @@ body{margin:0;background:#080e20;color:#f6f8ff;font-family:Barlow,sans-serif}
 #settings label,#rules label:has(select),#personal label:has(select){display:grid;gap:5px}
 #personal label:has(input),#rules label:has(input){display:flex;align-items:center;gap:8px}
 #personal input[type=range]{width:45%;margin-left:auto;accent-color:#60ffdb}
+.track-info{display:flex;align-items:center;gap:8px;color:#60ffdb;font-weight:700}
 #sample{width:100%;max-height:140px;object-fit:contain;background:#0a1329;border-radius:10px}
 #botSetup{display:grid;gap:6px}
 #roster .player{display:flex;align-items:center;gap:6px;min-height:32px}

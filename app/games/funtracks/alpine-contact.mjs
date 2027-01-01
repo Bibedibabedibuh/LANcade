@@ -12,7 +12,7 @@ export function grassHeight(x,z){
 
 // Five nearby sections on the nearer side of the car. Use exactly the
 // endpoints drawn by alpine-art, including the missing waterfall railing.
-export const inputStride=14+5*4
+export const inputStride=9+5*4,motionStride=19
 export function writeBarriers(p,input,offset){
   if(Math.abs(p.side)<30)return 0
   const side=Math.sign(p.side),node=Math.floor(p.index)
@@ -53,43 +53,50 @@ function contact(x,z,branch,meadow){
   return y==null?null:{y,code:y>snowLine?4:1}
 }
 
-const clamp=v=>Math.min(.95,Math.max(-.95,v))
-function tilt(last,target){
-  return last==null?target:last+Math.max(-.1,Math.min(.1,target-last))
+// Equivalent of the original wall surface code at an integer wheel sample.
+// Test finite segments so a missing railing stays open even at a bend.
+function crossesRail(x,z,wx,wz,rails){
+  const dx=Math.trunc(wx)-x,dz=Math.trunc(wz)-z
+  for(let i=0;i<rails.length;i+=4){
+    const ax=rails[i]-x,az=rails[i+1]-z
+    const ex=rails[i+2]-rails[i],ez=rails[i+3]-rails[i+1]
+    const det=dx*ez-dz*ex
+    if(!det)continue
+    const t=(ax*ez-az*ex)/det,s=(ax*dz-az*dx)/det
+    if(t>=0&&t<=1&&s>=0&&s<=1)return true
+  }
+  return false
 }
 
-// The native car uses the model's four body corners, widening its probes
-// with speed. If a probe misses the deck, retry the set at half spread.
-export function wheelContacts(p,x,z,y,obstacles){
+// Check the full spread before integration, then resample all four heights
+// at half spread on a miss. Only a wall enables the native impulse later.
+export function wheelContacts(p,x,z,y,obstacles,yaw=p.yaw,speed=p.speed,rails=null){
   const {corners,lastContact}=p
   if(lastContact&&(p.flight||p.lift||p.leap||p.drop))return lastContact
   const at=(p.index%count+count)%count
   const meadow=!p.short&&grassReach(at,Math.sign(p.side))>0
   const branch=p.short?p.branch:branches.find(b=>at>=b.from-3&&at<=b.to+3)
-  const u=Math.cos(p.yaw),v=Math.sin(p.yaw)
-  const spread=1+Math.abs(p.speed)/220
+  const u=Math.cos(yaw),v=Math.sin(yaw)
+  const spread=1+Math.abs(speed)/220
   const heights=[],codes=[]
-  let scale=1
+  let scale=1,wall=false
   for(;scale>=.5;scale-=.5){
+    let retry=false
     for(let j=0;j<4;j++){
       const a=corners[2*j]*spread*scale,b=corners[2*j+1]*spread*scale
       const wx=x+a*u-b*v,wz=z+a*v+b*u
+      if(scale===1&&rails&&crossesRail(x,z,wx,wz,rails))wall=true
+      if(wall&&scale===1)break
       const hit=contact(wx,wz,branch,meadow)
-      if(!hit&&scale===1)break
+      if(!hit&&scale===1){retry=true;continue}
       // The jump lip and the open bridge edge may have no triangle below
       // a tyre. Leave takeoff and falling to the track's ballistic rules.
       heights[j]=hit?.y??y
       codes[j]=hit?.code??lastContact?.codes[j]??(y>snowLine?4:p.short?1:0)
       if(obstacles&&p.short&&inBog(wx,wz))codes[j]=2
     }
-    if(heights.length===4)break
+    if(scale===.5||(!retry&&!wall))break
   }
-  // Match the native longitudinal and transverse grade limits. Its roll
-  // calculation uses the unexpanded body width and a factor of 0.6.
-  const [rl,rr,fr,fl]=heights
-  const length=(corners[6]-corners[0])*spread*scale
-  const width=(corners[3]-corners[1])*scale
-  const pitch=tilt(lastContact?.pitch,Math.asin(clamp((rl+rr-fr-fl)/2/length)))
-  const roll=tilt(lastContact?.roll,Math.asin(-.6*clamp((rr+fr-rl-fl)/2/width)))
-  return {codes,pitch,roll}
+  // The original simulation computes both tilt angles from these heights.
+  return {codes,heights,probeMode:wall?2:scale<1?1:0,pitch:p.pitch??0,roll:p.roll??0}
 }

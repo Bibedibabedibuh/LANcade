@@ -1,8 +1,7 @@
 import {W,H,CLEAR_MS} from './pieces.js'
 import {palette,spritesFor} from './art.js'
 import {tileDetail} from '../personal-preview.js'
-
-const clamp=n=>Math.min(1,Math.max(0,n))
+import {clamp,glow,hash,line,shape,star} from './vfx-art.js'
 
 // Map each surviving row back to its position before compaction. A cascade
 // settles individual cells, so a whole-row translation would be misleading.
@@ -30,41 +29,55 @@ function shine(g,s,y,age,color,strong){
   g.globalAlpha=intensity
   g.fillStyle=halo
   g.fillRect(0,cy-s*.75,width,s*1.5)
-  const radius=width*.5*clamp((age-48)/125)
+  const sweep=clamp((age-48)/125)
+  const radius=width*.5*sweep
   g.fillStyle='#fffef1'
   const h=Math.max(1,s*intensity*(strong ? .14 : .08))
   g.fillRect(width*.5-radius,cy-h/2,2*radius,h)
-  if(radius>0&&radius<width*.5){
-    for(const x of [width*.5-radius,width*.5+radius]){
-      g.fillRect(x-s*.06,cy-s*.46,s*.12,s*.92)
-      g.fillRect(x-s*.26,cy-s*.11,s*.52,s*.22)
+  if(radius<=0)return
+  for(const sign of [-1,1]){
+    const x=width*.5+sign*radius
+    const tail=x-sign*Math.min(radius,s*2.7)
+    const r=s*(strong ? .85 : .64)*intensity
+    glow(g,x,cy,r*1.65,color)
+    for(const d of [-1,1]){
+      shape(g,color,tail,cy+d*r*.1,x,cy+d*r*.44,x,cy)
+      line(g,'#ffffea',s*.038,tail,cy+d*r*.33,x,cy+d*r*.24)
+    }
+    star(g,x,cy,r,'#ffffff')
+    if(sweep===1){
+      const u=clamp((age-173)/135)
+      for(const d of [-1,1]){
+        const tip=cy+d*s*(.42+u*1.25)
+        line(g,color,s*.09,x,cy,x-sign*.18*s,tip)
+        star(g,x-sign*.18*s,tip,s*.27*intensity,'#fffce9')
+      }
     }
   }
 }
 
-// Pixel fragments leave the two moving fronts. Derive every trajectory from
+// Faceted fragments leave the two moving fronts. Derive every trajectory from
 // its cell so clients can seek to the same point after a skipped snapshot.
 function chips(g,s,x,y,t,id,color,strong){
   const side=x<W/2?-1:1
   for(let i=0;i<(strong?3:2);i++){
-    const seed=(x*17+y*23+i*7)%13
-    const dx=side*(.35+seed*.12)*t
-    const dy=(1.5+seed*.15)*t-3.1*t*t
-    const size=Math.max(1,Math.round(s*(i ? .12 : .21)*(1-t*.65)))
+    const seed=x*17+y*23+i*7
+    const dx=side*(.45+hash(seed)*1.6)*t
+    const dy=(1.85+hash(seed+7)*3.4)*t-3.9*t*t
+    const size=s*(i ? .076 : .14)*(1-t*.65)
     g.globalAlpha=1-t*t
-    g.fillStyle=i===0?'#'+palette[id]:i===1?'#ffffff':color
-    const left=Math.round((x+.5+dx)*s-size/2),top=Math.round((y+.5-dy)*s-size/2)
-    g.fillRect(left,top,size,size)
-    if(i===1&&seed%3===0){
-      g.fillRect(left-size,top,3*size,size)
-      g.fillRect(left,top-size,size,3*size)
-    }
+    const px=(x+.5+dx)*s,py=(y+.5-dy)*s
+    if(i===1&&seed%3===0){star(g,px,py,size*2.7,'#fff');continue}
+    const a=seed+side*t*7,ux=size*Math.cos(a),uy=size*Math.sin(a)
+    shape(g,i===0?'#'+palette[id]:i===1?'#ffffff':color,
+      px+ux*1.5,py+uy*1.5,px-uy,py+ux,px-ux,py-uy,px+uy,py-ux)
+    shape(g,'#ffffff97',px+ux*1.5,py+uy*1.5,px-uy,py+ux,px-ux,py-uy)
   }
 }
 
 export function drawClear(g,s,flash,age,motion,large,pref){
   const strong=flash.total>=4||flash.perfect
-  const color=flash.magic?'#19eaff':strong?'#ffbf35':flash.total>=2?'#b698ff':'#66ffda'
+  const color=flash.magic?'#19eaff':strong?'#ffbf35':flash.total===3?'#ff61c8':flash.total===2?'#b698ff':'#66ffda'
   const tiles=motion&&flash.tiles?atob(flash.tiles):null
   const waves=[flash.rows,...(flash.cascades||[])]
   const spacing=waves.length>1?Math.min(160,220/(waves.length-1)):0
@@ -90,6 +103,10 @@ export function drawClear(g,s,flash,age,motion,large,pref){
             g.fillStyle='#ffffff'
             g.globalAlpha=.18+.5*clamp(ms/80)+.3*t
             g.fillRect(x*s+1,top,s-2,h)
+            g.globalAlpha=1-t
+            g.fillStyle=color
+            g.fillRect(x*s,top,s,s*.07)
+            g.fillRect(x*s,top+h-s*.07,s,s*.07)
           }
           if(large&&ms>delay)chips(g,s,x,y,(ms-delay)/(CLEAR_MS-delay),id,color,strong)
         }
@@ -99,6 +116,10 @@ export function drawClear(g,s,flash,age,motion,large,pref){
       g.globalAlpha=motion?clamp((CLEAR_MS-ms)/240):.92
       g.fillStyle=color
       for(const x of [0,(W-.16)*s])g.fillRect(x,(y+.08)*s,.16*s,.84*s)
+      for(const d of [-1,1]){
+        const x=d<0?s*W:0
+        line(g,color,s*.06,x+d*s*.35,(y+.17)*s,x+d*s*.57,(y+.5)*s,x+d*s*.35,(y+.83)*s)
+      }
       g.fillStyle='#fff'
       for(const x of [0,(W-.32)*s])g.fillRect(x,(y+.44)*s,.32*s,.12*s)
     }

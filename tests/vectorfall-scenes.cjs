@@ -1,9 +1,10 @@
-// Offline inspection shots. Only --covers writes to the app.
+// Offline inspection shots. Only --covers and --world-covers write to the app.
 const {chromium}=require('playwright')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const root=path.resolve(__dirname,'../app/public'),out=path.resolve(__dirname,'../out/vectorfall')
 fs.mkdirSync(out,{recursive:true})
 async function run(){
+  const covers=process.argv.includes('--covers')?'all':process.argv.includes('--world-covers')?'worlds':''
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
   try{
     const page=await browser.newPage({viewport:{width:960,height:494}})
@@ -13,14 +14,16 @@ async function run(){
     await page.route('**/*',route=>{
       const {pathname}=new URL(route.request().url())
       if(pathname==='/')return route.fulfill({contentType:'text/html',body:'<body style="margin:0"><canvas style="width:960px;height:494px"></canvas></body>'})
+      if(/^\/vectorfall\/(vista-[3-7]\.webp|nature\.png)$/.test(pathname))return route.fulfill({path:path.join(root,pathname)})
       if(!/^\/(vectorfall|triggerfriends)\/[\w.-]+\.js$/.test(pathname))return route.abort()
       return route.fulfill({contentType:'text/javascript',path:path.join(root,pathname)})
     })
     await page.goto('http://localhost:4417/')
     const images=await page.evaluate(async covers=>{
-      const {scene}=await import('/vectorfall/scene.js'),{course,pilot,travel}=await import('/vectorfall/rules.js')
+      const {scene}=await import('/vectorfall/scene.js'),{course,pilot,travel,sectors}=await import('/vectorfall/rules.js')
       const {Scene}=await import('/triggerfriends/three.module.min.js')
       const canvas=document.querySelector('canvas'),s=scene(canvas),images={}
+      if(s.ready&&!await s.ready)throw Error('Missing world artwork')
       let ghosts=0
       const before=Scene.prototype.onBeforeRender
       Scene.prototype.onBeforeRender=function(...args){
@@ -53,9 +56,14 @@ async function run(){
         images[name]=dest.toDataURL(covers?'image/webp':'image/png',.94).split(',')[1]
       }
       if(covers){
-        for(let n=0;n<4;n++){
-          r.sector=n%3
-          shot(n===3?'vectorfallArt.webp':'vectorfall/'+n+'.webp',n===3?210:90,{track:course(31415,r),preview:n===3,poster:n===3})
+        const approach=[90,90,90,290,122,122,122,122]
+        for(let n=covers==='worlds'?3:0;n<sectors.length;n++){
+          r.sector=n
+          shot('vectorfall/'+n+'.webp',approach[n],{track:course(31415,r)})
+        }
+        if(covers==='all'){
+          r.sector=0
+          shot('vectorfallArt.webp',210,{track:course(31415,r),preview:true,poster:true})
         }
       }else{
         const board=document.createElement('canvas'),ctx=board.getContext('2d')
@@ -137,12 +145,12 @@ async function run(){
       }
       s.close()
       return images
-    },process.argv.includes('--covers'))
+    },covers)
     assert.deepEqual(errors,[])
     for(const [name,data] of Object.entries(images)){
       const buffer=Buffer.from(data,'base64')
       assert.ok(buffer.length>10000,name)
-      fs.writeFileSync(path.join(process.argv.includes('--covers')?root:out,name),buffer)
+      fs.writeFileSync(path.join(covers?root:out,name),buffer)
       console.log(name,buffer.length)
     }
   }finally{await browser.close()}

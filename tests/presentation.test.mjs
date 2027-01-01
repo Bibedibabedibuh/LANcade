@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {honors,Presentation} from '../app/presentation.mjs'
-import {baseMs,bonusMs,showStep} from '../app/public/reveal.js'
+import {baseMs,bonusMs,baseReadMs,bonusReadMs,placementDuration,bonusDuration,showStep} from '../app/public/reveal.js'
 import {PartySeries} from '../app/series.mjs'
 
 test('only positive unique records earn non-scoring titles',()=>{
@@ -32,15 +32,18 @@ test('only seated players can advance a session and duplicates cannot skip a pha
     return report.handle({type,step,round},host,participant)
   }
   assert.equal(move('nextAward',0),false)
-  now=500
+  assert.equal(report.snapshot().nextAt,placementDuration(12))
+  now=baseReadMs
   assert.equal(move('skipReport',0,true),false)
   assert.equal(move('nextAward',0,false,false),false)
   assert.equal(move('nextAward',0,false,true,2),false)
   assert.equal(move('nextAward',0),true)
+  assert.equal(report.snapshot().phaseAt,now)
+  assert.equal(report.snapshot().nextAt,now+bonusDuration(1))
   assert.equal(report.snapshot().step,2)
   assert.equal(move('nextAward',0),false)
   assert.equal(move('nextAward',2),false)
-  now+=650
+  now+=bonusReadMs
   assert.equal(move('finishReport',2,true),false)
   assert.equal(move('nextAward',2),true)
   assert.equal(report.done,true)
@@ -69,6 +72,24 @@ test('shared report honours the outro and rejects a command from a prior match',
   assert.equal(skip(report.snapshot().round),true)
   assert.equal(calls,3)
   report.stop()
+})
+
+test('the room leader can continue immediately through both scoring phases',async t=>{
+  let now=0
+  const report=new Presentation(true,()=>now)
+  t.after(()=>report.stop())
+  report.begin(2,[{id:'a',points:10}],()=>{},100)
+  const next=(step,host)=>report.handle({type:'nextAward',round:1,step},host,true)
+  assert.equal(next(0,true),false)
+  now=100
+  assert.equal(next(0,false),false)
+  assert.equal(next(0,true),true)
+  assert.equal(report.snapshot().step,1)
+  assert.equal(next(0,true),false)
+  assert.equal(next(1,false),false)
+  assert.equal(next(1,true),true)
+  await report.finished
+  assert.equal(report.done,true)
 })
 
 test('a session waits for the closing scene and only settles the final report',async t=>{
@@ -110,9 +131,11 @@ test('party hides only the pending awards and settles ties and priority once',()
     const pending=plan.snapshot()
     assert.equal(pending.history.length,i)
     assert.equal(pending.roundResult,undefined)
+    assert.equal(pending.canSettle,false)
     assert.deepEqual(pending.players.map(p=>p.points),i?[5,5,1]:[0,0,0])
     plan.resultVisible=true
     assert.equal(plan.snapshot().roundResult[0].points,i?10:5)
+    assert.equal(plan.snapshot().canSettle,true)
     plan.settle()
   }
   assert.deepEqual(plan.snapshot().players.map(p=>p.points),[15,15,3])

@@ -7,13 +7,27 @@ import {raceFrame} from '../app/games/kart95/frame.mjs'
 import {collect,interact,equip} from '../app/games/kart95/items.mjs'
 import {allItems} from '../app/public/kart95/track.js'
 import {packs,tracks,tyreSurface,FIRE} from '../app/public/kart95/track-core.js'
-import {chooseSky,atmosphere,climates} from '../app/public/kart95/weather.js'
+import {chooseSky,atmosphere,climates,ambientLight} from '../app/public/kart95/weather.js'
 import {shellPose,prizeCoins} from '../app/public/kart95/race-art.js'
 import {finishTiles} from '../app/public/kart95/guide.js'
 import {mixer} from './kart95-audio-mixer.mjs'
 
 installPacks('app/kart95-packs',new Map())
 const solo=[{id:1,driver:0,profile:0,online:true}]
+
+test('Dusk retains its colour without headlights, including storms and progressive weather',()=>{
+  for(const kind of ['clear','rain','snow','sand']){
+    const weather={kind,intensity:1,dusk:1,night:0}
+    const light=ambientLight(weather,120)
+    assert.equal(light.beams,0)
+    assert.ok(light.graded&&light.r>light.b)
+    assert.equal(ambientLight({...weather,dusk:0,night:1},120).beams,1)
+  }
+  const lamps=p=>ambientLight(atmosphere('progressive',tracks[0],p),120).beams
+  assert.equal(lamps(.5),0)
+  assert.ok(lamps(.66)>0&&lamps(.66)<1)
+  assert.equal(lamps(.8),1)
+})
 function start(){
   const {settings}=roomRules(false)
   const r=makeRace(solo,{...settings,enabled:allItems})

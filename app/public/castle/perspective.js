@@ -4,14 +4,14 @@ import {cameraX,landscape,margin} from './landscape.js'
 // Coordinates on the server, navigation masks and the minimap stay in map space.
 const tile=16
 const bottom=-13,top=46
-export const maxPitch=28
+export const maxPitch=36
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 export function readPitch(){
  try{
   const saved=localStorage.getItem('castle.pitch')
   if(saved!=null&&Number.isFinite(+saved))return clamp(Math.round(+saved),0,maxPitch)
  }catch{}
- return globalThis.LANcadeMotion?.matches?0:10
+ return maxPitch
 }
 export function savePitch(value){
  const pitch=clamp(Math.round(value),0,maxPitch)
@@ -28,7 +28,7 @@ export function tiltCamera(view){
  if(!view.pitch||!view.canvas.width||!view.canvas.height)return false
  if(!view.renderer){
   view.projection=new Perspective(view.map)
-  try{view.renderer=terrainRenderer(view.projection,view.slopeLight)}catch(e){console.warn('3D-Kamera',e)}
+  try{view.renderer=terrainRenderer(view.projection,view.slopeLight,view.flora)}catch(e){console.warn('3D-Kamera',e)}
  }
  if(!view.renderer||view.renderer.lost()){
   view.pitch=0;view.targetPitch=null;view.noDepth=true
@@ -41,9 +41,11 @@ export function tiltCamera(view){
 }
 export function heightMesh(map,offset=0){
  const cols=map.W/tile,rows=map.H/tile,stride=cols+1
- const vertices=new Float32Array(stride*(rows+1)*3)
- const Index=stride*(rows+1)>65536?Uint32Array:Uint16Array
- const indices=new Index(cols*rows*6)
+ const regular=stride*(rows+1)
+ const vertices=new Float32Array((regular+cols*rows)*3)
+ const indices=new Uint32Array(cols*rows*12)
+ const centres=new Uint32Array(regular)
+ let count=regular
  const {codes,stride:row}=terrainFor(map)
  const base=Float32Array.from(codes,(code,k)=>{
   const x=k%row,y=Math.floor(k/row)
@@ -64,12 +66,32 @@ export function heightMesh(map,offset=0){
    const peak=!d&&!r?14+(k*37%5):d&&r?1:4
    elevation+=peak*forest/4
   }
+  // At 36° the back of a steep ridge can hide the next cell centre at
+  // the far edge. Limit only rises towards the camera, on the shared
+  // drawing and picking mesh. Leave the bridge deck and front faces intact.
+  if(j)elevation=Math.min(elevation,vertices[(n-stride)*3+2]+13)
   for(const b of map.bridges??[]){
    const side=Math.abs(x-b.x)-b.halfWidth,end=b.halfLength-Math.abs(y-b.y)
    if(side<=0&&end>=0)elevation=-2+8*Math.min(1,end/48)
   }
   vertices.set([x-offset,y,elevation],n*3)
-  if(i<cols&&j<rows){
+ }
+ // Split steep, exposed banks into four triangular facets. The centre
+ // vertex lies entirely inside the original quad so no T-junctions form.
+ // The pick ray below follows precisely the same planes as the GPU.
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const n=j*stride+i,k=n*3+2
+  const a=vertices[k],b=vertices[k+3],c=vertices[k+stride*3],d=vertices[k+stride*3+3]
+  const x=i*tile+8,y=j*tile+8
+  if(Math.max(a,b,c,d)-Math.min(a,b,c,d)>5&&
+     !map.bridges?.some(t=>Math.abs(x-t.x)<t.halfWidth+16&&Math.abs(y-t.y)<t.halfLength)&&
+     codes[(j>>1)*row+(i>>1)]!==7){
+   const z=(a+b+c+d)*.25+.71*Math.sin(x*.17+y*.37)
+   const m=centres[n]=count++
+   vertices.set([x-offset,y,clamp(z,bottom,top)],3*m)
+   indices.set([n,n+1,m,n+1,n+stride+1,m,n+stride+1,n+stride,m,n+stride,n,m],cursor)
+   cursor+=12
+  }else{
    indices.set([n,n+1,n+stride,n+1,n+stride+1,n+stride],cursor)
    cursor+=6
   }
@@ -79,9 +101,17 @@ export function heightMesh(map,offset=0){
   const i=Math.min(cols-1,Math.floor(u)),j=Math.min(rows-1,Math.floor(v))
   const k=3*(i+j*stride)+2,a=vertices[k],b=vertices[k+3],c=vertices[k+stride*3],d=vertices[k+stride*3+3]
   const s=u-i,t=v-j
+  const m=centres[i+j*stride]
+  if(m){
+   const mid=vertices[3*m+2]
+   if(t<=s&&t<=1-s)return a+s*(b-a)+t*(2*mid-a-b)
+   if(t>s&&t<=1-s)return a+t*(c-a)+s*(2*mid-a-c)
+   if(t<=s)return d+(1-t)*(b-d)+(1-s)*(2*mid-b-d)
+   return d+(1-s)*(c-d)+(1-t)*(2*mid-c-d)
+  }
   return s+t<=1?a+s*(b-a)+t*(c-a):d+(1-s)*(c-d)+(1-t)*(b-d)
  }
- return {vertices,indices,height}
+ return {vertices:vertices.slice(0,count*3),indices:indices.slice(0,cursor),height}
 }
 
 export class Perspective{
@@ -172,6 +202,12 @@ const fragment=lit=>`#version 300 es
 ${lit?'#define DIRECTIONAL':''}
 precision highp float;
 uniform sampler2D ground;
+uniform sampler2D normals;
+uniform vec3 materialSpace;
+uniform vec4 climate;
+uniform vec4 lamps[4];
+uniform vec3 lampTint[4];
+uniform int lampCount;
 in vec2 uv;
 out vec4 color;
 in vec3 terrain;
@@ -185,6 +221,29 @@ void main(){
  color=texture(ground,uv);
  vec3 tint=mix(vec3(1.,.87,.58),vec3(1.,.95,.76),smoothstep(-.2,.15,shade));
  color.rgb*=1.+shade*tint*lens.x;
+ if(materialSpace.x>0. && climate.w>0.){
+  vec4 surface=texture(normals,(terrain.xy+vec2(materialSpace.z,0.))*materialSpace.xy);
+  vec2 slope=surface.rg*2.-1.;
+  float gloss=surface.b;
+  float shine=gloss*(.65+climate.x*.72);
+  float exposure=dot(slope,vec2(.31,.38));
+  vec3 gain=exposure*vec3(.76,.71,.56)*(.31+gloss*.43);
+  gain+=vec3(.49,.65,.76)*shine*smoothstep(.10,.29,exposure)*.54;
+  for(int j=0;j<4;j++){
+   if(j>=lampCount)break;
+   vec2 dist=(lamps[j].xy-terrain.xy)*lamps[j].z;
+   float d=max(0.,1.-dot(dist,dist));
+   float local=max(0.,dot(dist,slope)*1.8+.23);
+   gain+=lampTint[j]*lamps[j].w*d*d*local*(.54+shine*1.6);
+  }
+  gain+=climate.y*vec3(.08,.095,.12)*smoothstep(.42,.85,surface.a);
+  // Multiplication preserves completely hidden areas, including boss darkness.
+  color.rgb*=1.+gain;
+  float farSide=1.-smoothstep(.05,.81,uv.y);
+  float haze=lens.x*farSide*(.10+climate.z*.15);
+  float lum=dot(color.rgb,vec3(.27,.60,.13));
+  color.rgb=mix(color.rgb,lum*vec3(.94,1.08,1.34),haze);
+ }
  #else
  float shade=clamp(dot(n.xy,vec2(-.34,-.53))-.14*(1.-n.z),-.39,.24);
  color=texture(ground,uv);
@@ -194,7 +253,7 @@ void main(){
 
 // Upload just the visible, freshly tiled ground pass. No whole-map bitmap,
 // and no re-upload of the static elevation mesh as the camera moves.
-export function terrainRenderer(camera,slopeLight=false){
+export function terrainRenderer(camera,slopeLight=false,flora){
  const surface=document.createElement('canvas'),canvas=document.createElement('canvas')
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false})
  if(!gl)return null
@@ -218,6 +277,19 @@ export function terrainRenderer(camera,slopeLight=false){
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
  for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST)
  for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE)
+ const climate=loc('climate'),lamps=loc('lamps[0]'),lampTint=loc('lampTint[0]'),lampCount=loc('lampCount')
+ const spots=new Float32Array(16),tints=new Float32Array(12)
+ if(flora&&slopeLight){
+  // Static data, uploaded once for the lifetime of the field.
+  gl.activeTexture(gl.TEXTURE1)
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,flora.width,flora.height,0,gl.RGBA,gl.UNSIGNED_BYTE,flora.normal)
+  for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR)
+  for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE)
+  gl.uniform1i(loc('normals'),1)
+  gl.uniform3f(loc('materialSpace'),.25/flora.width,.25/flora.height,margin)
+  gl.activeTexture(gl.TEXTURE0)
+ }
  function begin(target){
   if(canvas.width!==target.width)canvas.width=target.width
   if(canvas.height!==target.height)canvas.height=target.height
@@ -228,7 +300,22 @@ export function terrainRenderer(camera,slopeLight=false){
   ctx.setTransform(s,0,0,s,-camera.left*s,-camera.top*s)
   return ctx
  }
- function finish(c){
+ function finish(c,field){
+  if(flora&&field){
+   const {rain,snow,mist}=field.conditions
+   gl.uniform4f(climate,rain,snow,mist,field.graphics.level)
+   const lights=field.lights.slice().sort((a,b)=>b.power*b.r-a.power*a.r)
+   let n=0
+   for(const l of lights){
+    if(n===4||l.power<.015||field.graphics.level===0)break
+    const rgb=parseInt(l.color.slice(1),16)
+    spots.set([l.x,l.y,1/l.r,l.power],n*4)
+    tints.set([(rgb>>16)/255,(rgb>>8&255)/255,(rgb&255)/255],n*3)
+    n++
+   }
+   gl.uniform1i(lampCount,n)
+   if(n){gl.uniform4fv(lamps,spots);gl.uniform3fv(lampTint,tints)}
+  }
   gl.viewport(0,0,canvas.width,canvas.height)
   gl.uniform4f(view,camera.x,camera.y,camera.w,camera.h)
   gl.uniform3f(lens,camera.sin,camera.cos,camera.focal)

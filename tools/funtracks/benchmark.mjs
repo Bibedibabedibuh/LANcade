@@ -17,7 +17,6 @@ const detail=[
 const format=n=>n.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})
 const cards=[],rows=[]
 for(const [id,title] of tracks.entries()){
-  for(const prefix of ['ignition-','retro-'])assert(existsSync(new URL('previews/'+prefix+id+'.jpg',dir)))
   const counts=[]
   for(const n of [6,12]){
     const file='retro-standard-'+id+'-'+n
@@ -36,7 +35,7 @@ for(const [id,title] of tracks.entries()){
     counts.push(format(s.fps))
     rows.push(`<tr><th><a href="${file}.png">${title}</a></th><td>${new Date(s.measuredAt).toLocaleString("de-DE")}</td><td><a href="${file}.json">${n}</a></td><td>${format(s.fps)}</td><td>${format(s.minFPS)}</td><td>${format(s.p95ms)}</td><td>${format(Math.max(...samples.map(x=>x.worstMs)))}</td><td>${format(s.ticksPerSec)}</td><td>${format(s.kBps)}</td><td>${s.replaced.toLocaleString('de-DE')}</td></tr>`)
   }
-  cards.push(`<button data-track="${id}" aria-pressed="${id===0}"><img src="previews/retro-${id}.jpg" alt=""><b>${title}</b><small>Retro Mix · ${counts[0]} / ${counts[1]} FPS</small></button>`)
+  cards.push(`<button data-track="${id}" aria-pressed="${id===0}"><img src="retro-standard-${id}-6.png" alt=""><b>${title}</b><small>Retro Mix · ${counts[0]} / ${counts[1]} FPS</small></button>`)
 }
 writeFileSync(new URL('Turbo-Rally.html',dir),`<!doctype html>
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -58,32 +57,21 @@ p{color:#c3d1ed;margin:8px 0 16px}article{margin-top:30px}div{overflow:auto}tabl
 @media(max-width:820px){main{grid-template-columns:1fr}nav{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}}
 </style>
 <header><h1>Turbo <em>Rally</em></h1><aside>LANCADE ${version} &nbsp; / &nbsp; WEBGPU &nbsp; / &nbsp; AUTO</aside></header>
-<main><section><figure><img id="new" src="previews/retro-0.jpg" alt="Retro Mix"><img id="old" src="previews/ignition-0.jpg" alt="Ignition"></figure>
-<fieldset aria-label="Grafikvergleich">
-<select aria-label="Links"><option value="ignition-">Ignition</option><option value="retro-">Retro Mix</option></select>
-<input aria-label="Trennlinie verschieben" type="range" min="0" max="100" value="32">
-<select aria-label="Rechts"><option value="ignition-">Ignition</option><option selected value="retro-">Retro Mix</option></select>
+<main><section><figure><img id="new" src="retro-standard-0-12.png" alt="12 Fahrer"><img id="old" src="retro-standard-0-6.png" alt="6 Fahrer"></figure>
+<fieldset aria-label="Startvergleich">6 Fahrer
+<input aria-label="Trennlinie verschieben" type="range" min="0" max="100" value="32">12 Fahrer
 </fieldset>
-<h2 id="track"></h2><p id="details"></p><p><strong>Retro Mix</strong> verbindet die Streckenfarben aus Ignition mit neuen Oberflächen und dezenteren 3D-Details. Verschiebe die Trennlinie, um die Standardgrafik mit Ignition zu vergleichen.</p></section><nav aria-label="Strecken">${cards.join('')}</nav></main>
+<h2 id="track"></h2><p id="details"></p><p>Verschiebe die Trennlinie, um die Startaufstellungen mit sechs und zwölf Fahrern zu vergleichen.</p></section><nav aria-label="Strecken">${cards.join('')}</nav></main>
 <article><h2>Retro Mix · Mehrspielertest</h2><p>Die beiden FPS-Werte auf jeder Streckenkarte gelten für 6 und 12 Fahrer. Alle Profile starteten mit den Standardeinstellungen. Über den Streckennamen öffnest du das Startbild, über die Fahrerzahl die Einzelmessungen.</p>
 <div><table><thead><tr><th>Strecke</th><th>Messzeit</th><th>Fahrer</th><th>Ø FPS</th><th>Min. FPS</th><th>p95 ms</th><th>Max. ms</th><th>Ticks/s</th><th>kB/s</th><th>Dreiecke</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
 <p>Jeweils zwölf Sekunden mit Gas, Turbo, Lenkung und Bremsen. Alle Chrome-Clients verwendeten die Standardkamera mit Schattenkaskaden und Objektbewegungsunschärfe. Die lokale Windows-Version und alle Profile teilten sich einen PC und eine GPU. Der Test zählt übergebene Bilder einschließlich Zwischenbildern. Die Monitorausgabe sowie Last und Latenz eines echten LANs wurden nicht gemessen.</p>
 <p>Min. FPS ist der Mittelwert des langsamsten Clients. p95 ist das Mittel der 95. Perzentile der Bildabstände. Max. zeigt den längsten einzelnen Bildabstand im Lauf. Die Datenrate umfasst Bewegungspakete je Client. Die letzte Spalte zählt die Quelldreiecke mit bearbeiteten Streckentexturen beim Start. Die Messläufe enden durch Aufgabe mit gemeinsamer Siegerehrung. Separate Simulationstests fahren bis ins Ziel.</p></article>
 <script>
 const detail=${JSON.stringify(detail)},buttons=document.querySelectorAll('button')
-const sets=[...document.querySelectorAll('select')]
-const views=['#old','#new'].map(s=>document.querySelector(s))
 function compare(id){
-  sets.forEach((s,i)=>{
-    views[i].src='previews/'+s.value+id+'.jpg'
-    views[i].alt=s.selectedOptions[0].text
-    s.dataset.previous=s.value
-  })
+  document.querySelector('#old').src='retro-standard-'+id+'-6.png'
+  document.querySelector('#new').src='retro-standard-'+id+'-12.png'
 }
-sets.forEach((s,i)=>s.onchange=()=>{
-  if(sets[1-i].value===s.value)sets[1-i].value=s.dataset.previous
-  compare(document.querySelector('button[aria-pressed=true]').dataset.track)
-})
 for(const b of buttons)b.onclick=()=>{
   const id=b.dataset.track
   for(const other of buttons)other.ariaPressed=String(other===b)

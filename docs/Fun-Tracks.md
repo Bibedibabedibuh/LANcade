@@ -1,6 +1,6 @@
 # Turbo Rally in LANcade
 
-Die Spielkarte **Turbo Rally** öffnet die gemeinsame Lobby. Windows x64 und Android ARM64 enthalten acht Strecken, elf wählbare Fahrzeuge und die Musik von der bereitgestellten CD. Beide Plattformen können Rennen hosten. Gäste fahren im Browser oder in der Android-App. Pro Raum gibt es bis zu zwölf Startplätze einschließlich Bots. Zuschauer belegen keinen Startplatz.
+Die Spielkarte **Turbo Rally** öffnet die gemeinsame Lobby. Windows x64 und Android ARM64 enthalten acht Strecken, elf wählbare Fahrzeuge und sechs neue [Instrumentalstücke](music-remaster/funtracks/06-QA-REPORT.md) für acht Strecken. Beide Plattformen können Rennen hosten. Gäste fahren im Browser oder in der Android-App. Pro Raum gibt es bis zu zwölf Startplätze einschließlich Bots. Zuschauer belegen keinen Startplatz.
 
 ## Bot-Stärke
 
@@ -15,11 +15,11 @@ $env:LC_FT_MIXED_GRID = '1'
 node --test --test-name-pattern="Turbo Rally mixed grid" tests/funtracks-room.test.mjs
 ```
 
-## Grafikpakete
+## Grafik
 
-Die beiden Paketvorschauen zeigen dieselbe Rennszene auf Snakebyte Island mit sechs Fahrzeugen. Mit `node tools/funtracks/previews.mjs --covers` lassen sie sich bei vorhandenem lokalem Paket und Playwright unter `out/funtracks/previews/` neu aufnehmen. Beide Vorschauen sind Teil des Release-Pakets. Ältere Pakete verwenden die jeweilige Streckenvorschau.
+Alle acht Strecken verwenden **Retro Mix** mit intern 1280 × 800 Pixeln. Die frühere Grafikpaketwahl entfällt auch für bestehende Profile. Fahrzeuglack, Wetter, Schattenkaskaden und Bewegungsunschärfe bleiben einstellbar. Die Vorschau lässt sich mit `node tools/funtracks/previews.mjs --covers` und Playwright unter `out/funtracks/previews/` neu aufnehmen.
 
-Unter **Deine Einstellungen → Rennansicht → Grafikpaket** ist **Retro Mix** voreingestellt. **Ignition** bleibt die einzige Alternative. Die Auswahl gilt pro Profil für die Vorschau und alle acht Strecken. Zurücksetzen wählt Retro Mix. Bereits gespeichertes Ignition bleibt erhalten. Beide Varianten verwenden intern 1280 × 800 Pixel. Ignition nutzt die Originaltexturen und -geometrie mit vereinfachter Beleuchtung. [Retro Mix](../app/public/funtracks/retro.js) überarbeitet die Streckentexturen anhand der ursprünglichen Farbverläufe und verbindet sie mit dezenteren Felsformen und zusätzlicher Vegetation. Auch nachgeladene Texturen werden beim Einlesen bearbeitet. Die Fahrzeugtexturen bleiben für die Lackmasken erhalten. Fahrzeugmodelle, Profilfarben, Rennregeln, Wetter und die separat schaltbaren Schattenkaskaden und Bewegungsunschärfe bleiben gemeinsam nutzbar.
+Die Streckenarchive `art/0.trb` bis `art/7.trb` speichern fertige Texturseiten. Auf 256 RGBA-Farbwerte folgen Blöcke mit Slot-ID, Materialschlüssel und komprimierter Länge (je 32 Bit Little Endian), dann zlib-Daten mit 4-Byte-Ausrichtung. Jede Seite enthält nach dem Entpacken 256 × 256 RGBA-Pixel. Die Reihenfolge im Netz folgt den vom Rennkern gemeldeten Slots. Alpine verwendet zusätzliche lokale Seiten ab ID 256. Die Farben und Bildinhalte basieren teilweise auf den bisherigen Vorlagen. Der Export macht die Laufzeit unabhängig von den alten Grafikdateien.
 
 ### Strecken
 
@@ -40,17 +40,19 @@ Auf 15 Wiesenabschnitten kannst du die Kurven über den Randstreifen schneiden. 
 
 Mit **Hindernisse** hat jede Abkürzung eine eigene Falle. Auf der Holzbrücke brechen die morschen Bretter links kurz nach dem ersten Kontakt für gut zwei Sekunden ein. Die abgebrochenen Enden bleiben an den Trägern hängen. Rechts bleibt die Brücke befahrbar. Beim Aufstieg rollen zwei Baumstämme nacheinander quer über den Weg. Am Schneepass schiebt eine kleine Lawine das Auto zur Seite. Staub, Schneewolken und ein anschwellendes Rumpeln kündigen die Bewegung an. Auf der Talabfahrt zieht sich eine Schlammrinne quer über den gesamten Weg. Sie bremst das Auto und erschwert das Lenken. Je mehr Räder im Schlamm sind, desto stärker sinkt das Tempo. Die Seitenangaben gelten für die normale Fahrtrichtung ohne Spiegelung.
 
-Der Host übergibt der Simulation pro Fahrzeug die nahen Segmente der sichtbaren Leitplanken und Tunnelwände. Der [Adapter](../tools/funtracks/bridge.c) ruft in jedem Physikschritt dieselbe Kontaktberechnung wie auf den sieben anderen Kursen auf. Kontaktpunkt, Fahrzeugkontur, Drehung und Geschwindigkeit zur Bande bestimmen den Stoß. Das interne Eingabepaket für Alpine enthält 14 Grundwerte und Platz für fünf Segmente mit je vier Koordinaten. Beide Plattformen benötigen dazu die passende Simulation.
+Der Host übergibt der Simulation pro Fahrzeug die nahen Segmente der sichtbaren Leitplanken und Tunnelwände. Vor jedem Bewegungsschritt prüft er, ob ein Radfühler eine dieser Kanten erreicht. Bei Kontakt fragt er alle vier Bodenhöhen mit halbem Abstand zur Fahrzeugmitte erneut ab. Wie auf den sieben anderen Kursen prüft die Recompilation anschließend die bewegte Fahrzeugkontur nur bei gemeldetem Wandkontakt auf einen Stoß. Fehlender Boden allein löst keinen Abprall aus.
+
+Das interne Eingabepaket für Alpine enthält neun Grundwerte und Platz für fünf Segmente mit je vier Koordinaten. Die gemeinsame Antwort für alle Fahrzeuge enthält je vier Höhen und Beläge sowie den Abfragemodus (0 normal, 1 halber Abstand, 2 halber Abstand mit Wandkontakt). Host und [native Simulation](../tools/funtracks/bridge.c) müssen auf beiden Plattformen dieselben Modi verwenden.
 
 Der [Streckenverlauf](../app/public/funtracks/alpine.js) führt aus dem grünen Tal über die Schlucht und mehrere Kehren zum verschneiten Gipfel und zurück ins Tal. Auf Schnee haben die Reifen weniger Grip. Vier Nebenwege verzweigen sich ohne eigene Schilder. Der erste beginnt links vor dem Viadukt. Ziele bei geradem Anlauf auf mindestens 136 km/h an der Absprungkante. Die Flugbahn entscheidet, ob du die Landefläche erreichst. Bei einem verfehlten Sprung setzt dich das Spiel auf der Hauptstrecke wieder ein. Bleibt der Platz besetzt, sucht es dahinter einen freien Punkt derselben Runde. Die drei anderen Wege sind schmaler und bremsen das Auto. Ihre Einmündungen folgen der Höhe und Richtung der Hauptstraße. Die Spiegelung tauscht die Seiten. Zwei Steinschläge, die querende Bergbahn und zwei entgegenkommende Lieferwagen lassen sich über **Hindernisse** ausschalten.
 
-Der native Prozess lädt die Fahrzeuge und berechnet die Fahrzeugbewegung auch auf Alpine Overdrive. Der [Host](../app/games/funtracks/alpine.mjs) übergibt die [Bodenwerte der vier Räder](../app/games/funtracks/alpine-contact.mjs) im 28-ms-Takt und berücksichtigt Streckenführung, Sprünge, Hindernisse und KI. Die Clients erstellen die [3D-Umgebung](../app/public/funtracks/alpine-art.js) lokal. Ignition zeigt eine vereinfachte Fassung des neuen Kurses. Die Vorschau zeigt Regen, Schnee oder Wüstenstaub abhängig von Strecke und Wetterschalter. Die Vorschaubilder für den neuen Kurs lassen sich mit `LC_FT_TRACK=7` und `node tools/funtracks/previews.mjs` erzeugen.
+Der native Prozess lädt die Fahrzeuge und berechnet die Fahrzeugbewegung auch auf Alpine Overdrive. Der [Host](../app/games/funtracks/alpine.mjs) übergibt die [Bodenwerte der vier Räder](../app/games/funtracks/alpine-contact.mjs) für jeden Integrationsschritt mit 72 Hz. Die Recompilation berechnet daraus Haftung, Neigung und Federung. Der Host ordnet die Weltposition wieder der Strecke zu und steuert die besonderen Sprünge, Fallen und die KI. Die Clients erstellen die [3D-Umgebung](../app/public/funtracks/alpine-art.js) lokal. Die Vorschau zeigt Regen, Schnee oder Wüstenstaub abhängig von Strecke und Wetterschalter. Die Vorschaubilder für den neuen Kurs lassen sich mit `LC_FT_TRACK=7` und `node tools/funtracks/previews.mjs` erzeugen.
 
-Die [Anzeigenamen](../app/public/funtracks/tracks.js) gelten für beide Grafikpakete. Die bisherigen Werte für das frühere Paket Turbo Rally und für Retro Mix führen beide zu Retro Mix. Strecken-IDs und die Zuordnung der Audiotitel bleiben erhalten.
+Die [Anzeigenamen](../app/public/funtracks/tracks.js) gelten für alle Profile. Strecken-IDs und die Zuordnung der Audiotitel bleiben erhalten.
 
 ## Rennen und Wertung
 
-Mehrere Fahrer dürfen dasselbe Fahrzeug wählen. Die Vorschau und beide Renderer verwenden dieselben [Lackmasken](../app/public/funtracks/paint.js). Jeder Fahrer sieht die LANcade-Profilfarben aller Teilnehmer. Ohne Profilfarbe bleibt der ursprüngliche Lack erhalten. Die Startnummer bleibt über dem Fahrzeug sichtbar, auch wenn du Namen ausblendest. Die Raumleitung bestimmt Strecke, Hindernisse und die gemeinsame Stärke der Computerfahrer. Bei Grün beschleunigst du mit W, S bremst, A und D lenken. Alternativ funktionieren die Pfeiltasten. Die Leertaste zündet den Turbo. Q zeigt den Rückblick und Tab die Rangliste. Drehe das Mausrad über der Rennansicht vorwärts, um bis zur Fahrerperspektive heranzufahren. Rückwärts gelangst du über zwei Verfolgeransichten, die Standardkamera und die Übersicht bis zur Draufsicht. Die sechs Stufen gelten nur für deine Ansicht. In der Fahrerperspektive werden Karosserie und Räder des eigenen Wagens ausgeblendet. Die Tasten und das Gamepad sind über LANcade konfigurierbar.
+Mehrere Fahrer dürfen dasselbe Fahrzeug wählen. Die Vorschau und beide Renderer verwenden dieselben [Lackmasken](../app/public/funtracks/paint.js). Jeder Fahrer sieht die LANcade-Profilfarben aller Teilnehmer. Ohne Profilfarbe bleibt der ursprüngliche Lack erhalten. Wenn du die Namen ausblendest, zeigt das Spiel stattdessen die Startnummer. Die Raumleitung bestimmt Strecke, Hindernisse und die gemeinsame Stärke der Computerfahrer. Bei Grün beschleunigst du mit W, S bremst, A und D lenken. Alternativ funktionieren die Pfeiltasten. Die Leertaste zündet den Turbo. Q zeigt den Rückblick und Tab die Rangliste. Drehe das Mausrad über der Rennansicht vorwärts, um bis zur Fahrerperspektive heranzufahren. Rückwärts gelangst du über zwei Verfolgeransichten, die Standardkamera und die Übersicht bis zur Draufsicht. Die sechs Stufen gelten nur für deine Ansicht. In der Fahrerperspektive werden Karosserie und Räder des eigenen Wagens ausgeblendet. Die Tasten und das Gamepad sind über LANcade konfigurierbar.
 
 Pro Strecke merkt sich der Raum bis zum Schließen die **Spiegelung**, die **Tageszeit** und die **Wettereffekte**. Die Raumleitung entscheidet vor dem Start. Die Streckenvorgabe zeigt Tokyo Bullet EX nachts und die übrigen sieben Kurse bei Tag. Der Spiegelmodus kehrt Bild und Lenkung gemeinsam um. Namen und Anzeigen bleiben lesbar. Die Streckenrichtung bleibt erhalten.
 
@@ -70,7 +72,7 @@ Ab 65 km/h kannst du auf Geraden im Windschatten eines anderen Autos beschleunig
 
 Der Host berechnet den [Windschatten](../app/games/funtracks/draft.mjs) alle 28 ms. Nur der stärkste Effekt zählt. Die native Simulation begrenzt die zusätzliche Beschleunigung bei Vollgas auf 2,4 m/s² vor der Traktionsgrenze, dämpft sie bei aktiver Aufholhilfe und reduziert sie von 185 bis 205 km/h auf null. Die Eingaben der Spieler enthalten keine Windschattenwerte.
 
-Liegen zwei Zielzeiten weniger als 200 ms auseinander, zeigt der Endstand ein vergrößerbares **Zielfoto** des engsten Zieleinlaufs. In den ersten sieben Cup-Rennen erscheint es im Zwischenstand. Die Aufnahme zeigt die beiden Autos im Simulationsschritt der ersten Überquerung aus der Vogelperspektive. Die Startnummern kennzeichnen die Autos. Der Host hält die Positionen auch für neu verbundene Zuschauer bereit. Jeder Client zeichnet das Bild mit seinem Grafikpaket. Die Zeiten der Simulation bestimmen die Reihenfolge. Bei Zeitgleichheit gibt es keine visuelle Stichentscheidung. Wertung, Titel und LANdash-Meldung bleiben unverändert.
+Liegen zwei Zielzeiten weniger als 200 ms auseinander, zeigt der Endstand ein vergrößerbares **Zielfoto** des engsten Zieleinlaufs. In den ersten sieben Cup-Rennen erscheint es im Zwischenstand. Die Aufnahme zeigt die beiden Autos im Simulationsschritt der ersten Überquerung aus der Vogelperspektive. Die Startnummern kennzeichnen die Autos. Der Host hält die Positionen auch für neu verbundene Zuschauer bereit. Jeder Client zeichnet das Bild aus den gespeicherten Fahrzeugpositionen. Die Zeiten der Simulation bestimmen die Reihenfolge. Bei Zeitgleichheit gibt es keine visuelle Stichentscheidung. Wertung, Titel und LANdash-Meldung bleiben unverändert.
 
 ### Sprints
 
@@ -123,15 +125,15 @@ Eine Party-Session mit Turbo Rally ist auf zwölf aktive Teilnehmer begrenzt. Es
 
 [Der Spielraum](../app/games/funtracks/index.mjs) startet je Rennen einen eigenen Windows-Prozess mit temporärem Datenordner. [Der Adapter](../tools/funtracks/adapter.cmake) verändert nur generierte Build-Kopien. [Die Brücke](../tools/funtracks/bridge.c) liefert nach jedem Simulationsschritt Zeiten, Runden, Position und die Kameraparameter pro Fahrer. Nur der Spielprozess bestimmt die Ergebnisse. Browser melden ausschließlich Bedieneingaben und Lobbyaktionen.
 
-Der Host springt direkt in die Rennsimulation. Intro und Originalmenü werden übersprungen. Die gemeinsame LANcade-Lobby übernimmt alle Einstellungen. Zu Beginn und beim Wiederverbinden erhält jeder Client die Originalmodelle, Texturen und Ausgangspositionen. Neue Objekte werden bei Bedarf ergänzt. Danach überträgt der Host Kameradaten und Änderungen gegenüber dem Startzustand. Ein ausgelassenes Bewegungspaket beeinflusst das folgende Bild dadurch nicht.
+Der Host springt direkt in die Rennsimulation. Intro und Originalmenü werden übersprungen. Die gemeinsame LANcade-Lobby übernimmt alle Einstellungen. Zu Beginn und beim Wiederverbinden erhält jeder Client die Modelle, die fertigen Retro-Mix-Texturen und die Ausgangspositionen. Neue Objekte werden bei Bedarf ergänzt. Danach überträgt der Host Kameradaten und Änderungen gegenüber dem Startzustand. Ein ausgelassenes Bewegungspaket beeinflusst das folgende Bild dadurch nicht.
 
-Der [Client](../app/public/funtracks/scene.js) zeichnet seine eigene Ansicht. **Widescreen** nutzt bei mehr als 16:10 automatisch die zusätzliche Breite im Spielfeld. Der vertikale Blickwinkel bleibt gleich. Die Ausgabe passt sich auch beim Ändern der Fenstergröße an, etwa auf 1280 × 720 bei einem Spielfeld mit 16:9. Die sechs Mausradstufen gehen weich ineinander über. Die Rangliste steht rechts. Links unten zeigt die Karte den Verlauf mit Abzweigungen und die Fahrer in den Farben der Rangliste. Ein weißer Ring markiert das verfolgte Auto. Die Streckenpunkte werden einmal pro Rennen übertragen, danach nutzt die Karte die vorhandenen Fahrzeugpositionen. [WebGPU](../app/public/funtracks/gpu.js) verwendet vierfache Kantenglättung. Nutze dafür einen unterstützten Browser über localhost oder vertrauenswürdiges HTTPS. Über eine unverschlüsselte LAN-Adresse oder auf Geräten ohne WebGPU wird lokal mit WebGL 2 in derselben Auflösung gerendert. Die Texturen werden pixelgenau abgetastet. Die Transparenzeffekte der Farbtabellen werden in RGBA angenähert. Zuschauer können zwischen automatischer Regie und freier Fahrerwahl wechseln. Der Browser spielt die Musik und die ausgewählten Motor- und Turbo-Samples vom Medium. Das HD-Paket wird nicht benötigt.
+Der [Client](../app/public/funtracks/scene.js) zeichnet seine eigene Ansicht. **Widescreen** nutzt bei mehr als 16:10 automatisch die zusätzliche Breite im Spielfeld. Der vertikale Blickwinkel bleibt gleich. Die Ausgabe passt sich auch beim Ändern der Fenstergröße an, etwa auf 1280 × 720 bei einem Spielfeld mit 16:9. Die sechs Mausradstufen gehen weich ineinander über. Die Rangliste steht rechts. Links unten zeigt die Karte den Verlauf mit Abzweigungen und die Fahrer in den Farben der Rangliste. Ein weißer Ring markiert das verfolgte Auto. Die Streckenpunkte werden einmal pro Rennen übertragen, danach nutzt die Karte die vorhandenen Fahrzeugpositionen. [WebGPU](../app/public/funtracks/gpu.js) verwendet vierfache Kantenglättung. Nutze dafür einen unterstützten Browser über localhost oder vertrauenswürdiges HTTPS. Über eine unverschlüsselte LAN-Adresse oder auf Geräten ohne WebGPU wird lokal mit WebGL 2 in derselben Auflösung gerendert. Die Texturen werden pixelgenau abgetastet. Die Transparenzeffekte der Farbtabellen werden in RGBA angenähert. Zuschauer können zwischen automatischer Regie und freier Fahrerwahl wechseln. Der Browser spielt Musik und Effekte aus dem geprüften Turbo-Rally-Paket.
 
 ### Darstellung und Effekte
 
 Der Host rechnet weiter in Schritten von 28 ms. Die [Zwischenbilder](../app/public/funtracks/motion.js) nutzen rund 40 ms Puffer und folgen der lokalen Bildwiederholrate. Die Kamera springt beim Rückblick direkt um. Die Simulation, die Rundenzeiten und LANdash verwenden weiter den unverzögerten Hostzustand.
 
-- Der [Client](../app/public/funtracks/island.js) erzeugt Low-Poly-Geometrie und Materialien für Snakebyte Island und [die sechs weiteren Kurse](../app/public/funtracks/courses.js). Die Zuordnung verwendet den Inhalt der indizierten Texturseiten. Andere Startaufstellungen ändern diese Zuordnung nicht. Auch unbekannte Texturseiten erhalten in Retro Mix eine Farbüberarbeitung. Wegweiser behalten ihre Konturen. Am Client entstehen [Mipmaps, Normalen und Rauigkeit](../app/public/funtracks/materials.js) aus den Farbwerten. Das sind Näherungen. Die Spiegelungen stammen aus einem pro Strecke berechneten Umgebungspanorama.
+- Der [Client](../app/public/funtracks/island.js) erzeugt Low-Poly-Geometrie und Materialien für Snakebyte Island und [die sechs weiteren Kurse](../app/public/funtracks/courses.js). Die Zuordnung nutzt stabile Materialschlüssel im Archiv und bleibt unabhängig von der Startaufstellung. Wegweiser behalten ihre Konturen. Am Client entstehen [Mipmaps, Normalen und Rauigkeit](../app/public/funtracks/materials.js) aus den Farbwerten. Das sind Näherungen. Die Spiegelungen stammen aus einem pro Strecke berechneten Umgebungspanorama.
 - Beide Grafikpfade verwenden [gemeinsame Shader](../app/public/funtracks/shading.js). Eine mit der Kamera wandernde Schattenkarte von 1024 × 1024, Tiefenvergleiche für die Umgebungsverschattung, Lichtstreuung entlang des Sehstrahls, Bloom und eine eigene Farbkorrektur je Strecke ergänzen die Texturen. Die vier nächsten Fahrzeuge können gleichzeitig die Umgebung beleuchten. Die Landschaft erhält ortsfeste Detailvariation, bewegtes Wasser und Wind in der Vegetation.
 - Die Rennbrücke übermittelt im bisherigen Fahrzeugdatensatz Oberfläche, Geschwindigkeit, Fahrzeugtyp und Zustände wie Sprung, Schlupf, Turbo oder Aufprall. Die [Effekte](../app/public/funtracks/effects.js) entstehen nur lokal. Pro Client bleiben maximal 512 Partikel und 384 Spurabschnitte aktiv. Bei einer Neuverbindung beginnen sie leer.
 
@@ -141,7 +143,7 @@ Der Host rechnet weiter in Schritten von 28 ms. Die [Zwischenbilder](../app/publ
 - [Zusätzliche Geometrie](../app/public/funtracks/scenery.js) nutzt die Originaltexturen der Streckenränder. Aus Position, Modell und Strecke entstehen reproduzierbare Grasbüschel, Gestein und kleine Aufbauten. Sie besitzen keine Kollision. Blätter lassen Licht durch, der Schattenverlauf bestimmt die Lichtstrahlen im Wald.
 - Wasserkontakt löst abklingende Wellen aus. Bis zu 24 Wellenfronten überlagern sich gleichzeitig in der Nähe der Kamera. Turbo erzeugt Hitzeflimmern am Auspuff. Im Tageslicht von Gold Rush ’88 flimmert auch die Ferne.
 - Unter **Deine Einstellungen → Rennansicht** lassen sich **Schattenkaskaden** und **Objektbewegungsunschärfe** unabhängig einschalten. Beide Optionen sind standardmäßig eingeschaltet. Gespeicherte persönliche Einstellungen haben Vorrang. Die Kaskaden teilen den Schattenbereich in einen scharfen Nahbereich und einen größeren Fernbereich. Die Unschärfe betrifft Reifen und rotierende Streckenteile. Die Karosserie, der Untergrund und die Beschriftung bleiben scharf.
-- Die [Audioausgabe](../app/public/funtracks/audio.js) dekodiert die Musik der lokalen CD-Kopie und spielt sie in einer Schleife über denselben Web-Audio-Kontext wie die Effekte ab. Alle elf Fahrzeugtypen verwenden je zwei Motorsamples (WAV oder GF1-Patch) und ihre vier Kennlinien aus ENGINE.INF. Die Simulation überträgt den Drehzahlindex und einen Zähler für das originale Explosionsereignis im bisherigen Datenfeld des ersten Rads. Explosionen zeigen Feuer, Funken und Rauch. Leichte Kontakte lösen keine Explosion aus. Die Schalter für Musik und Effekte in der Party-Lobby bleiben wirksam.
+- Die [Audioausgabe](../app/public/funtracks/audio.js) dekodiert die sechs Spielschleifen aus dem geprüften Paket und spielt sie in einer Schleife über denselben Web-Audio-Kontext wie die Effekte ab. Die [127 lokal gespeicherten ElevenLabs-Effekte](audio-remaster/funtracks/ElevenLabs.md) enthalten je zwei PCM16-Schleifen für alle elf Fahrzeugtypen. Die vier Kennlinien pro Modell in motors.json steuern weiterhin die Motoren. Die Simulation überträgt den Drehzahlindex und einen Zähler für das originale Explosionsereignis im bisherigen Datenfeld des ersten Rads. Explosionen zeigen Feuer, Funken und Rauch. Leichte Kontakte lösen keine Explosion aus. Die Schalter für Musik und Effekte in der Party-Lobby bleiben wirksam.
 - Unter **Deine Einstellungen** zeigt die Lobby das gewählte Auto über der Strecke. [Die Vorschau](../tools/funtracks/garage.mjs) rendert Karosserie und Räder aus dem lokalen Datensatz. Tempo nach rund einer Sekunde (36 Schritte), Zeit bis 60 km/h und Fahrzeugmasse sind Spielwerte. Die Messung erfolgt beim Einzelstart auf Gold Rush ’88 ohne Turbo und Hindernisse. Das Gewicht stammt aus g_app_vehicle_initial_motion_values.
 
 ## Prüfung der Streckeneffekte
@@ -172,7 +174,7 @@ node tools/funtracks/contacts.mjs | Tee-Object -FilePath out/funtracks/contacts-
 node --test tests/funtracks-alpine.test.mjs tests/funtracks-render.test.mjs
 ```
 
-[Die Alpine-Tests](../tests/funtracks-alpine.test.mjs) fahren alle vier Nebenwege bis hinter die Einmündung und lösen die fünf bisherigen Hindernisse sowie die vier Schneebrocken und zwei heißen Quellen mit und ohne Kollision aus. Der Schneerutsch quert die Fahrbahn hinter dem Tunnel in vier Schüben. Die beiden Quellen kündigen ihren Ausbruch mit Dampf an und schleudern das Fahrzeug bei einem Treffer in die Luft. Die Option „Hindernisse“ schaltet beide Ereignisse ab. Die Tests im Spielraum prüfen zusätzlich den zu kurzen Sprung und die sichere Landung. Die Kamera übernimmt Projektion und Nachlauf der bisherigen Kurse. Für den eigenen Kurs berechnet der Host die Vorschau aus dem kommenden Kurvenverlauf.
+[Die Alpine-Tests](../tests/funtracks-alpine.test.mjs) fahren alle vier Nebenwege bis hinter die Einmündung und lösen die fünf bisherigen Hindernisse sowie die vier Schneebrocken und zwei heißen Quellen mit und ohne Kollision aus. Der Schneerutsch quert die Fahrbahn hinter dem Tunnel in vier Schüben. Die beiden Quellen kündigen ihren Ausbruch mit Dampf an und schleudern das Fahrzeug bei einem Treffer in die Luft. Die Option „Hindernisse“ schaltet beide Ereignisse ab. Die Tests im Spielraum prüfen zusätzlich den zu kurzen Sprung und die sichere Landung. Die originale Verfolgerkamera verwendet die lokale Streckenrichtung. Alpine hat keine vorgegebenen Kamerahöhen aus den CD-Daten. Die [Physiktests](../tests/funtracks-physics.test.mjs) vergleichen alle elf Fahrzeuge mit Tokyo bei identischen Eingaben bis vor dem ersten Bandenkontakt.
 
 ### Bild und Ton vergleichen
 
@@ -191,10 +193,11 @@ Die beiden Aufnahmeschritte akzeptieren auch einzelne Fälle wie `0-208-300` fü
 
 ## Lokalen Testbuild erstellen
 
-Nach einem Build von **funtracks_dev** mit den unten aufgeführten CMake-Befehlen einmal die Daten extrahieren und die Vorschauen erzeugen. Für Vorschauen und Browsertests werden Chrome und das Node-Modul Playwright benötigt. Das Extraktionsskript liest die geprüfte CUE/BIN-Ausgabe direkt, ohne das Abbild einzubinden. FFmpeg wird über die Umgebungsvariable FFMPEG oder die lokale File-Converter-Installation gefunden.
+Die regulären Entwicklungstests verwenden die mitgelieferte Simulation und die geprüften Ressourcen unter `resources/turbo-rally/`. Der frühere CD-Import entfällt. Für die optionalen Vorschauen und Browsertests werden Chrome und das Node-Modul Playwright benötigt.
 
 ```powershell
-node tools/funtracks/extract.mjs
+node build/turbo-rally.cjs
+node --test tests/funtracks-export.test.mjs
 node tools/funtracks/previews.mjs
 ./Build.ps1
 $env:LC_FT_FULL_GRID='1'
@@ -204,11 +207,6 @@ $env:LC_FT_BENCH='leistung'
 $env:LC_FT_TRACK='2'
 node tests/funtracks-grid.cjs ./runtime/LANcade.exe 6
 node tests/funtracks-grid.cjs ./runtime/LANcade.exe 12
-$env:LC_FT_BENCH='original'
-$env:LC_FT_REFERENCE='1'
-node tests/funtracks-grid.cjs ./runtime/LANcade.exe 6
-node tests/funtracks-grid.cjs ./runtime/LANcade.exe 12
-Remove-Item Env:LC_FT_REFERENCE
 ```
 
 Die Leistungsmessung schreibt `out/funtracks/leistung-6.json` und `leistung-12.json`. Sie misst pro Browser zwölf Sekunden lang die Abstände der an die Grafik-API übergebenen Rennbilder, die empfangenen Simulationsschritte und die Größe der Bewegungspakete. Die Eingabefolge enthält Gas, Turbo, Lenkung und Bremsen. Alle Browser teilen dieselbe GPU. Die Messung erfasst weder die Ausgabe am Monitor noch die Verzögerung eines physischen Netzwerks.
@@ -216,7 +214,6 @@ Die Leistungsmessung schreibt `out/funtracks/leistung-6.json` und `leistung-12.j
 Für den [Streckenvergleich](../tools/funtracks/benchmark.mjs) alle acht Kurse nacheinander messen. Die Testprofile verwenden die Voreinstellung Retro Mix. Die Schalter für Schattenkaskaden und Objektbewegungsunschärfe sind aktiv. Den Build während der Messreihe unverändert lassen.
 
 ```powershell
-$env:LC_FT_REFERENCE='0'
 $env:LC_FT_MIXED=''
 $env:LC_FT_GL=''
 $env:LC_FT_SHOTS='1'
@@ -236,7 +233,7 @@ foreach ($track in 0..7) {
 node tools/funtracks/benchmark.mjs
 ```
 
-Der lokale Bericht unter `out/funtracks/Turbo-Rally.html` zeigt alle acht Strecken mit verschiebbarem Bildvergleich zwischen Ignition und Retro Mix. Alle 16 Messungen beziehen sich auf Retro Mix. Die Testbilder und Daten bleiben im lokalen Ordner.
+Der lokale Bericht unter `out/funtracks/Turbo-Rally.html` zeigt alle acht Strecken mit verschiebbarem Bildvergleich zwischen den Startfeldern mit sechs und zwölf Fahrern. Alle 16 Messungen beziehen sich auf Retro Mix. Die Testbilder und Daten bleiben im lokalen Ordner.
 
 Der Browsertest mit sechs oder zwölf getrennten Profilen prüft die Kameras, Eingaben, Auflösung und gemeinsame Siegerehrung nach Aufgabe. Mit `LC_FT_GL=1` prüft der letzte Fahrer WebGL 2. Die Tests mit `LC_FT_FULL_GRID=1` fahren zusätzlich mit sechs automatisierten Fahrern im Spielraum und mit zwölf in der Simulation auf allen acht Strecken bis ins Ziel.
 
@@ -244,17 +241,46 @@ Der Test auf Cape Thor 16-Bit mit einem Host und elf Bots prüft in Expanded auc
 
 ## Reguläre Windows- und Android-Builds
 
-Beide Builds prüfen `resources/turbo-rally/sha256.json` und verwenden ausschließlich das gemeinsame Laufzeitpaket in diesem Verzeichnis. Es enthält 261 Spieldateien, das Datenmanifest, 29 Vorschauen und sechs Ogg-Dateien. Windows bettet die x64-Simulation in die EXE ein. Android packt die ARM64-Simulation als `lib/arm64-v8a/libturborally.so` in die APK. CD-Abbild, Quellarchive, Spielstände, HD-Paket und Entwicklungswerkzeuge bleiben außerhalb der Runtime.
+Beide Builds prüfen `resources/turbo-rally/sha256.json` und verwenden ausschließlich das gemeinsame Laufzeitpaket in diesem Verzeichnis. Es enthält 37 unveränderte Fahrzeug- und Streckendateien, acht Grafikarchive, eine Motorkennlinientabelle, 127 neu produzierte Sounds, 20 Vorschauen, sechs Musikstücke und zwei Dateilisten. Windows bettet die x64-Simulation in die EXE ein. Android packt die ARM64-Simulation als `lib/arm64-v8a/libturborally.so` in die APK. CD-Abbild, Quellarchive, Spielstände, HD-Paket und Entwicklungswerkzeuge bleiben außerhalb der Runtime.
 
 Für normale Builds genügen `./Build.ps1` und `./android/Build.ps1 -Release`. Die Prüfung `node build/turbo-rally.cjs` funktioniert ohne lokale Spieldaten unter `out/`. Der Windows-Test `tests/turbo-rally-release.test.mjs` startet mit `LANCADE_TEST_EXE` ein Rennen für zwei Spieler. `android/Test-RallyPackage.ps1 -Apk <Pfad>` prüft die APK auch nach dem Signieren.
 
-Nur für die Pflege des Pakets die beiden Simulationen mit den LANcade-Anpassungen bauen. Für ARM64 dazu `node tools/funtracks/portable.cjs <NDK-Pfad>` aufrufen. Die Lizenz von wgpu-native aus der zum Windows-Build passenden Version unter `out/funtracks/wgpu-LICENSE-MIT.txt` ablegen. Mit `node tools/funtracks/stage-release.cjs <Pfad-zu-llvm-strip.exe>` eine neue Kopie in einem noch nicht vorhandenen Verzeichnis `out/funtracks/release-candidate/` erzeugen. Versionsstand, Abhängigkeiten, Hinweise, Dateiänderungen und Prüfsummen vor Übernahme in `resources/turbo-rally/` abgleichen. Nur die geprüften Dateien übernehmen.
+Die Simulation erhält ausschließlich Modell-, Strecken- und Oberflächendaten aus [data.json](../resources/turbo-rally/data.json). [sfx.json](../resources/turbo-rally/sfx.json) ordnet die 105 Effekt-IDs und 22 Motorschleifen direkt den neuen WAV-Dateien zu. Die alten Samples und CD-Musikspuren bleiben lokale Referenzen außerhalb des Pakets.
+
+### Grafiken und Kennlinien bearbeiten
+
+Die acht geprüften TRB-Archive und `motors.json` sind die Arbeitsgrundlage. Zusammen mit `sha256.json` genügen sie für den Export. Die Werkzeuge lesen ihre Eingaben aus `resources/turbo-rally/` und schreiben in ein gesondertes Arbeitsverzeichnis. Ohne Argumente ist dies `out/funtracks/baked/`. Die Farbtabellen, die Zuordnung der Materialschlüssel und die Kennlinien aller elf Modelle bleiben bytegenau erhalten.
+
+```powershell
+node tools/funtracks/bake.mjs
+node tools/funtracks/motor-curves.mjs
+```
+
+Um einzelne Seiten auszutauschen, zuerst in einen leeren Ordner entpacken. Jede Datei heißt `<Strecken-ID>-<Slot-ID>.rgba`. Sie enthält 256 × 256 Pixel zeilenweise von oben links mit je einem Byte für Rot, Grün, Blau und Alpha ohne Kopfzeile. Alle Seiten behalten ihren Dateinamen. Der Rückimport prüft die Größe jeder Seite und übernimmt unveränderte Blöcke einschließlich ihrer Kompression direkt aus dem geprüften Archiv.
+
+```powershell
+node tools/funtracks/bake.mjs out/funtracks/seiten --unpack
+# Nach der Bearbeitung
+node tools/funtracks/bake.mjs out/funtracks/kandidat --from out/funtracks/seiten
+```
+
+Nur für die Neuberechnung der 37 zusätzlichen Alpine-Seiten aus dem lokalen Grafikcode benötigt `node tools/funtracks/bake.mjs out/funtracks/alpine --alpine` Chrome und Playwright. Die separat beibehaltenen 37 Fahrzeug- und Streckendateien bleiben davon unberührt. Die Exporte ersetzen keine freigegebenen Dateien automatisch.
+
+Die LANcade-Werbung wird beim Export direkt in die Streckentexturen gezeichnet. `node tools/funtracks/bake.mjs out/funtracks/schilder --signs` aktualisiert die Motive aus `tools/funtracks/signs.mjs`. Mit zusätzlichem `--alpine` werden auch die Dorfschilder aus `app/public/funtracks/alpine-village.js` neu berechnet. Die Formen der Schilder und Durchbrüche bleiben durch den vorhandenen Alphakanal erhalten.
+
+### Paketkandidat prüfen
+
+`node tools/funtracks/stage-release.cjs` kopiert das geprüfte Paket einschließlich beider Simulationen und der Lizenzhinweise in das noch nicht vorhandene Verzeichnis `out/funtracks/release-candidate/`. Dafür genügen Node und die geprüften Paketdateien.
+
+Nur bei Änderungen am nativen Simulationscode die betroffenen Binärdateien aus dem Recompilation-Checkout neu bauen. Für ARM64 dazu `node tools/funtracks/portable.cjs <NDK-Pfad>` aufrufen. Die Lizenz von wgpu-native aus der zum Windows-Build passenden Version unter `out/funtracks/wgpu-LICENSE-MIT.txt` ablegen. Mit `node tools/funtracks/stage-release.cjs <Pfad-zu-llvm-strip.exe>` eine neue Kopie in einem noch nicht vorhandenen Verzeichnis `out/funtracks/release-candidate/` erzeugen. Versionsstand, Abhängigkeiten, Hinweise, Dateiänderungen und Prüfsummen vor Übernahme in `resources/turbo-rally/` abgleichen. Nur die geprüften Dateien übernehmen.
 
 ### Freigabe der Spielressourcen
 
 Der Projektinhaber bestätigt die Freigabe des ehemaligen Entwicklers für die Verwendung und öffentliche Weiterverteilung der Assets von **Ignition / Bleifuß Fun** in LANcade über GitHub, einschließlich aller sechs Originalmusikstücke. Die separate Rennsimulation basiert auf [fun-tracks-recomp](https://github.com/Karlos-fr/fun-tracks-recomp). Der verwendete Quellstand und die Hinweise zu den Bibliotheken stehen in `resources/turbo-rally/NOTICES.txt`. Der Projektinhaber bestätigt außerdem die persönliche Freigabe des Programmierers für die Weiterverteilung des Simulationscodes mit LANcade. Die Bestätigung gilt für die Windows- und Android-Versionen. Ein gesonderter Lizenztext für das Hauptprojekt liegt dem verwendeten Checkout nicht bei.
 
-## Separate Entwicklungsstarts
+## Optionale Originalvergleiche im lokalen Projekt
+
+Die folgenden Werkzeuge betreffen nur die historische Referenz. `Prepare.ps1`, `Spielen.cmd` und `check.mjs` gehören zur separaten Installation. `extract.mjs` und `sfx-masters.mjs` dienen dem früheren Medien- und Tonvergleich. Keines davon ist Voraussetzung für Export, Vorschauen, Rennraumtests oder Paketbau.
 
 - [Spielen.cmd](../tools/funtracks/Spielen.cmd) startet den Entwicklungsbuild mit der privaten Datenkopie. Wähle ein **Einzelrennen** und bleibe auf dem Ergebnisbildschirm, bis alle Fahrzeuge das Ziel erreicht haben. Nach dem Beenden des Spiels öffnet sich die gemeinsame LANcade-Siegerehrung für das letzte vollständige Rennen. Sie lässt sich über `out/funtracks/Siegerehrung.html` erneut ansehen. Ohne vollständiges Ergebnis bleibt die letzte Vorschau erhalten.
 - `out/funtracks/play/FunTracks.exe` startet das unveränderte [Windows-Release 0.10.0-alpha](https://github.com/Karlos-fr/fun-tracks-recomp-releases/releases/tag/v0.10.0-alpha). Für ein natives Netzwerkspiel auf allen PCs dieselbe Version verwenden. Im Mehrspielermenü das Netzwerkspiel wählen und eine Partie erstellen oder beitreten. Der native Netzwerkmodus für zwei bis sechs PCs hat seine eigene Lobby und keine LANcade-Wertung.
@@ -264,9 +290,9 @@ Der Projektinhaber bestätigt die Freigabe des ehemaligen Entwicklers für die V
 
 | Bestandteil | Stand |
 |---|---|
-| [Quellcode](https://github.com/Karlos-fr/fun-tracks-recomp/tree/c8aa96a3d15e2e424f6b630b67929f3e05d8de40) | `C:\Temp\FUNTRACKS-SRC`, Branch `main`, Commit `c8aa96a3d15e2e424f6b630b67929f3e05d8de40` |
-| Standardbuild | `C:\Temp\FUNTRACKS-SRC\build\windows-x64\Release\fun_tracks_recomp.exe` |
-| Originalmedium | `C:\Temp\IGNITION\BLEIFUSSFUN.CUE` und `.BIN`, eine Datenspur und sechs Audiospuren |
+| [Quellcode](https://github.com/Karlos-fr/fun-tracks-recomp/tree/c8aa96a3d15e2e424f6b630b67929f3e05d8de40) | `Privatarchiv\Quellen\FUNTRACKS-SRC`, Branch `main`, Commit `c8aa96a3d15e2e424f6b630b67929f3e05d8de40` |
+| Standardbuild | `Privatarchiv\Quellen\FUNTRACKS-SRC\build\windows-x64\Release\fun_tracks_recomp.exe` |
+| Originalmedium | `Privatarchiv\Quellen\IGNITION\BLEIFUSSFUN.CUE` und `.BIN`, eine Datenspur und sechs Audiospuren |
 | Windows-Paket | `out/funtracks/FunTracks-0.10.0-alpha-windows-x64.zip`, SHA-256 `324bb03113f9d734e40d57d98bba15297692869c211408f38687c418c7e163b7` |
 | Lokaler Eigenbau | `out/funtracks/build/engine/Release/fun_tracks_recomp.exe` |
 
@@ -296,7 +322,7 @@ node tools/funtracks/check.mjs finish
 
 ## Eigene Inhalte im separaten 3D-Entwicklungsstart
 
-In der integrierten Rennansicht ersetzt Snakebyte Island lokal Asphalt, Randmarkierungen, Startbanner, Teile der Küste, Wasser und Palmen durch prozedural erzeugte Materialien und Geometrie. Kollisionsflächen, Streckenverlauf und Originaldateien bleiben unverändert. Unbekannte Texturbelegungen, Gebäude, Fahrzeuge und weitere Objekte verwenden weiterhin Originaldaten. Das nachfolgende 3D-Texturpaket wirkt nur im separaten Renderer.
+Das folgende 3D-Texturpaket betrifft ausschließlich den separaten Referenzrenderer. Die integrierte Rennansicht verwendet die geprüften Retro-Mix-Archive.
 
 Das leere Austauschverzeichnis liegt unter `out/funtracks/play/packs/LANcade/`. Verwende bei aktiviertem 3D-Renderer die Texturauswahl in den Grafikoptionen oder setze bei geschlossenem Spiel `texture_pack=LANcade` in `fun_tracks_recomp.ini`. Mit `texture_pack=none` kehrst du zu den Originalen zurück. Fehlende Grafiken stammen weiter vom lokalen Medium.
 

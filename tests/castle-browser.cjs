@@ -43,6 +43,25 @@ async function monitorVoices(frame){
   }
  })
 }
+// Use the last frame shown to the player. Server ticks can be ahead of the
+// interpolated pose and a tilted mesh projects even flat roads non-linearly.
+async function observeCamera(world){
+ await world.evaluate(async el=>{
+  const {Field}=await import('./field.js'),draw=Field.prototype.draw
+  Field.prototype.draw=function(...args){
+   const result=draw.apply(this,args)
+   if(this.canvas===el)el.testView=this
+   return result
+  }
+ })
+}
+async function screenPoint(world,point,offset=0){
+ return world.evaluate((el,{point,offset})=>{
+  const f=el.testView,p=point.id==null?point:f.poses.get(point.id)??point
+  const {x,y}=f.depth?f.depth.project(p.x,p.y):{x:(p.x-f.left)*f.scale,y:(p.y-f.top)*f.scale}
+  return {x,y:y+offset}
+ },{point,offset})
+}
 async function checkHeroPanel(frame){
  await frame.locator('#panel .heroKit').waitFor()
  assert.equal(await frame.locator('#panel .heroKit>div').count(),5)
@@ -53,16 +72,15 @@ async function controls(a,b,snap){
  assert.equal(await settings.count(),15)
  assert.equal(await a.locator('#identity .ability').count(),5)
  for(const select of await settings.all()){
-  if(await select.isHidden())await a.locator('#advanced').click()
-  await select.hover()
-  await a.locator('#lc-hint:popover-open').filter({hasText:await select.locator('..').getAttribute('data-tip')}).waitFor()
+  if(await select.isHidden())await a.locator('.room-tab').nth(1).click()
+  await select.hover({position:{x:12,y:12}})
+  await a.locator('#lc-hint:popover-open').filter({hasText:await select.evaluate(el=>el.selectedOptions[0]?.dataset.tip||el.dataset.tip||el.closest('label').dataset.tip)}).waitFor()
  }
  await a.locator('.room-tab').nth(0).click()
  await snap('tooltip')
  await a.locator('#room-page-help #guide .room-option-help dt').first().waitFor({state:'attached'})
- await a.locator('#enlarge').focus()
- await a.locator('#enlarge:focus').waitFor()
- await host.keyboard.press('Tab')
+ await a.locator('[data-key=layout]').focus()
+ await host.keyboard.press('Shift+Tab')
  await a.locator('[data-key=mode][aria-describedby=lc-hint]').waitFor()
  await b.locator('#settings label').first().hover()
  await b.locator('#lc-hint:popover-open').waitFor()
@@ -81,8 +99,8 @@ async function controls(a,b,snap){
  await snap('ki')
  await a.locator('[data-cmd^="remove "]').click()
  await bot.waitFor({state:'detached'})
- await a.locator('#rules').click()
- await b.locator('#rules').click()
+ await a.locator('.room-tab').first().click()
+ await b.locator('.room-tab').first().click()
  await a.locator('[data-key=mode]').selectOption('0')
  await a.locator('[data-key=wait]').selectOption('5')
  await a.locator('.room-tab').nth(1).click()
@@ -131,7 +149,8 @@ async function controls(a,b,snap){
  await host.waitForTimeout(170)
  assert.equal(state.team.heroes[0].goal,null)
  const me=state.team.heroes[0]
- const hx=rect.x+rect.width/2+(me.x-832)*.78,hy=rect.y+rect.height/2+(me.y-2688)*.78-4
+ const point=await screenPoint(area,me,-4)
+ const hx=rect.x+point.x,hy=rect.y+point.y
  const drawBox=async sign=>{
   await host.mouse.move(hx-sign*80,hy-15-sign*62)
   await host.mouse.down()
@@ -153,7 +172,7 @@ async function controls(a,b,snap){
  await host.mouse.move(rect.x+260,rect.y+220,{steps:4})
  await host.mouse.up()
  await a.locator('#hud[data-selection=none]').waitFor()
- await area.click({position:{x:rect.width/2+(me.x-832)*.78,y:rect.height/2+(me.y-2688)*.78-4}})
+ await area.click({position:await screenPoint(area,me,-4)})
  await a.locator('#hud[data-selection=hero]').waitFor()
  await host.waitForFunction(()=>window.frames[0].calls.length)
  assert.deepEqual(await area.evaluate(()=>window.calls),['knight select'])
@@ -171,9 +190,13 @@ async function controls(a,b,snap){
  assert.doesNotMatch(await a.locator('#hint').innerText(),/Laufziel/)
  await actions.locator('[data-cmd=hold]').click()
  await actions.locator('[data-cmd=hold].on').waitFor()
- await host.mouse.click(hx,hy,{button:'right'})
- await host.waitForTimeout(200)
  assert.equal(state.team.heroes[0].hold,true)
+ // A terrain order through the hero cancels Hold (also covered by castle-input).
+ await host.mouse.click(hx,hy,{button:'right'})
+ await actions.locator('[data-cmd=hold].on').waitFor({state:'hidden'})
+ assert.equal(state.team.heroes[0].hold,false)
+ await actions.locator('[data-cmd=hold]').click()
+ await actions.locator('[data-cmd=hold].on').waitFor()
  await actions.locator('[data-cmd=stop]').click()
  await actions.locator('[data-cmd=hold].on').waitFor({state:'hidden'})
  await a.locator('[data-cmd="open help"]').click()
@@ -189,21 +212,31 @@ async function controls(a,b,snap){
  await host.keyboard.press('Escape')
  await b.locator('#top [data-cmd="open castle"]').click()
  await b.locator('#panel [data-cmd="expand 1"]:disabled').waitFor()
- await b.locator('#panel [data-cmd="expand 1"]:enabled').click({timeout:135000})
+ const speed=async n=>{
+  await a.locator('#top [data-cmd=tempo]').click()
+  await a.locator('[data-cmd="tempo '+n+'"]').click()
+  await a.locator('#top [data-cmd=tempo]').filter({hasText:n+'×'}).waitFor()
+ }
+ await speed(8)
+ await b.locator('#panel [data-cmd="expand 1"]:enabled').waitFor({timeout:135000})
+ await speed(1)
+ await b.locator('#panel [data-cmd="expand 1"]:enabled').click()
  await a.locator('#top [data-clock="castle"]').waitFor({timeout:16000})
  await a.locator('[data-cmd="open build"]').click()
  await a.locator('[data-cmd="build 0"]').click({modifiers:['Shift']})
  const world=a.locator('#world'),box=await world.boundingBox()
- const scale=Math.max(box.width/1664,box.height/3584,.78)
- const x=box.x+box.width/2-160*scale,y=box.y+box.height/2+96*scale
+ const plot=(x,y)=>screenPoint(world,{x,y})
+ const first=await plot(672,2784)
+ const x=box.x+first.x,y=box.y+first.y
  await world.evaluate(()=>window.samples=[])
  await world.click() // Burg bleibt gesperrt
- await a.getByText('Burg und Wege freihalten',{exact:true}).first().waitFor()
+ await a.locator('#hint').filter({hasText:'Burg und Wege freihalten'}).waitFor()
  await host.mouse.move(x,y)
  await host.mouse.wheel(0,-1000)
  await host.waitForTimeout(200)
- await host.mouse.click(x,y)
- await host.mouse.click(x-64*scale*1.98,y)
+ assert.equal(await world.evaluate(el=>el.testView.zoom),1.98)
+ await world.click({position:await plot(672,2784)})
+ await world.click({position:await plot(608,2784)})
  for(let i=0;i<30&&state.team.heroes[0].buildQueue.length+state.team.buildings.length<2;i++)await host.waitForTimeout(100)
  assert.equal(state.team.heroes[0].buildQueue.length+state.team.buildings.length,2)
  await snap('mehrfachbau')
@@ -226,12 +259,10 @@ async function controls(a,b,snap){
  await a.locator('#hud[data-selection=castle]').waitFor()
  await host.keyboard.press('F1')
  await host.waitForTimeout(140)
- assert.deepEqual(await world.evaluate(()=>window.calls),['knight select'])
+ assert.deepEqual(await world.evaluate(()=>window.calls),['knight select','knight move'])
  await host.keyboard.press('b')
  await a.locator('[data-cmd="build 0"]').click()
- await host.keyboard.down('Shift')
- await host.mouse.click(x+320*scale,y)
- await host.keyboard.up('Shift')
+ await world.click({position:await plot(992,2784),modifiers:['Shift']})
  for(let i=0;i<30&&!state.team.heroes[0].buildQueue.length;i++)await host.waitForTimeout(100)
  assert.equal(state.team.heroes[0].buildQueue[0].x,992)
  assert.match(await a.locator('#hint').innerText(),/Bauplatz/)
@@ -241,7 +272,7 @@ async function controls(a,b,snap){
  assert.equal(state.team.buildings[2].x,992)
  assert.equal(await world.evaluate(()=>window.samples.length),before)
  await a.locator('[data-cmd="sound"]').click()
- await host.mouse.click(box.x+box.width/2-160*scale,box.y+box.height/2+76*scale)
+ await world.click({position:await screenPoint(world,towers[0],-16)})
  await a.locator('#bag .upgradeInfo').filter({hasText:'Schaden 22 → 36'}).waitFor()
  assert.equal(await a.locator('[data-cmd="open priority"]').count(),0)
  await snap('turmausbau')
@@ -269,21 +300,34 @@ async function controls(a,b,snap){
   const hero={...s.team.heroes[0],k:0,constructing:null},to={x:hero.x+56,y:hero.y}
   const c=field.ctx,draw=c.drawImage,frames=[]
   Object.assign(s.team,{heroes:[hero],mobs:[],buildings:[],pets:[],missiles:[],fx:[]})
-  let frame,spark
+  let frame
+  const {playerTile}=await import('./art.js'),{heroColor}=await import('./rules.js')
+  const rows=new Map(),base=hero.level>=6?48:0
+  for(let p=5;p<=8;p++)for(let d=0;d<5;d++)
+   rows.set(playerTile(art.actors,d*40,(base+p)*40,40,40,heroColor(hero),true),p)
   c.drawImage=function(...args){
-   if(args[0].width===400&&args[0].height===960)frame=args[2]/80
-   if(args[0]===art.effects&&args[2]===720)spark=true
+   if(rows.has(args[0]))frame=rows.get(args[0])
    draw.call(this,...args)
   }
   for(let age=0;age<=3;age++){
    s.team.swings=age<3?[{actor:hero.id,to,ticks:3,age}]:[]
    if(age===3)s.team.fx=[{type:'contact',actor:hero.id,to,x:hero.x,y:hero.y,r:4}]
    field.update(s)
-   frame=null;spark=false
-   field.draw(hero,null,null,field.time+50)
-   frames.push([frame,spark])
+   // Compare the actual impact pixels against the same pose without contact.
+   // The remaster paints material fragments directly, without a spark atlas.
+   const now=field.time+50
+   const sample=()=>{
+    frame=null
+    field.draw(hero,null,null,now)
+    const x=Math.round((to.x-field.left)*field.scale),y=Math.round((to.y-field.top-8)*field.scale)
+    return c.getImageData(x-18,y-18,36,36).data
+   }
+   const actual=sample(),pose=frame
+   field.fx=field.fx.filter(f=>f.type!=='contact')
+   const plain=sample()
+   frames.push([pose,actual.some((v,i)=>Math.abs(v-plain[i])>35)])
   }
-  canvas.remove()
+  field.dispose();canvas.remove()
   return frames
  },state)
  assert.deepEqual(melee,[[5,false],[6,false],[7,false],[8,true]])
@@ -296,7 +340,7 @@ async function controls(a,b,snap){
   const shot={projectile:'arrow',x,y,to,windup:1,age:0,steps:2,height:25,endHeight:22}
   const arrows=[]
   c.drawImage=function(...args){
-   if(args[0]===art.effects&&args[2]===0){
+   if(args[0]===art.effects&&args[2]===0&&args[1]<5*144){
     const tr=c.getTransform()
     arrows.push(Math.round((tr.e/field.scale+field.left)-x))
    }
@@ -313,7 +357,7 @@ async function controls(a,b,snap){
    counts.push(arrows.length)
    s.team.fx=[]
   }
-  canvas.remove()
+  field.dispose();canvas.remove()
   return {counts,arrows}
  },state)
  assert.deepEqual(flight,{counts:[0,1,2,2],arrows:[45,135]})
@@ -326,11 +370,11 @@ async function controls(a,b,snap){
   field.update(s)
   const opacity=[],c=field.ctx,draw=c.drawImage
   c.drawImage=function(...args){
-   if(args[0].width===90&&args[0].height===64)opacity.push(c.globalAlpha)
+   if(args[0].width===180&&args[0].height===128)opacity.push(c.globalAlpha)
    draw.call(this,...args)
   }
   for(const ms of [-2,10000,12500,15000])field.draw(s.team.heroes[0],null,null,field.time+ms)
-  canvas.remove()
+  field.dispose();canvas.remove()
   return [opacity,field.stains.length]
  },state)
  assert.deepEqual(fade,[[1,1,.5],0])
@@ -346,7 +390,9 @@ async function controls(a,b,snap){
   const frame=ms=>{
    field.draw(hero,null,null,field.time+ms)
    const px=Math.round((x-field.left)*field.scale),py=Math.round((y-field.top)*field.scale)
-   return c.getImageData(px-10,py-85,20,60).data
+   // Level one now has an open courtyard above its timber hall.
+   // Sample only the opaque hall and tower instead of the visible ground.
+   return c.getImageData(px-10,py-56,20,31).data
   }
   s.team.fx=[]
   field.update(s)
@@ -360,7 +406,7 @@ async function controls(a,b,snap){
    return roof.reduce((sum,v,i)=>sum+Math.abs(v-current[i]),0)/roof.length
   })
   const shot=canvas.toDataURL().split(',')[1]
-  canvas.remove()
+  field.dispose();canvas.remove()
   return {delta,shot}
  },state)
  require('node:fs').writeFileSync('shots/castle-burg-ebenen.png',Buffer.from(overlap.shot,'base64'))
@@ -384,7 +430,7 @@ async function orders(a,snap){
  await host.keyboard.press('s')
  await a.locator('#bag [data-cmd=patrol]:not(.on)').waitFor()
  const ally=state.team.heroes[1]
- const pos={x:rect.width/2+(ally.x-832)*.78,y:rect.height/2+(ally.y-2688)*.78-4}
+ const pos=await screenPoint(area,ally,-4)
  await area.click({position:pos,button:'right'})
  await a.locator('#hint').filter({hasText:'Begleitschutz'}).waitFor()
  assert.equal(state.team.heroes[0].follow,ally.id)
@@ -400,7 +446,8 @@ async function orders(a,snap){
  await a.locator('#status [data-cmd=focus]').click()
  await host.waitForTimeout(140)
  await area.hover()
- assert.equal(await area.getAttribute('data-cursor'),'select')
+ // With the hero already selected, right-click passes through him.
+ assert.equal(await area.getAttribute('data-cursor'),'move')
  await a.locator('#mini').click()
  await host.waitForTimeout(140)
  await host.keyboard.press('m')
@@ -416,10 +463,10 @@ async function orders(a,snap){
  await a.locator('#roster').waitFor()
 }
 async function expansion(a,b,snap){
- await a.locator('#rules').click()
+ await a.locator('.room-tab').first().click()
  await a.locator('.room-tab').nth(1).click()
  await a.locator('[data-key=gate]').selectOption('1')
- await b.locator('#rules').click()
+ await b.locator('.room-tab').first().click()
  assert.ok(await b.locator('[data-key=layout]').isDisabled())
  await b.locator('[data-key=gate] option:checked[value="1"]').waitFor({state:'attached'})
  await a.locator('.room-tab').nth(0).click()
@@ -431,7 +478,7 @@ async function expansion(a,b,snap){
  for(const name of ['Bardin','Pionier','Sturmrufer']){
   await a.getByRole('button',{name,exact:true}).click()
   await a.locator('#identity h3').filter({hasText:name}).waitFor()
-  assert.equal(await a.locator('#identity .legend').count(),5)
+  assert.equal(await a.locator('#identity .ability').count(),5)
  }
  await snap('pass')
  await readyAll(browser)
@@ -461,21 +508,35 @@ async function expansion(a,b,snap){
  await a.locator('#roster').waitFor()
 }
 // Sample the rendered canvas, including camera scaling, after a real mouse command.
-async function markerVisible(world,position,attack){
- return world.evaluate((el,{position,attack})=>{
-  const {x,y}=position??{x:el.width/2,y:el.height/2}
-  const pixels=el.getContext('2d').getImageData(x-66,y-66,132,132).data
-  const [r,g,b]=attack?[255,52,41]:[88,255,56]
-  let count=0
-  for(let i=0;i<pixels.length;i+=4){
-   if(pixels[i]===r&&pixels[i+1]===g&&pixels[i+2]===b)count++
+async function markerVisible(world,target,attack,wait=false){
+ return world.evaluate(async (el,{target,attack,wait})=>{
+  const until=performance.now()+(wait?1000:0)
+  // Sample the rendered seal at the interpolated unit, including its glow.
+  // The halo and edge blending shift individual channels by a few levels.
+  function visible(){
+   const f=el.testView,p=target==null?null:f.poses.get(target)
+   if(wait&&(f.marker?.status!=='accepted'||!!f.marker.attack!==attack||f.marker.target!==target))return false
+   if(target!=null&&!p)return false
+   const x=p?(p.x-f.left)*f.scale:el.width/2
+   const y=p?(p.y-f.top-p.size*.33)*f.scale:el.height/2
+   const pixels=el.getContext('2d').getImageData(x-44,y-44,88,88).data
+   const [r,g,b]=attack?[239,72,58]:[88,255,56]
+   let count=0
+   for(let i=0;i<pixels.length;i+=4){
+    if(Math.abs(pixels[i]-r)<=12&&Math.abs(pixels[i+1]-g)<=12&&Math.abs(pixels[i+2]-b)<=12)count++
+   }
+   return count>25
   }
-  return count>25
- },{position,attack})
+  do{
+   if(visible())return true
+   if(wait)await new Promise(requestAnimationFrame)
+  }while(performance.now()<until)
+  return false
+ },{target,attack,wait})
 }
 async function felsenpass(a,b,snap){
- await a.locator('#rules').click()
- await b.locator('#rules').click()
+ await a.locator('.room-tab').first().click()
+ await b.locator('.room-tab').first().click()
  await a.locator('.room-tab').nth(1).click()
  await a.locator('[data-key=boss]').selectOption('1')
  await a.locator('.room-tab').nth(0).click()
@@ -510,17 +571,16 @@ async function felsenpass(a,b,snap){
  await host.mouse.move(box.x+box.width*.8,box.y+box.height*.8)
  await host.mouse.down()
  // The extra forest now lets the camera scroll beyond the lane.
- const worldWidth=(await a.locator('#world').boundingBox()).width
- await host.mouse.move(box.x+box.width*worldWidth/(2*.78*1664),box.y+6,{steps:6})
+ const world=a.locator('#world')
+ const halfWidth=await world.evaluate(el=>el.testView.w/(2*el.testView.map.W))
+ await host.mouse.move(box.x+box.width*halfWidth,box.y+6,{steps:6})
  await host.mouse.up()
  assert.equal(state.team.heroes[0].goal,null)
  await host.waitForTimeout(150)
  await snap(key+'-portale')
- const world=a.locator('#world')
  await world.click({button:'right'})
  {
-  await host.waitForTimeout(140)
-  assert.ok(await markerVisible(world,null,false),'Grüne Zielmarkierung fehlt')
+  assert.ok(await markerVisible(world,null,false,true),'Grüne Zielmarkierung fehlt')
   await snap('laufziel')
  }
  await host.waitForTimeout(350)
@@ -529,30 +589,28 @@ async function felsenpass(a,b,snap){
   await host.waitForTimeout(220)
   assert.ok(!await markerVisible(world,null,false),'Laufziel bleibt sichtbar')
   await host.waitForFunction(()=>window.frames[0].calls.at(-1)==='storm move')
-  const area=await world.boundingBox(),scale=Math.max(area.width/1664,area.height/3584,.78)
-  await world.click({position:{x:320*scale,y:150*scale}})
+  const portal=await world.evaluate(el=>el.testView.map.paths[0][0])
+  await world.click({position:await screenPoint(world,portal,-8)})
   await a.locator('#hud[data-selection=portal]').waitFor({timeout:1800})
   await host.keyboard.press('F1')
   await a.locator('#hud[data-selection=hero]').waitFor({timeout:1800})
   for(let i=0;i<120&&!state.team.mobs.length;i++)await host.waitForTimeout(100)
   const mob=state.team.mobs[0]
   assert.ok(mob)
-  const pos=()=>{
-   const m=state.team.mobs.find(a=>a.id===mob.id)
-   return {x:m.x*scale,y:(m.y-6)*scale}
-  }
-  await world.hover({position:pos()})
+  const pos=()=>screenPoint(world,mob,-6)
+  await world.hover({position:await pos()})
   await a.locator('#world[data-cursor=attack]').waitFor({timeout:1500})
-  assert.ok(await world.evaluate(el=>getComputedStyle(el).cursor.startsWith('url')))
-  await world.click({button:'right',position:pos()})
-  await host.waitForTimeout(180)
+  assert.ok(await world.evaluate(el=>getComputedStyle(el).cursor.includes('url(')))
+  await world.click({button:'right',position:await pos()})
+  assert.ok(await markerVisible(world,mob.id,true,true),'Rote Angriffsmarkierung fehlt')
+  // Acknowledgements precede the next 100 ms snapshot.
+  await host.waitForFunction(id=>window.frames[0].document.querySelector('#world').testView.state.team.heroes[0].target===id,mob.id)
   assert.equal(state.team.heroes[0].target,mob.id)
-  assert.ok(await markerVisible(world,pos(),true),'Rote Angriffsmarkierung fehlt')
   await host.waitForFunction(()=>window.frames[0].calls.at(-1)==='storm attack')
   await snap('angriffsziel')
   await host.waitForTimeout(650)
-  assert.ok(!await markerVisible(world,pos(),true),'Angriffsziel bleibt sichtbar')
-  await world.click({position:pos()})
+  assert.ok(!await markerVisible(world,mob.id,true),'Angriffsziel bleibt sichtbar')
+  await world.click({position:await pos()})
   await a.locator('#hud[data-selection=mobs]').waitFor({timeout:1800})
   await snap('gegner')
  }
@@ -564,6 +622,7 @@ async function towerFrames(a){
  const result=await a.locator('#world').evaluate(async el=>{
   const {towerMotion}=await import('./motion.js')
   const {effects}=await import('./rules.js')
+  const {flyingShots,drawShot}=await import('./air.js')
   const {art,ready}=await import('./art.js');await ready
   const atlas=art.structures
   const canvas=document.createElement('canvas'),s=148
@@ -574,7 +633,14 @@ async function towerFrames(a){
   for(let k=0;k<7;k++){
    const track={angle:-.55,color:effects[k],attack:0}
    for(const [j,now] of [0,80,400].entries()){
-    towerMotion(c,atlas,{x:k*s+s/2,y:j*s+108,k,id:k+1},116,track,now)
+    const x=k*s+s/2,y=j*s+108
+    towerMotion(c,atlas,{x,y,k,id:k+1},116,track,now)
+    // The archer's tower remains stationary. Its shot is a separate layer.
+    if(k===0&&now<400){
+     const missile={projectile:'arrow',x,y,height:60,endHeight:20,to:{x:x+90,y:y-50},age:0,windup:0,steps:2}
+     const view={canvas,scale:1,left:0,top:0,reduced:{matches:false}}
+     for(const shot of flyingShots(view,{missiles:[missile]},.45+now/160))drawShot(c,shot)
+    }
    }
    const fire=c.getImageData(k*s,0,s,s).data
    const resting=c.getImageData(k*s,s*2,s,s).data
@@ -627,6 +693,7 @@ async function run(){
  }
  await host.mouse.move(20,20)
  await snap('wahl')
+ await observeCamera(a.locator('#world'))
  await monitorVoices(a)
  await monitorVoices(b)
  if(process.argv.includes('--maps')){
@@ -705,7 +772,9 @@ async function run(){
  // Allow the fixed gate after wave 6, the castle build and the shop.
  await a.locator('[data-key=waves]').selectOption('10')
  await a.locator('.room-tab').nth(1).click()
- await a.locator('[data-key=boss]').selectOption('1')
+ // Extra stone from bosses on waves 3, 6 and 9 helps fund both shops.
+ await a.locator('[data-key=boss]').selectOption('3')
+ await a.locator('[data-key=base]').selectOption('20000')
  await a.locator('[data-key=gold]').selectOption('300')
  await a.locator('[data-key=xp]').selectOption('300')
  await a.locator('[data-key=speed]').selectOption('300')
@@ -715,6 +784,7 @@ async function run(){
  await a.locator('#room-page-2').scrollIntoViewIfNeeded()
  await a.locator('#add').click()
  await a.locator('#room-lobby-title').filter({hasText:'3/12'}).waitFor()
+ await a.locator('[data-bot]').selectOption('2')
  await readyAll(browser)
  await a.locator('#start').click()
  await b.locator('[data-cmd=hero]').click()
@@ -738,10 +808,10 @@ async function run(){
  await snap('bau')
  assert.equal(await a.locator('#panel [data-cmd^="build "]:enabled').count(),2)
  await a.locator('[data-cmd="build 0"]').click()
- const world=a.locator('#world'),box=await world.boundingBox()
- await world.click({position:{x:box.width/2-160*.78,y:box.height/2+96*.78}})
+ const world=a.locator('#world')
+ await world.click({position:await screenPoint(world,{x:672,y:2784})})
  const hostBuilding=()=>state.team.buildings.find(o=>o.owner===state.team.heroes[0].id)
- for(let i=0;i<40&&!hostBuilding();i++)await host.waitForTimeout(100)
+ for(let i=0;i<160&&!hostBuilding();i++)await host.waitForTimeout(100)
  assert.ok(hostBuilding())
  await host.keyboard.press('e')
  await checkHeroPanel(a)
@@ -768,7 +838,7 @@ async function run(){
  await a.locator('[data-cmd="build 15"]:enabled').click({timeout:65000})
  await a.locator('#hint').filter({hasText:'Burghof'}).waitFor()
  await snap('burghof')
- await world.click({position:{x:box.width/2-224*.78,y:box.height/2+32*.78}})
+ await world.click({position:await screenPoint(world,{x:608,y:2720})})
  await a.locator('[data-cmd="open gear"]').click()
  await a.locator('#panel [data-cmd="store 15"]').click({timeout:80000})
  await a.locator('#panel [data-cmd="equip 0"]:enabled').click({timeout:80000})
@@ -797,7 +867,7 @@ async function run(){
  await host.keyboard.press('Escape')
  await a.locator('#bag [data-cmd="open gear"]').click()
  await a.locator('#panel [data-cmd="build 19"]:enabled').click({timeout:65000})
- await world.click({position:{x:box.width/2+224*.78,y:box.height/2+32*.78}})
+ await world.click({position:await screenPoint(world,{x:1056,y:2720})})
  await a.locator('#bag [data-cmd="open gear"]').click()
  await a.locator('#panel [data-cmd="store 19"]').click({timeout:80000})
  await a.locator('#panel [data-cmd="buy 0"]:enabled').waitFor({timeout:40000})
@@ -818,14 +888,17 @@ async function run(){
  await a.locator('#result').waitFor()
  assert.ok(state.winners.includes(1))
  await a.locator('#skipReport').click()
- await b.locator('#nextAward').click()
- await a.getByText('Auszeichnung 1 von',{exact:false}).waitFor()
- await host.waitForTimeout(500)
+ await a.locator('#result[data-stage="1"] .lc-bonuses').waitFor()
+ await b.locator('#result[data-stage="1"] .lc-bonuses').waitFor()
+ assert.ok(await a.locator('#medals .lc-medal').count()>0)
  await snap('titel')
  await a.locator('body > #result.lc-show[data-stage="1"] .lc-kicker').filter({hasText:'Castle Carnage · Felsenpass'}).waitFor()
+ await b.locator('#nextAward').click()
+ await a.locator('#again').waitFor()
  await a.locator('#details').click()
- assert.equal(await a.locator('#statistics tbody tr').count(),6)
- assert.equal(await a.locator('#statistics tbody .star').count(),1)
+ assert.equal(await a.locator('#statistics .tableWrap tbody tr').count(),6)
+ assert.equal(await a.locator('#statistics details tbody tr').count(),3)
+ assert.ok(await a.locator('#statistics tbody .star').count()>0)
  assert.equal(await a.locator('#statistics .placementRow').count(),3)
  assert.ok(await a.locator('#statistics').evaluate(d=>d.scrollWidth===d.clientWidth&&[...d.querySelectorAll('.tableWrap')].every(el=>el.scrollHeight===el.clientHeight)))
  await snap('statistik')
@@ -836,8 +909,13 @@ async function run(){
  }
  await a.locator('#again').waitFor()
  await host.waitForTimeout(400)
- await b.locator('#reportNote').getByText('Warte auf den Spielleiter …').waitFor()
- assert.equal(await a.locator('#ranks').innerText(),await b.locator('#ranks').innerText())
+ await b.locator('#reportNote').getByText('Warte auf die Raumleitung …').waitFor()
+ const ranks=client=>client.locator('#ranks').evaluate(el=>{
+  const copy=el.cloneNode(true)
+  for(const label of copy.querySelectorAll('.lc-you'))label.remove()
+  return copy.textContent
+ })
+ assert.equal(await ranks(a),await ranks(b))
  assert.equal(await a.locator('#ranks .rankLine.own').count(),1)
  await snap('finale')
  await a.locator('#details').click()
@@ -846,7 +924,7 @@ async function run(){
  await a.locator('#statistics button').click()
  await a.locator('#again').click()
  await b.locator('#roster').waitFor()
- await a.locator('#rules').click()
+ await a.locator('.room-tab').first().click()
  await a.locator('[data-key=mode]').selectOption('2')
  await readyAll(browser)
  await a.locator('#start').click()

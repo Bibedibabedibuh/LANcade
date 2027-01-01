@@ -9,8 +9,7 @@ import {beatPosition,distanceAfter,timeToFence} from '../app/public/galopp/pace.
 
 test('a fading turbo never advertises an early jump at the first hurdle on any course',()=>{
   // With 13 opening hits these timings put the old, constant-speed cue about 60 ms too early.
-  const cases={quick:[9500,13430],classic:[37300,41240],long:[52700,56640],rails:[17700,21660],
-    night:[26300,30240],party:[37300,41240],hell:[39000,42950],photo:[15100,19070]}
+  const cases={quick:[9500,13430],classic:[37300,41240],long:[52700,56640],rails:[17700,21660]}
   for(const {id} of courses){
     const [boost,approach]=cases[id]
     const race=makeRace([{id:'rider'}],0,true,id),p=race.players[0],fence=race.hurdles[0]
@@ -98,7 +97,7 @@ test('only the onset lights the target, independent of the scoring window',()=>{
   }
 })
 
-test('speaker time, count-in and playable pulses follow all eight course grids',t=>{
+test('speaker time, count-in and playable pulses follow all four course grids',t=>{
   let now
   t.mock.method(performance,'now',()=>now)
   globalThis.document={hidden:false}

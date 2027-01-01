@@ -12,7 +12,7 @@ import {remaster} from '../app/public/jumpprix/remaster.js'
 import {climate,weather} from '../app/public/jumpprix/climate.js'
 import {environment} from '../app/public/jumpprix/atmosphere.js'
 
-const rom=readFileSync(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
+const rom=readFileSync(process.env.LANCADE_SMW_ROM||new URL('../Privatarchiv/Quellen/Super Mario World (USA).sfc',import.meta.url))
 const mod=await WebAssembly.compile(readFileSync('out/jumpprix/wasm/world.wasm'))
 const game=machine(mod,{rom,hash:d=>createHash('sha256').update(d).digest()})
 const area=areaFor('all'),r=game.ram()

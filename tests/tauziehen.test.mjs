@@ -11,6 +11,28 @@ const fixed = () => .99
 const start = n => startRound(drawTeams(roster(n), fixed), 1, 0)
 const ids = players => players.map(p => p.id)
 
+test('individual expression counts accepted pulls in the last active second', () => {
+  const game = start(3)
+  const [a,b,c,bot] = game.state.players
+  assert(!tap(game, a.id, COUNTDOWN - 1))
+  for (let i=0;i<9;i++) {
+    const now = COUNTDOWN+i*100
+    assert(tap(game,a.id,now))
+    assert(!tap(game,a.id,now+1))
+    if (i<3) assert(tap(game,c.id,now+2))
+  }
+  assert.deepEqual([a.pace,b.pace??0,c.pace,bot.pace],[9,0,3,6])
+  connection(game,b.id,false,COUNTDOWN+900)
+  advance(game,COUNTDOWN+5000)
+  assert.equal(a.pace,9)
+  connection(game,b.id,true,COUNTDOWN+5000)
+  advance(game,COUNTDOWN+5100)
+  assert.equal(a.pace,8)
+  advance(game,COUNTDOWN+5900)
+  assert.deepEqual([a.pace,c.pace,bot.pace],[0,0,0])
+  assert.equal(a.hits,9)
+})
+
 test('2–12 seats, balanced draw with an extra bot only for odd counts', () => {
   for (let n = 2; n <= 12; n++) {
     const people = roster(n)
@@ -176,6 +198,38 @@ function setup(t, count, opts = {}) {
   const sockets = people.slice(0, count).map((_, i) => join(i))
   return {room, people, time, results, pauses, starts, join, sockets, host: sockets[0]}
 }
+
+test('only seated players can choose their own head in the lobby and keep it across rounds', t => {
+  const {host, sockets, room, people, join, time} = setup(t, 2)
+  const viewer = new Socket()
+  room.watch(viewer, people[2])
+  const choose = (ws, index, round = 0) => ws.input({type: 'portrait', index, round, id: 'p0'})
+  const figures = () => viewer.state.players.filter(p => !p.bot).map(p => p.figure ?? 0)
+  choose(sockets[1], 12)
+  assert.deepEqual(figures(), [0, 12])
+  choose(viewer, 3)
+  choose(sockets[1], 1, 1)
+  for (const index of [-1, 13, 1.5, '2', null, {}]) choose(sockets[1], index)
+  room.updateUser({...people[1], avatarUrl: '/private', name: 'Test'})
+  assert(!JSON.stringify(viewer.state).includes('/private'))
+  assert.deepEqual(figures(), [0, 12])
+  host.input({type: 'start', round: 0})
+  choose(sockets[1], 0, 1)
+  sockets[1].close()
+  const guest = join(1)
+  assert.deepEqual(figures(), [0, 12])
+  assert.deepEqual(guest.state.players, host.state.players)
+  for (let seq = 1; seq <= LEAD; seq++) {
+    time.now = COUNTDOWN + seq * 100
+    host.press(seq)
+  }
+  time.now += 160
+  host.press(LEAD + 1)
+  host.input({type: 'lobby', round: 1})
+  assert.deepEqual(figures(), [0, 12])
+  choose(guest, 0, 1)
+  assert.deepEqual(figures(), [0, 0])
+})
 
 test('host, ready gate, reconnect after a stale start request, players and viewers', t => {
   const requests = []

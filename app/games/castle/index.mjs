@@ -117,8 +117,7 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   }else if(m.type==='discard'||m.type==='showReport')return
   if(admin&&(m.type==='reset'||m.type==='discard')){
    if(!podium.active)onAbort?.()
-   views.clear();battle=null;podium.stop()
-   for(const a of [...seats])if(!a.bot&&!peers.has(a.id))seats.splice(seats.indexOf(a),1)
+   return returnToLobby()
   }else if(battle){
    if(podium.active)return podium.handle(m,admin,!s.bot)
    // Separate pause and resume commands make simultaneous clicks idempotent.
@@ -212,7 +211,13 @@ export function createGame({broadcastView,beforeStart,onStart,onResult,onAbort,h
   }
   publish()
  },100)
- return {
+ function returnToLobby(){
+  clearTimeout(ending?.timer);ending=null
+  views.clear();battle=null;podium.stop()
+  for(const a of [...seats])if(!a.bot&&!peers.has(a.id))seats.splice(seats.indexOf(a),1)
+  announce()
+ }
+ return {returnToLobby,
   debugState:()=>battle,
   status:()=>({count:seats.length,max:12,phase:phase(),names:seats.map(s=>s.name),
    playerIds:seats.filter(s=>!s.bot).map(s=>s.id),replaceable:!battle&&seats.some(s=>s.bot),

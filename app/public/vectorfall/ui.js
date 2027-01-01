@@ -1,5 +1,7 @@
+import {powerOrder,hasAbilities} from './abilities.js'
+import {abilityName,powerReadout} from './power-ui.js'
 import {condition,weatherNames} from './conditions.js'
-import {FORK_LOCK,courseTime,routeSide,fallProgress,indicatedSpeed,sideGate,sectors,action,BLOCK,costs,flight,fall,impactLoad,padPhase,lanes} from './rules.js'
+import {driving,untilGate,FORK_LOCK,courseTime,routeSide,fallProgress,indicatedSpeed,sideGate,sectors,action,BLOCK,costs,flight,fall,impactLoad,padPhase,lanes} from './rules.js'
 import {views} from './direction.js'
 import {duelHud,feedback,tip} from './broadcast.js'
 import {number,liveries} from './art.js'
@@ -19,7 +21,7 @@ const dangers={
   wave:'Reaktordruckwelle|Reactor wave',girder:'Stahlträger|Falling beam'
 }
 const events=['Spureneinbruch|Lane collapse','Schleusenfolge|Airlocks','Güterzug|Freight train','Energiezone|Power zone','Tiefflug|Low flight','Überlastung|Overload']
-const abilities=['Schild|Shield','Scanner|Scanner','Stabilisator|Stabilizer','Impuls|Pulse','Drohne|Drone']
+export const readout=powerReadout()
 export const cause=p=>p.exit==null?'—':p.reason==='drone'?tr('Angriffsdrohne','Attack drone'):tr(...(dangers[p.hazard]??labels[p.cause]).split('|'))
 export const duration=t=>Math.floor(t/3600)+':'+(t/60%60).toFixed(2).padStart(5,'0')
 // Display lead only. Measure to the first input, allowing half a second
@@ -94,12 +96,13 @@ export function hud(s,t,p,track,watch,key,manual,self,shot,loss){
   standings(s,t,p.id)
   const pad=p.exit==null&&padPhase(p,t)<1?p.pad:0
   const crash=p.exit==null&&impactLoad(p,t)>.025
-  text('drive',crash?tr('▼ AUFPRALL','▼ IMPACT'):pad>0?'▲ BOOST':pad<0?tr('▼ BREMSE','▼ BRAKE'):p.low&&p.exit==null?tr('▼ TIEFFLUG','▼ LOW'):'')
-  $('drive').className=crash?'brake':pad>0?'boost':pad<0?'brake':''
+  const over=driving(p,t)&&p.exit==null,warp=p.warp&&p.exit==null&&t>=p.warp.at&&t-p.warp.at<39
+  text('drive',crash?tr('▼ AUFPRALL','▼ IMPACT'):warp?'WARP +'+Math.round(p.warp.distance)+' m':over&&pad>=0?'OVERDRIVE':pad>0?'▲ BOOST':pad<0?tr('▼ BREMSE','▼ BRAKE'):p.low&&p.exit==null?tr('▼ TIEFFLUG','▼ LOW'):'')
+  $('drive').className=crash?'brake':warp||over&&pad>=0||pad>0?'boost':pad<0?'brake':''
   const branch=routeSide(p)
   const next=sideGate(b.gates.find(g=>g.tick>time)??track(index+1).gates[0],branch)
-  const dt=next.tick-t-(p.shift||0),mode=s.settings.mode
-  const power=['solo','standard'].includes(mode)&&!s.sudden
+  const dt=untilGate(p,t,next.tick),mode=s.settings.mode
+  const power=hasAbilities(mode,s.sudden)
   const duel=!!s.duel&&live.length===2
   duelHud($('live'),$('pilots'),live,p.id,duel,tr)
   if(duel)text('duelTitle',s.sudden?'Sudden Death':tr('Finalduell','Final duel'))
@@ -119,15 +122,17 @@ export function hud(s,t,p,track,watch,key,manual,self,shot,loss){
   text('speed',String(Math.round(loss?loss.speed:indicatedSpeed(p,t,v))))
   text('clock',duration(p.exit??Math.max(0,s.closing!=null?s.tick:t)))
   text('distance',Math.floor(p.metres??d)+' m')
-  text('shield',p.shield?'◆ '+tr('SCHILD','SHIELD'):'◇ '+tr('OFFEN','EXPOSED'))
-  $('power').hidden=!power;$('power').value=p.energy
-  text('charge',power?p.energy+' / 100':tr('Serie ','Streak ')+p.streak)
-  const locked=s.duel&&(p.ability===0||p.ability>2)||p.ability===0&&p.shield||p.ability===2&&!p.threat
+  text('shield',p.shield?'◆ '+tr('SCHILD AKTIV','SHIELD ON'):'◇ '+tr('KEIN SCHILD','NO SHIELD'))
+  if($('energyTrack').hidden===power)$('energyTrack').hidden=$('power').hidden=!power
+  if($('power').value!==p.energy)$('power').value=p.energy
+  text('charge',power?tr('Energie ','Energy ')+p.energy+' / 100':tr('Serie ','Streak ')+p.streak)
   const out=watch&&self?.exit!=null
-  text('ability',watch?(out?tr('Platz ','Place ')+self.rank+' · '+cause(self):tr('Zuschauer','Spectator')):power?tr(...abilities[p.ability].split('|'))+'  '+(locked?'×':costs[p.ability]):mode==='pure'?'PURE SKILL':s.sudden?'SUDDEN DEATH':'HARDCORE')
+  const show=power&&!watch&&p.exit==null&&s.closing==null
+  readout.draw(s,t,p,track,key,tr,text,$,show)
+  if(!show)text('ability',watch?(out?tr('Platz ','Place ')+self.rank+' · '+cause(self):tr('Zuschauer','Spectator')):power?'':mode==='pure'?'PURE SKILL':s.sudden?'SUDDEN DEATH':'HARDCORE')
   const local=time-b.base,coming=track(index+1)
   const choosing=b.fork&&local<FORK_LOCK&&p.exit==null&&s.closing==null
-  text('controls',choosing&&!watch?key('left')+' / '+key('right')+tr(' · Route wählen',' · Choose route'):watch?(out?tip(self,tr):key('left')+' / '+key('right')+tr(' · Kamera',' · Camera')):power?key('cycle')+tr(' Wahl   ',' Select   ')+key('use')+tr(' Einsatz',' Use'):key('jump')+' ↑  '+key('down')+' ↓')
+  text('controls',choosing&&!watch?key('left')+' / '+key('right')+tr(' · Route wählen',' · Choose route'):watch?(out?tip(self,tr):key('left')+' / '+key('right')+tr(' · Kamera',' · Camera')):show?key('cycle')+(p.ability===0&&p.shield?' → Scanner  ·  ':tr(' Wechseln  ·  ',' Select  ·  '))+key('use')+tr(' Einsetzen',' Use'):p.exit!=null?'':key('jump')+' ↑  '+key('down')+' ↓')
   const victory=shot?.kind==='hero'
   $('camera').hidden=!watch||s.closing!=null
   $('instruments').classList.toggle('onAir',!!shot)
@@ -204,7 +209,13 @@ export function hud(s,t,p,track,watch,key,manual,self,shot,loss){
   else if(coming.fork&&local>=BLOCK+FORK_LOCK-180&&time>b.gates.at(-1).tick)alert=tr('Gabelung voraus  ·  A / B','Fork ahead  ·  A / B')
   if(t<s.settings.protect*60)alert=tr('Startschutz  ','Protected  ')+Math.ceil(s.settings.protect-t/60)+' s'
   if(mode!=='solo'&&t>=21000&&t<21600)alert='SUDDEN DEATH   '+Math.ceil(360-t/60)
-  if(p.threat)alert=tr(...abilities[p.threat.a].split('|'))+'  ⚠  '+((p.threat.at-t)/60).toFixed(1)+' s'
+  if(p.threat){
+    const canBlock=show&&p.energy>=costs[2]
+    const order=powerOrder(mode),taps=(order.indexOf(2)-order.indexOf(p.ability)+order.length)%order.length
+    const counter=canBlock?(taps?key('cycle')+(taps>1?' ×'+taps:'')+' → ':'')+key('use')+tr(' Abwehr',' Block'):
+      p.threat.a===4?tr('Spur wechseln','Change lane'):tr('Energieverlust','Energy drain')
+    alert=abilityName(p.threat.a,tr)+'  ⚠  '+Math.max(0,(p.threat.at-t)/60).toFixed(1)+' s'+(watch?'':' · '+counter)
+  }
   if(p.flash>t)alert=tr('Kontakt','Contact')+'  ×'
   if(p.exit!=null)alert=(loss?loss.age<0:fall(p.cause)&&fallProgress(p,t)<1)?tr('Absturz','Falling'):tr('Platz ','Place ')+(p.rank||live.length+1)+'  /  '+duration(p.exit)
   let cue='',tint='#fff'
@@ -234,7 +245,7 @@ export function hud(s,t,p,track,watch,key,manual,self,shot,loss){
   // current one is still visible. Preview it separately from the active cue.
   const after=sideGate(next.i===b.i?(b.gates[next.j+1]??coming.gates[0]):coming.gates[1],branch)
   let preview=''
-  if(cue&&t>=0&&p.exit==null&&!p.threat&&after.tick-time<Math.max(112,201-v*.12,leadTicks(after)+2)){
+  if(cue&&t>=0&&p.exit==null&&!p.threat&&untilGate(p,t,after.tick)<Math.max(112,201-v*.12,leadTicks(after)+2)){
     const a=action(after.k)
     preview=tr('Danach ','Next ')+(a==='J'?'▲':a==='C'?'▼':
       lanes(after.n).map(x=>after.closed.includes(x)?'×':'□').join(' '))
@@ -242,6 +253,5 @@ export function hud(s,t,p,track,watch,key,manual,self,shot,loss){
   text('following',preview)
   text('prompt',cue)
   $('prompt').style.color=tint
-  $('ability').style.color=!watch&&power&&!locked&&p.energy>=costs[p.ability]?'#82ffc8':'#fff'
 }
 

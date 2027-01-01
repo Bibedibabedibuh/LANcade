@@ -10,132 +10,81 @@ export const charges={
 const tau=2*Math.PI,{sin,cos}=Math
 const alloy='#b2c2d0',ink='#101928',steel='#3e516b',brass='#ba7727'
 
-// Use UV1 outside the panel atlas only for self-lit surfaces. Ranges
-// 2 and 4..6 mark the conductors and the curved plasma window respectively.
+// Upright power cartridge. Each shell shares the opaque machinery pass.
+// UV1 marks luminous contacts (2) and the curved energy window (4..6).
 export function cellSurface(charge,layer,lod){
-  const {bars,tint}=charge,a=new Surface(),hi=lod===3,n=[10,16,20,24][lod]
-  const shell=bars===3?brass:bars===2?'#a1a1d2':alloy
-  function arc(radius,depth,profile,steps,start,span,col,lit=false,swell=0){
+  const {bars,tint}=charge,a=new Surface(),hi=lod===3,n=[6,8,12,20][lod]
+  const shell=bars===3?brass:bars===2?'#bcbce9':alloy
+  const radius=.415+.035*bars
+  function cylinder(profile,color,lit=0,sides=n){
     const base=a.detail.length
-    a.grid(steps,profile.length-1,(u,t,i)=>{
-      const phi=start+span*u,r=radius+profile[i][0]+swell*sin(Math.PI*u)
-      return [cos(phi)*r,sin(phi)*r,depth+profile[i][1]]
-    },col,0,1,span===tau,true)
-    if(lit)for(let k=base;k<a.detail.length;k+=2)a.detail[k]=2
-  }
-  function strip(x,y,z,w,h,color,lit){
-    const base=a.detail.length
-    a.grid(1,1,(u,t)=>[x+w*(u-.5),y+h*(t-.5),z],color,0,0,false,true)
-    if(lit)for(let k=base;k<a.detail.length;k+=2)a.detail[k]=2
-  }
-  function bezel(x,h,w){
-    const hw=w*.5,hh=h*.5,b=.043
-    const cut=[[-hw+b,-hh],[hw-b,-hh],[hw,-hh+b],[hw,hh-b],[hw-b,hh],[-hw+b,hh],[-hw,hh-b],[-hw,-hh+b]]
-    const band=(k,z,d,c)=>a.grid(8,1,(u,t,i,j)=>{
-      const [dx,dy]=cut[j%8]
-      return [x+dx*(1+k*t),dy*(1+k*t),z+d*t]
-    },c)
-    band(-1,.234,0,ink)
-    band(.082,.235,-.029,shell)
-    band(-.066,.235,.011,steel)
-    for(const s of [-1,1]){
-      strip(x+s*.134,0,.248,.01,h*.62,rimColor,false)
-      for(const q of [-1,1])strip(x+s*.104,q*(hh-.034),.248,.021,.014,alloy,false)
-    }
-  }
-  const rimColor=bars===3?brass:alloy
-  if(!layer){
-    // A convex dark lens protects the static white cross from side glare.
-    const rows=[1,2,4,6][lod],r=lod===0?.55:.405
-    const base=a.detail.length
-    a.grid(n,rows,(u,t)=>[r*t*cos(tau*u),r*t*sin(tau*u),.155+.138*(1-t*t)],tint)
-    for(let i=base;i<a.detail.length;i+=2){
-      const k=i/2*3
-      a.detail[i]=5+a.pos[k]/r;a.detail[i+1]=a.pos[k+1]/r
-    }
-    for(const s of [-1,1]){
-      const x=s*(bars===1?.731:bars===2?.79:.844)
-      const h=.114+bars*.171,w=.298
-      if(lod>=2){
-        // Closed, tapered battery housings flanking the fixed face.
-        a.loft([[x,0,.224,w*.43,h*.48],[x,0,.166,w*.56,h*.55],
-          [x,0,-.091,w*.53,h*.49],[x*.87,0,-.173,w*.4,h*.3]],hi?8:6,hi?4:2,.48,steel)
-        if(hi){
-          for(const j of [-1,1]){
-            a.loft([[x,j*h*.49,.19,.132,.029],[x,j*h*.51,.02,.152,.041],
-              [x*.92,j*h*.41,-.154,.1,.02]],6,2,.63,shell)
-          }
-          a.loft([[x*.89,0,-.052,.137,.075],[x*.73,0,-.185,.14,.08],[x*.48,0,-.245,.11,.08]],6,2,.62,ink)
-        }
+    a.grid(sides,profile.length-1,(u,t,i)=>{
+      const [r,y]=profile[i],angle=layer?.83+(tau-1.66)*u:tau*u
+      return [r*sin(angle),y,r*cos(angle)]
+    },color,0,1,!layer,true)
+    if(lit)for(let k=base;k<a.detail.length;k+=2){
+      const j=k/2*3
+      if(lit===2)a.detail[k]=2
+      else{
+        a.detail[k]=5+a.pos[j]/radius
+        a.detail[k+1]=a.pos[j+1]/.51
       }
-      if(hi)bezel(x,h,w)
-      else strip(x,0,.235,w,h,ink,false)
-      if(bars===2&&lod>=2){
-        // Fixed swept stabilisers break the silhouette behind the moving bands.
-        for(const t of [-1,1]){
-          a.loft([[x*.96,t*.12,.02,.114,.139],[x*1.04,t*.36,-.086,.092,.183],
-            [x*1.14,t*.66,-.32,.022,.049]],hi?6:4,2,.61,shell)
-          strip(x*1.037,t*.345,.015,.061,.174,tint,true)
-        }
-      }
-      for(let i=0;i<bars;i++)strip(x,(i-(bars-1)*.5)*.171,.245,.224,.111,tint,true)
     }
+  }
+  if(layer){
     if(!lod)return a
-    arc(.422,0,hi?[[0,.127],[.018,.12],[.024,.06],[.024,-.12],[0,-.154],[-.2,-.25],[-.422,-.233]]:
-      [[0,.127],[0,-.17],[-.422,-.18]],n,0,tau,ink)
+    const y=(layer-(bars+1)*.5)*.303,r=radius+.032
+    cylinder([[r,y-.067],[r,y+.067]],tint,2)
     if(lod>=2){
-      arc(.4,0,[[-.016,.156],[0,.189],[.032,.178],[.046,.14]],n,0,tau,alloy)
-      arc(.302,-.203,[[.064,0],[.041,-.044],[-.055,-.052]],n,0,tau,shell)
-      arc(.211,-.25,[[.03,0],[-.027,-.012]],n,0,tau,tint,true)
-      if(hi){
-        for(let i=0;i<12;i++)
-          arc(.325,-.239,[[-.037,0],[0,-.035],[.047,.023]],3,i*tau/12,.23,steel)
-        arc(.125,-.256,[[.056,0],[.035,-.028],[0,-.053],[-.125,-.066]],20,0,tau,steel)
+      for(const s of [-1,1])cylinder([[r-.033,y+s*.109],[r+.008,y+s*.081],[r,y+s*.067]].sort((a,b)=>a[1]-b[1]),ink)
+      if(hi)for(let j=0;j<6;j++){
+        const angle=.87+j*(tau-1.9)/5
+        a.grid(1,1,(u,t)=>[(r+.01)*sin(angle+u*.094),y+.128*(t-.5),(r+.01)*cos(angle+u*.094)],alloy,0,0,false,true)
       }
     }
     return a
   }
-  // Ring segments keep an open gap. The outer fairings form a four-lobed
-  // cage, two opposed stabilisers or a six-part reactor crown.
-  if(!lod)return a
-  const radius=.49+.082*(layer-1),depth=.072-.086*(layer-1)
-  const count=bars===1?4:bars===2?2:6
-  const steps=hi?Math.ceil((bars===1?28:bars===2?24:18)/count):Math.ceil(14/count)
-  if(lod===1){
-    arc(radius,0,[[-.04,.04],[.039,.028]],12,0,tau,tint,true)
-    return a
-  }
-  const ridge=layer===bars?(bars===1?.155:bars===2?.121:.061):.005
-  for(let i=0;i<count;i++){
-    const start=(i+.045)*tau/count,span=.91*tau/count
-    const lip=hi?[[-.045,-.094],[-.045,.065],[-.029,.089],[.034,.089],[.052,.057],[.052,-.066],[.03,-.094],[-.045,-.094]]:
-      [[-.047,-.074],[-.043,.08],[.048,.08],[.052,-.074],[-.047,-.074]]
-    arc(radius,depth,lip,steps,start,span,layer===bars?shell:steel,false,ridge)
-    arc(radius,depth,[[-.017,.095],[.017,.095]],steps,start,span,tint,true,ridge)
+  cylinder([[radius,-.52],[radius,.52]],tint,4)
+  for(const s of [-1,1]){
+    const cap=(profile,c,lit)=>cylinder((s<0?profile.slice().reverse():profile).map(([r,y])=>[r,y*s]),c,lit)
+    const r=radius+.09
+    cap(lod?[[radius,.5],[r,.55],[r,.674],[r-.075,.754],[.01,.754]]:[[radius,.51],[r,.74],[.01,.74]],shell)
+    if(!lod)continue
+    cap([[r+.006,.57],[r+.006,.647]],ink)
+    cap([[r+.009,.587],[r+.009,.626]],tint,2)
+    if(lod>=2){
+      cap([[r-.026,.689],[r-.041,.72]],steel)
+      cap([[.293,.756],[.276,.785],[.01,.785]],ink)
+    }
     if(hi){
-      for(const f of [0,1]){
-        const mid=start+span*f,cap=radius
-        a.grid(1,1,(u,t)=>[(cap+(u-.5)*.09)*cos(mid),(cap+(u-.5)*.09)*sin(mid),depth+(t-.5)*.166],ink,0,0,false,!!f)
-      }
-      arc(radius,depth,[[.054,-.032],[.055,.022]],steps,start,span,tint,true,ridge)
-      if(layer===bars){
-        for(let j=0;j<3;j++)
-          arc(radius+ridge,depth,[[.048,-.073],[.073,-.044],[.074,.039],[.047,.076]],1,start+span*(.38+j*.09),span*.042,ink)
+      cap([[.296,.759],[.301,.77]],tint,2)
+      for(let j=0;j<12;j++){
+        const angle=tau*j/12
+        a.grid(2,2,(u,t)=>[(r+.013)*sin(angle+.095*u),s*(.55+.118*t),(r+.013)*cos(angle+.095*u)],steel,0,0,false,s>0)
       }
     }
   }
-  if(hi&&layer===1){
-    arc(.451,-.095,[[-.012,.025],[.012,.025],[.012,-.025]],36,0,tau,tint,true)
-    if(bars===1)for(let i=0;i<8;i++){
-      const phi=i*tau/8
-      arc(.402,-.1,[[-.047,0],[.01,-.086],[.058,-.068],[.073,.022]],4,phi,.52,alloy)
+  if(lod)cylinder([[.182,.754],[.182,.868],[.146,.901],[0,.901]],alloy)
+  if(lod>=2){
+    for(const s of [-1,1]){
+      const x=s*(radius+.041)
+      for(let j=0;j<bars;j++){
+        const y=(j-(bars-1)*.5)*.303
+        a.loft([[x,y,.185,.127,.126],[x,y,.244,.114,.116]],6,1,.43,ink)
+        const start=a.detail.length
+        a.grid(1,1,(u,t)=>[x+(u-.5)*.168,y+(t-.5)*.146,.254],tint,0,0,false,true)
+        for(let k=start;k<a.detail.length;k+=2)a.detail[k]=2
+      }
+      a.loft([[x,0,.212,.059,.488],[x,0,.142,.077,.59],[x,0,-.17,.071,.58],[x,0,-.216,.056,.47]],hi?10:6,hi?5:3,.38,steel)
+      if(hi){
+        for(const q of [-1,1])a.loft([[x,q*.443,.22,.038,.045],[x,q*.443,.238,.027,.037]],8,2,.8,shell)
+      }
     }
   }
   return a
 }
 
-// Integrated in the existing opaque machinery pass. The plus uses the
-// lens's own UVs, not its moving normal or the field's rotation.
+// The lightning emblem is fixed to the core while its conductors rotate.
 export function reactorMaterial(base,clock,mobile=false){
   const mat=base.clone()
   mat.customProgramCacheKey=()=>mobile?'vf-reactor-mobile':'vf-reactor'
@@ -147,19 +96,15 @@ export function reactorMaterial(base,clock,mobile=false){
       .replace('#include <opaque_fragment>',`
         if(vCell.x>3.){
           vec2 q=vCell-vec2(5.,0.);
-          float r=length(q);
-          float t=cellTime;
-          float phase=sin(9.*q.x+t*1.7)+sin(11.*q.y-t*1.2);
-          float filaments=pow(.5+.5*cos(r*24.-t*3.+phase),5.);
-          float glass=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),2.);
-          float edge=smoothstep(.70,.83,r)*(1.-smoothstep(.97,1.,r));
-          float halo=.075+.055*sin(t*3.)+.42*filaments;
-          vec3 plasma=vColor.rgb*(edge*1.65+halo*smoothstep(.31,.77,r)+.26*glass);
-          vec2 p=abs(q);
-          float d=max(min(p.x,p.y)-.185,max(p.x,p.y)-.63);
-          float aa=clamp(fwidth(d),.012,.18);
-          float crossMask=1.-smoothstep(-aa,aa,d);
-          outgoingLight=mix(vec3(.006,.011,.029)+plasma,vec3(1.7),crossMask);
+          float flow=.5+.5*sin(q.y*13.-cellTime*5.+sin(q.x*8.));
+          vec3 plasma=vColor.rgb*(.25+.29*flow+.58*abs(q.x));
+          // Signed edges of the two triangular halves of a lightning bolt.
+          float x=q.x-.43*q.y;
+          float d=min(max(max(-q.y-.08,q.y-.85),abs(x+.115)-.285+.21*q.y),
+                      max(max(q.y-.08,-q.y-.85),abs(x-.115)-.285-.21*q.y));
+          float aa=clamp(fwidth(d),.01,.12);
+          float bolt=1.-smoothstep(-aa,aa,d);
+          outgoingLight=mix(plasma*(.36+.64*smoothstep(.48,.6,abs(q.x))),vec3(2.),bolt);
         }else if(vCell.x>1.5){
           outgoingLight=vColor.rgb*(1.17+.14*sin(cellTime*3.));
         }
@@ -179,15 +124,15 @@ export function reactorMaterial(base,clock,mobile=false){
 export function powerCell(part,lights,value,z,x,height,d,t,motion,lean=false){
   const charge=charges[value],{parts,bars,tint}=charge
   const distance=z-d,low=height<1,phase=motion?t:0
-  // The largest moving ring must clear the 1.29 m shutter lip.
-  const scale=low?Math.min(.66,charge.size*.75):charge.size*(1+.35*clamp((distance-32)/73,0,1))
-  const y=height+(motion&&!low?.048*sin(t*.074):0)
+  // Keep the terminal below the shutter lip.
+  const scale=low?Math.min(.58,charge.size*.66):charge.size*(1+.35*clamp((distance-32)/73,0,1))
+  const y=height+(motion&&!low&&height<2?.048*sin(t*.074):0)
   const pulse=motion?.88+.12*sin(phase*.103):.91
   part(z,x,y,scale,scale,scale,tint,0,0,false,0,parts[0])
   if(distance<=150)for(let i=1;i<=bars;i++){
-    const spin=phase*(i%2?.018:-.024)*(1+.11*bars)+i*.79
+    const spin=motion?.11*sin(phase*.064+i):0
     const breathing=scale*(1+.014*sin(phase*.054+i))
-    part(z,x,y,breathing,breathing,scale,tint,0,spin,false,.13*sin(i*2+phase*.032),parts[i])
+    part(z,x,y,breathing,scale,breathing,tint,0,0,false,spin,parts[i])
   }
   lights.cell(z,x,y,charge,pulse,scale)
   if(distance>55||!motion)return

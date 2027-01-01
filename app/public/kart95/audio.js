@@ -49,7 +49,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
   let flagRound=null,whistleRound=null,contact=null
   const files=new Map(),voices=new Map()
   const $=id=>document.getElementById(id)
-  const isMenu=()=>['garage','courses','inventory'].some(id=>$(id)?.open)
+  const isMenu=()=>['courses','inventory'].some(id=>$(id)?.open)
   function load(clip){
     if(!files.has(clip.url)){
       const buffer=fetch(clip.url).then(res=>{
@@ -505,7 +505,7 @@ export function kartAudio({lobby=true,terrainAssets}={}){
   $('pack').addEventListener('change',()=>{
     preview=$('pack').value;update(state,focus,listener);cue('select')
   })
-  for(const name of ['courses','inventory','garage']){
+  for(const name of ['courses','inventory']){
     $(name).addEventListener('close',()=>{preview=null;update(state,focus,listener)})
   }
   document.addEventListener('click',e=>{

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createMatch,tick,throttle,standings,flightSpeed,finalScores} from '../app/games/galaxy/engine.mjs'
 import {achievementPoints,scoreAt,showStep} from '../app/public/galaxy/results.js'
 import {createGame,view} from '../app/games/galaxy/index.mjs'
+import {upgradeHintText} from '../app/public/galaxy/feedback.js'
 import {recordRanks} from '../app/games/galaxy/race.mjs'
 import {score,playStep} from '../app/public/galaxy/score.js'
 import {attacks,catchup,levels,sabotageTarget,finaleDuration,seekerKind} from '../app/public/galaxy/rules.js'
@@ -262,23 +263,53 @@ test('only accepted damage counts and the interval needs two hits in the same li
   assert.equal(p.hitsTaken,4)
   assert.equal(p.longestGap,60)
 })
-test('capsules skip full systems, pay once on a full ship and reopen Nova after use',()=>{
+test('capsules visit every slot in order and activation on MAX leaves the selection intact',()=>{
   const g=match({catchup:0},1),[p]=g.players
   p.up=[3,4,3,2,3];p.nova=5
   const cell=()=>{p.items.push({type:'cell',x:p.x,y:p.y});tick(g)}
+  for(const slot of [0,1,2,3,4,5,0,1,2]){
+    cell()
+    assert.equal(view(p).cursor,slot)
+    assert.equal(p.hint.slot,slot)
+    if(slot===3)continue
+    assert.match(upgradeHintText(view(p)),/ · MAX$/)
+    p.actions.upgrade=true;tick(g)
+    assert.equal(p.cursor,slot)
+    assert.deepEqual(view(p).up,[3,4,3,2,3,5])
+    assert.ok(!p.fx.some(f=>f.type==='installed'))
+  }
   cell()
   assert.equal(p.cursor,3)
-  assert.equal(view(p).hint.slot,3)
+  assert.equal(upgradeHintText(view(p)),'DROHNE 3/3')
   p.actions.upgrade=true;tick(g)
+  assert.equal(p.cursor,-1)
   assert.ok(p.fx.some(f=>f.type==='installed'&&f.slot===3))
-  cell()
-  assert.deepEqual([p.score,p.cursor,p.hint.points],[350,-1,250])
+  assert.equal(p.score,1000)
+  for(let i=0;i<6;i++){
+    cell()
+    assert.deepEqual([p.score,p.cursor,p.hint.points],[1000+250*(i+1),i,250])
+    assert.equal(upgradeHintText(view(p)),'VOLLAUSBAU +250')
+  }
   p.actions.nova=true;tick(g)
-  cell()
   assert.deepEqual([p.cursor,view(p).up[5],p.nova],[5,4,4])
   p.actions.upgrade=true;tick(g)
   assert.equal(view(p).up[5],5)
-  assert.equal(p.nova,5)
+  assert.equal(p.cursor,-1)
+})
+test('filling the selected system through another pickup never moves the marker',()=>{
+  const g=match({catchup:0},1),[p]=g.players
+  for(const [slot,item] of [[5,{type:'nova'}],[0,{type:'salvage',slot:0,left:8}]]){
+    p.up[0]=2;p.nova=4;p.cursor=slot
+    p.items.push({...item,x:p.x,y:p.y})
+    tick(g)
+    assert.equal(p.cursor,slot)
+    assert.equal(view(p).up[slot],slot===5?5:3)
+    p.actions.upgrade=true;tick(g)
+    assert.equal(p.cursor,slot)
+    p.items.push({type:'cell',x:p.x,y:p.y})
+    tick(g)
+    assert.equal(p.cursor,(slot+1)%6)
+  }
 })
 test('salvage is personal and expires harmlessly eight active seconds after respawn',()=>{
   for(const difficulty of [0,1,2,3]){
@@ -1795,7 +1826,7 @@ test('only host settings, isolated shots, session settlement exactly once, bots 
   assert.equal(series.phase,'result')
   assert.equal(series.history[0].awards.length,2)
   const {round}=h.frame.report
-  h.input('nextAward',{round,step:0})
+  b.input('nextAward',{round,step:0})
   assert.equal(h.frame.report.step,0)
   now+=60000
   const awardCount=h.frame.report.awards.length
@@ -1803,11 +1834,11 @@ test('only host settings, isolated shots, session settlement exactly once, bots 
     assert.equal(settled,false)
     b.input('nextAward',{round,step})
     h.input('nextAward',{round,step})
-    h.input('nextAward',{round,step:next})
+    b.input('nextAward',{round,step:next})
     assert.equal(h.frame.report.step,next)
     assert.deepEqual(b.frame.report,h.frame.report)
     await Promise.resolve()
-    now+=1000
+    now+=Math.ceil(h.frame.report.unlock-h.frame.report.elapsed)+50
   }
   assert.equal(settled,true)
   assert.equal(results,1)

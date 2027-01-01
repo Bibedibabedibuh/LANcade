@@ -60,6 +60,7 @@ async function measure(){
    if(f.endsWith('/scene.js'))body=body.replace('gl.render(world,cam)','gl.render(world,cam);window.info=gl.info.render')
    return route.fulfill({contentType:'text/javascript',body})
  })
+ await require('./vectorfall-artwork.cjs')(p)
  await p.goto('http://localhost:4417/')
  const row={mobile,old,...await p.evaluate(measure)}
  console.log(row);result.push(row)

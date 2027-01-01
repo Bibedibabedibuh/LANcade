@@ -18,7 +18,6 @@
 <div><button class="help">? Regeln</button><button class="sound">♫ Audio</button></div></header>
 <div id="setup">
 <section>
-<button id="settingTips" aria-haspopup="dialog" aria-controls="settingGuide">ⓘ Tipps</button>
 <div id="arenaSettings">
 <h3 id="arenaTitle">Arenen</h3>
 <div id="scenes" role="group" aria-labelledby="arenaTitle"></div>
@@ -82,7 +81,7 @@
 </main>
 <main id="play" hidden>
 <nav><div class="roundInfo"><strong id="mode"></strong><span id="round"></span><span id="latency" translate="no" hidden></span><div id="counter" hidden role="status"><span></span><i></i></div><span id="outcome" hidden role="status"></span></div><b id="timer"></b><button id="showRanks" aria-controls="playingRanks">Rangliste</button><button id="watch" hidden>Live</button><button class="help" aria-label="Regeln">?</button><button class="sound">♫ Audio</button><button id="fast" hidden>Bots vorspulen</button><button id="abort">Abbruch</button></nav>
-<div id="eventBar" hidden><b id="eventName"></b><span id="eventInfo"></span><b id="eventTime"></b></div>
+<div id="eventBar" hidden><canvas id="eventIcon" width="56" height="56" aria-hidden="true"></canvas><b id="eventName"></b><span id="eventInfo"></span><b id="eventTime"></b></div>
 <div id="spectator" hidden>
 <section id="live"><h2>Live-Rangliste</h2><div id="liveRows"></div></section>
 <section id="duel"><h2>Spannendstes Duell</h2><div id="pair"></div></section>
@@ -96,7 +95,7 @@
 <button data-key="hold" class="box" id="hold">Hold<canvas width="120" height="72"></canvas><kbd></kbd></button>
 <div id="effects"></div>
 </aside>
-<div id="center"><span id="finalName" class="player-name"></span><canvas id="field" width="360" height="720"></canvas><i id="attackEdge" hidden aria-hidden="true"></i><i id="sendEdge" hidden aria-hidden="true"></i><div id="banner"></div></div>
+<div id="center"><span id="finalName" class="player-name"></span><canvas id="field" width="360" height="720"></canvas><i id="attackEdge" hidden aria-hidden="true"></i><i id="sendEdge" hidden aria-hidden="true"></i><div id="banner" role="status"></div></div>
 <aside id="preview">
 <div class="box"><small id="previewLabel">Vorschau</small><canvas id="next" width="120" height="360"></canvas></div>
 <button id="target" data-key="target"><small>Ziel</small><b class="player-name"></b><span id="cooldown"></span><kbd></kbd></button>
@@ -111,7 +110,12 @@
 </div>
 <div id="belt"><div id="slots"><button data-key="slot1"></button><button data-key="slot2"></button><button data-key="slot3"></button></div></div>
 </main>
-<div id="roundFinish" role="status" hidden><div><i aria-hidden="true">✦</i><b>Runde beendet</b><span>Platzierungen</span></div></div>
+<div id="roundFinish" role="status" hidden>
+  <div id="finishPlate">
+    <canvas width="1200" height="720" aria-hidden="true"></canvas>
+    <b>Runde beendet</b><span>Platzierungen</span>
+  </div>
+</div>
 <div id="results" hidden></div>
 <dialog id="scorePrompt" aria-labelledby="scoreQuestion" aria-describedby="scoreHint" translate="no">
   <strong>★ SCORE ATTACK ★</strong>
@@ -126,17 +130,12 @@
 <label>Musik <input type="range" min="0" max="100" id="musicVolume"><output></output></label>
 <label>Effekte <input type="range" min="0" max="100" id="fxVolume"><output></output></label>
 <div id="musicSelection">
-<label>Genre <select id="genre"><option value="tetris">Tetris</option><option value="modern">Modern</option></select></label>
 <label>Soundtrack <select id="track"></select></label>
 </div>
 <p id="nowPlaying"></p>
 <button id="mute">Stummschalten</button>
 </dialog>
 <dialog id="cancel"><h2>Partie abbrechen?</h2><p>Alle kehren zur Spielauswahl von BRICKSTORM zurück.</p><button id="resume">Weiterspielen</button> <button id="stop">Abbrechen</button></dialog>
-<dialog id="settingGuide" aria-labelledby="settingTitle">
-<form method="dialog"><h2 id="settingTitle">Einstellungen</h2><button>Schließen</button></form>
-<dl tabindex="0"></dl>
-</dialog>
 <dialog id="guide">
 <button id="close">Schließen</button><h2>So spielst du</h2>
 <div id="diagnostics" translate="no">

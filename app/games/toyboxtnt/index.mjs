@@ -129,7 +129,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(!game&&m.revision!=null&&m.revision!==teamRevision)
         return send(ws,{type:'error',message:'Besetzung geändert. Bitte die Plätze erneut prüfen.'})
       if(game&&mode==='team'&&(game.friendly||uneven())){
-        show.stop();game=null;seatsChanged();broadcast();return
+        return returnToLobby()
       }
       if(uneven()&&(session||!friendly))return send(ws,{type:'error',message:'Bitte zuerst die Teams ausgleichen.'})
       const revision=teamRevision
@@ -137,7 +137,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(gate)gate(ws,()=>start(c,ws,revision))
       else start(c,ws,revision)
     }else if(m.type==='lobby'&&!session&&game?.phase==='finished'){
-      show.stop();game=null;seatsChanged();broadcast()
+      return returnToLobby()
     }else if(!game){
       const idx=bots.findIndex(b=>b.id===m.id)
       if(m.type==='friendly'&&!session&&uneven()&&m.revision===teamRevision){
@@ -233,7 +233,10 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
     clients.clear()
   }
-  return {
+  function returnToLobby(){
+    show.stop();game=null;fast=false;seatsChanged();broadcast()
+  }
+  return {returnToLobby,
     debugState:()=>game,
     status,watch,connect,close,updateUser,leave,presentationDone:show.finished}
 }

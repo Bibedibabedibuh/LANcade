@@ -55,7 +55,7 @@ function explore(s,p,first,model,depth){
 }
 export function plan(s,p,model){
   const level=p.botLevel,depth=[s.players.length===2?5:4,6,12][level]
-  const protecting=s.options.mode!=='collected'&&s.end-s.time<12000&&p.rank===1
+  const protecting=s.options.mode==='lms'?p.lives===1:s.options.mode!=='collected'&&s.end-s.time<12000&&p.rank===1
   let best=-Infinity,dir=p.dir
   for(const d of [p.dir,(p.dir+1)%4,(p.dir+3)%4]){
     const c=move(s,p.body[0],d),route=explore(s,p,c,model,depth)

@@ -311,7 +311,8 @@ test('Zwei geplante Kurven, Eingabereihenfolge, verspätete Nachrichten',()=>{
   step(s);assert.equal(input(s,p,{seq:3,tick:0,dir:3}),false)
   assert.equal(input(s,p,{seq:4,tick:9,dir:3}),false)
 })
-test('Nur die drei Spielmodi bestimmen die Reihenfolge, auch bei gleicher Summe',()=>{
+const timedModes=modes.filter(mode=>mode!=='lms')
+test('Wertung der drei Zeitmodi, auch bei gleicher Summe',()=>{
   const s=board([[0,25,24,23,22,21],[0,65,64,63,62],[0,84,83,82,81]])
   const [a,b,c]=s.players
   a.collected=5
@@ -319,7 +320,7 @@ test('Nur die drei Spielmodi bestimmen die Reihenfolge, auch bei gleicher Summe'
   c.collected=4
   b.crashes=2
   c.dnf=true
-  assert.deepEqual(modes,['length','collected','combined'])
+  assert.deepEqual(modes,['length','collected','combined','lms'])
   assert.deepEqual(rank(s.players,'length'),[[a.id],[b.id]])
   assert.deepEqual(rank(s.players,'collected'),[[b.id],[a.id]])
   assert.deepEqual(rank(s.players,'combined'),[[a.id,b.id]])
@@ -329,7 +330,7 @@ test('Nur die drei Spielmodi bestimmen die Reihenfolge, auch bei gleicher Summe'
   assert.equal(input(s,a,{type:'drop',seq:1,tick:0}),false)
 })
 test('Alle drei Fundstücke zählen sofort, auch direkt vor Rundenende',()=>{
-  for(const mode of modes)for(const value of [1,2,3]){
+  for(const mode of timedModes)for(const value of [1,2,3]){
     const s=board([[0,44,43,42,41],[2,96,97,98,99]])
     const p=s.players[0]
     s.options.mode=mode
@@ -360,7 +361,7 @@ test('Mehrere Fundstücke verlängern das Kabel ohne Lücke und ohne doppelte Gu
   assert.equal(p.length,9)
 })
 test('Crash löscht nur die aktive Länge, Wiedereinstieg gibt keine Sammelglieder',()=>{
-  for(const mode of modes){
+  for(const mode of timedModes){
     const s=board([[0,38,37,36,35],[0,144,143,142,141]])
     const p=s.players[0]
     s.options.mode=mode
@@ -438,7 +439,7 @@ test('Kein Zeitbonus bei einer der vier Rundendauern',()=>{
   }
 })
 test('2–12 Plätze, Startkorridore, reproduzierbare vollständige Runden und keine Überlappungen',()=>{
-  for(const mode of modes)for(let n=2;n<=12;n++){
+  for(const mode of timedModes)for(let n=2;n<=12;n++){
     const roster=humans.slice(0,n).map((p,i)=>({...p,botLevel:i%3}))
     const a=createRound(roster,{mode},random(n)),b=createRound(roster,{mode},random(n))
     const blocked=new Set(a.players.flatMap(p=>p.body))
@@ -465,6 +466,76 @@ test('2–12 Plätze, Startkorridore, reproduzierbare vollständige Runden und k
     }
   }
 })
+test('LMS · Startschutz und Firewall kosten kein Leben, Wiedereinstieg bis zum letzten Leben',()=>{
+  for(const lives of [1,3,5]){
+    const s=createRound(humans.slice(0,3),{mode:'lms',lives,events:false},random(1))
+    const p=s.players[0]
+    const crash=()=>{
+      Object.assign(p,{body:[0,1,2,3],dir:2})
+      step(s,[p])
+    }
+    assert.equal(s.end,null)
+    p.safe=1500
+    p.firewall=true
+    crash()
+    assert.equal(p.firewall,true)
+    s.time=180000
+    crash()
+    assert.equal(p.firewall,false)
+    assert.equal(p.lives,lives)
+    for(let i=lives-1;i>=0;i--){
+      crash()
+      assert.equal(p.lives,i)
+      assert.equal(p.points,i)
+      s.time+=2000
+      respawns(s)
+      s.time+=200
+      respawns(s)
+      assert.equal(!!p.body.length,i>0)
+      s.time+=1600
+    }
+    assert.equal(p.spawn,null)
+    assert.equal(input(s,p,{seq:1,tick:s.tick,dir:1}),false)
+    assert.equal(p.dnf,false)
+    assert.equal(s.finished,false)
+  }
+  for(const lives of [0,2,4,6,'3',null])assert.throws(()=>createRound(humans,{mode:'lms',lives}),RangeError)
+})
+test('LMS · spätere Crashes vor früheren, gemeinsamer Sieg bei gleichzeitigem Aus',()=>{
+  const s=createRound(humans.slice(0,3),{mode:'lms',lives:1},random(9))
+  const [a,b,c]=s.players
+  Object.assign(c,{body:[0,1],dir:2,collected:100})
+  step(s,[c])
+  Object.assign(a,{body:[20,19],dir:0})
+  Object.assign(b,{body:[22,23],dir:2})
+  advance(s,100000)
+  assert.ok(s.finished&&s.time<1000)
+  assert.deepEqual(s.places,[[a.id,b.id],,[c.id]])
+  assert.equal(c.rank,3)
+})
+test('LMS · aktive Wiedereinstiege zählen mit und 2–12 Bots beenden die Runde',()=>{
+  const s=createRound(humans.slice(0,2),{mode:'lms',lives:3},random(9))
+  const [a,b]=s.players
+  Object.assign(a,{body:[0],dir:2})
+  Object.assign(b,{body:[s.w-1],dir:0,lives:1})
+  advance(s,3000)
+  assert.equal(a.lives,2)
+  assert.equal(a.body.length,0)
+  assert.equal(s.finished,true)
+  assert.deepEqual(s.places,[[a.id],[b.id]])
+  for(let n=2;n<=12;n++){
+    const roster=humans.slice(0,n).map((p,i)=>({...p,botLevel:i%3}))
+    const lives=[1,3,5][n%3]
+    const game=createRound(roster,{mode:'lms',lives},random(n))
+    advance(game,600000)
+    assert.ok(game.finished)
+    assert.ok(game.players.filter(p=>p.lives).length<=1)
+    for(const p of game.players){
+      assert.equal(p.lives+p.crashes,lives)
+      assert.ok(game.places[p.rank-1].includes(p.id))
+    }
+  }
+})
 class Wire extends EventEmitter{
   readyState=1
   bufferedAmount=0
@@ -472,6 +543,33 @@ class Wire extends EventEmitter{
   command(type,params={}){this.emit('message',JSON.stringify({type,...params}))}
   close(){this.readyState=3;this.emit('close')}
 }
+test('LMS · Host wählt Leben, Reconnect und Revanche, reguläres Ergebnis und Aufgabe',()=>{
+  let time=0
+  const [a,b]=humans,host=new Wire(),guest=new Wire(),results=[]
+  const room=createGame({host:a,clock:()=>time,onResult:r=>results.push(r)})
+  try{
+    room.connect(host,a);room.connect(guest,b)
+    guest.command('config',{mode:'lms',lives:5})
+    assert.equal(host.state.options.mode,'length')
+    host.command('config',{mode:'lms',lives:2})
+    assert.equal(guest.state.options.lives,3)
+    host.command('config',{lives:1})
+    host.command('start',{serial:0})
+    guest.close()
+    const back=new Wire()
+    room.connect(back,b)
+    assert.equal(back.state.players[1].lives,1)
+    time=6000
+    host.command('turn',{seq:1,round:1,tick:0,dir:1})
+    assert.equal(back.state.phase,'finished')
+    assert.deepEqual(results,[{places:[[a.id,b.id]],participants:[a.id,b.id],dnfIds:[]}])
+    host.command('start',{serial:1})
+    assert.ok(back.state.players.every(p=>p.lives===1))
+    room.leave(b)
+    assert.equal(host.state.phase,'finished')
+    assert.deepEqual(results[1],{places:[[a.id]],participants:[a.id,b.id],dnfIds:[b.id]})
+  }finally{room.close()}
+})
 test('Crash-Hinweis gehört nur dem eigenen Client, übersteht Reconnect und endet mit der Runde',()=>{
   let t=0
   const host=new Wire(),guest=new Wire(),back=new Wire(),viewer=new Wire()

@@ -1,8 +1,17 @@
 // Simulation time uses 60 Hz ticks. World distances are metres.
 export const HZ=60, BLOCK=720, VERSION=3
-export const sectors=['Metroplex','Foundry','Meltdown']
+export const sectors=['Metroplex','Foundry','Meltdown','Polar Rift','Tidal Lock','Solar Spine','Orbital Relay','Canopy Run']
+// Compatible industrial kits for gate hardware, shaft geometry and impact sounds.
+const kits=[0,1,2,0,0,1,2,0]
+export const sectorKit=id=>kits[id]
 export const ships=['Nadir','Talon','Kite','Wasp','Quill','Anvil','Manta','Flux','Finch','Rook','Kestrel','Drift']
-export const costs=[70,35,40,50,60]
+export const costs=[70,35,40,50,60,40,60]
+export const OVERDRIVE=5,WARP=6,DRIVE_TICKS=4*HZ,WARP_RANGE=60
+export const driving=(p,t)=>p.overAt!=null&&t>=p.overAt&&t<p.overAt+DRIVE_TICKS
+const extra=(p,t)=>p.overAt==null?0:.25*clamp(t-p.overAt,0,DRIVE_TICKS)
+// Pads and impacts run on the accelerated clock too, so both settle
+// before the following gate even at maximum speed.
+const elapsed=(p,t,start)=>t-start+extra(p,t)-extra(p,start)
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 export const mix=(seed,i)=>{
   let x=seed^Math.imul(i+1,0x9e3779b1)
@@ -31,19 +40,34 @@ export const PAD=42
 export const FALL_TICKS=36
 export const fallProgress=(p,t)=>p.exit!=null&&fall(p.cause)?clamp((t-p.exit)/FALL_TICKS,0,1):0
 export const indicatedSpeed=(p,t,v)=>p.exit==null?v:fall(p.cause)?v*(1-fallProgress(p,t)):0
-export const padPhase=(p,t)=>p.pad?clamp((t-p.padAt)/PAD,0,1):1
+export const padPhase=(p,t)=>p.pad?clamp(elapsed(p,t,p.padAt)/PAD,0,1):1
 // Immediate loss of half the speed followed by a quadratic recovery.
 // The integral over 42 ticks is seven ticks. Return that distance debt
 // gradually so contact never teleports the pilot back across the gate.
 export const IMPACT_LOSS=7
-export const impactLoad=(p,t)=>p.crash&&t>=p.crash.at?Math.max(0,1-(t-p.crash.at)/PAD)**2:0
+export const impactLoad=(p,t)=>p.crash&&t>=p.crash.at?Math.max(0,1-elapsed(p,t,p.crash.at)/PAD)**2:0
 export function courseTime(p,t){
-  const remaining=p.crash?clamp(1-(t-p.crash.at)/PAD,0,1):0
-  return t+(p.shift||0)-(p.pad||0)*6*(1-smooth(padPhase(p,t)))+IMPACT_LOSS*remaining**3
+  const remaining=p.crash?clamp(1-elapsed(p,t,p.crash.at)/PAD,0,1):0
+  return t+extra(p,t)+(p.shift||0)-(p.pad||0)*6*(1-smooth(padPhase(p,t)))+IMPACT_LOSS*remaining**3
 }
 export function flight(p,t,r){
   const u=padPhase(p,t),time=courseTime(p,t),{v,d}=travel(time,r)
-  return {time,d,v:v*(1+(p.pad||0)*36*u*(1-u)/PAD-3*IMPACT_LOSS*impactLoad(p,t)/PAD)}
+  return {time,d,v:v*(driving(p,t)?1.25:1)*(1+(p.pad||0)*36*u*(1-u)/PAD-3*IMPACT_LOSS*impactLoad(p,t)/PAD)}
+}
+// Invert the course clock for real-time steering, warnings and jump timing.
+// Nearby contacts during pad recovery require a bounded monotonic search.
+export function untilGate(p,t,tick){
+  const gap=tick-t-(p.shift||0)-extra(p,t)
+  const left=driving(p,t)?p.overAt+DRIVE_TICKS-t:0
+  const eta=gap-Math.min(left,Math.max(0,gap)*.8)*.25
+  if(eta>=PAD||padPhase(p,t)===1&&!impactLoad(p,t))return eta
+  let lo=0,hi=PAD
+  for(let i=0;i<10;i++){
+    const mid=(lo+hi)/2
+    if(courseTime(p,t+mid)<tick)lo=mid
+    else hi=mid
+  }
+  return hi
 }
 export const padAt=(g,x)=>g.coast?0:Math.abs(x-g.target)<.5?1:-1
 export function chasm(g){
@@ -62,16 +86,19 @@ export function jumpDuration(p,t,block){
   if(!block)return JUMP
   const time=courseTime(p,t)
   const gate=block.gates.find(g=>g.tick>=time)
-  if(!gate||!fall(gate.k)||gate.tick-time>40)return JUMP
+  if(!gate||!fall(gate.k)||untilGate(p,t,gate.tick)>40)return JUMP
   const after=block.gates[gate.j+1]
-  return after?clamp(Math.floor(after.tick-time)-23,JUMP,GLIDE):GLIDE
+  return after?clamp(Math.floor(untilGate(p,t,after.tick))-23,JUMP,GLIDE):GLIDE
 }
+export const HOVER=.99,JUMP_HEIGHT=2.8
+export const upperCell=g=>g.highCell||action(g.k)==='J'
+export const cellHeight=g=>upperCell(g)?HOVER+JUMP_HEIGHT:action(g.k)==='C'?.74:1.62
 export function height(p){
   if(!p.air)return 0
   const u=p.air/(p.jumpTicks||JUMP)
   // Match the parabola's position and slope, then settle with zero velocity.
   const tail=Math.max(0,(u-.76)/.24)
-  return 11.2*(1-u)*(u-tail*tail)
+  return 4*JUMP_HEIGHT*(1-u)*(u-tail*tail)
 }
 export function jumpPitch(p){
   if(!p.air)return 0
@@ -112,6 +139,8 @@ export function move(p,cmd,n,t){
   }
   if(!p.air&&p.lift>=t&&!p.low){p.air=1;p.lift=-1;p.moves++}
 }
+export const laneDuration=(p,v)=>p.merge?28:
+  (11-3*clamp((v-180)/540,0,1))*Math.max(.5,Math.abs(p.to-(p.from??p.x)))
 export function step(p,t,n,v,block){
   // Negative ticks belong to the countdown. -1 denotes an empty input buffer.
   if(t<0)return
@@ -129,7 +158,7 @@ export function step(p,t,n,v,block){
   move(p,null,n,t)
   if(p.x!==p.to){
     const from=p.from??p.x
-    const duration=p.merge?28:(11-3*clamp((v-180)/540,0,1))*Math.max(.5,Math.abs(p.to-from))
+    const duration=laneDuration(p,v)
     p.sweep=(p.sweep||0)+1/duration
     if(p.sweep>=.99999){p.x=p.to;p.moves++;p.sweep=1;p.merge=false}
     else p.x=from+(p.to-from)*smooth(p.sweep)
@@ -155,7 +184,7 @@ export function hit(g,x,y,low){
   if(lateral(g.k))return g.closed.some(a=>Math.abs(x-a)<.68)
   return action(g.k)==='J'?y<1.13:!low||y>.08
 }
-export function sector(seed,r,i){return ((r.sector<0?mix(seed,0)%3:r.sector)+Math.floor(i/4))%3}
+export function sector(seed,r,i){return ((r.sector<0?mix(seed,0)%sectors.length:r.sector)+Math.floor(i/4))%sectors.length}
 // Use course time only. Approach animations meet the same marked line
 // on the same tick, independent of the pilot, pads and rendering rate.
 const mechanical=['collapse','rotor','cargo'],freight=['convoy','drone']
@@ -164,7 +193,7 @@ function encounter(sec,i,j,sector,events,pattern){
   if(sec<30)return
   if(sec<60)return j===2?'traffic':undefined
   if(sec<120)return j===1?freight[i%2]:j===3?'traffic':undefined
-  if(sec>=240&&events&&j===0)return crisis[sector]
+  if(sec>=240&&events&&j===0)return crisis[sectorKit(sector)]
   // Preserve ordinary jumps, chasms and low gates between the late
   // combinations. Rotate one slot per pattern so runs differ by seed.
   if(sec>=300&&j===5+pattern%3)return

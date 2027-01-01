@@ -1,4 +1,4 @@
-import {clamp,fall,height,smooth} from './rules.js'
+import {sectorKit,clamp,fall,height,smooth} from './rules.js'
 
 // Metres in road coordinates. Only the presentation uses this clock.
 // The server has already frozen the final distance, controls and rank.
@@ -12,7 +12,7 @@ export function descent(){
     id=p.id;exit=p.exit;block=b
     const g=b.gates.find(g=>fall(g.k)&&g.end===p.pitEnd)||
       b.gates.find(g=>fall(g.k)&&g.end>=run.d&&g.start<=run.d+1)
-    const sector=b.sector,w=(g?.n||p.n)*2+(p.branch<0?1.25:0),end=p.pitEnd??g?.end??(run.d+run.v*.06)
+    const sector=sectorKit(b.sector),w=(g?.n||p.n)*2+(p.branch<0?1.25:0),end=p.pitEnd??g?.end??(run.d+run.v*.06)
     const start=g?.start??run.d,low=p.low||p.reason==='release',early=p.reason==='early'
     const damaged=!!p.crash||p.hits>1
     const sweep=p.sweep||0

@@ -68,6 +68,7 @@ function face(c,x0,y0,heights,ramp,[earth,turf],woods){
    }
   }
   c.fillRect(x,y,1,1)
+  if((x*23+y*19)%7===0){c.fillStyle='#ffdf9622';c.fillRect(x,y,1,.5)}
  }
  c.globalAlpha=1
 }
@@ -85,6 +86,7 @@ function shallows(c,x0,y0,neighbors){
   c.fillStyle=ripple>.79&&patch>.44?'#bcebe0':'#54c5c6'
   c.globalAlpha=depth*(.09+patch*.16+ripple*.13)
   c.fillRect(x,y,1,1)
+  if((x*23+y*19)%7===0){c.fillStyle='#ffdf9622';c.fillRect(x,y,1,.5)}
  }
  c.globalAlpha=1
 }
@@ -97,7 +99,7 @@ export function reliefTiles(map,land){
    [k,k+1,k+stride,k+stride+1].every(j=>source[j]&16)
  }
  // Pack unique slopes and shallows into atlas pages, sharing flat tints.
- let page,c,n=1024
+ let page,c,n=256
  for(let i=0;i<offsets.length;i++){
   const x=i%cols,y=Math.floor(i/cols),k=y*stride+x
   const cells=[source[k],source[k+1],source[k+stride],source[k+stride+1]]
@@ -109,16 +111,16 @@ export function reliefTiles(map,land){
   if(!unique&&!ford&&level>=2)continue
   const key=level
   if(!unique&&!ford&&cache.has(key)){offsets[i]=cache.get(key);continue}
-  if(n===1024){
+  if(n===256){
    page=document.createElement('canvas')
    page.width=page.height=1024
    c=page.getContext('2d')
    n=0
   }
-  const left=n%32*32,top=Math.floor(n/32)*32
+  const left=n%16*64,top=Math.floor(n/16)*64
   offsets[i]=[page,left,top]
   n++
-  c.setTransform(1,0,0,1,left,top)
+  c.setTransform(2,0,0,2,left,top)
   if(unique)face(c,x*32,y*32,heights,ramp,palettes[land],[k,k+1,k+stride,k+stride+1].map(j=>Number(map.canopy.has(j))))
   else{
    if(!ford)cache.set(key,offsets[i])

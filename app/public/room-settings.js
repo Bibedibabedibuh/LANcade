@@ -5,7 +5,7 @@ import {chaosOptions} from './brickstorm/chaos-options.js'
 // Keep the default values independent of the current room and its leader.
 export const nativePresets={
   chaosconquer:{fields:{battleMode:'ffa',teamCount:'2',rotate:false,minutes:'8',landscape:'desert',dayNight:false,weather:false}},
-  galopp:{fields:{course:'classic'}},
+  galopp:{radios:{course:['#course input','classic']}},
   bugbusters:{fields:{mode:'sprint',bugs:'15',speed:'650',seconds:'120',wins:'1',hold:false,four:false,repeat:false}},
   brickstorm:{
     groups:{rules:['#rules','value','storm'],goal:['#goal','value','last']},
@@ -15,7 +15,7 @@ export const nativePresets={
   },
   cableclash:{
     radios:{arena:['#maps input','classic']},
-    fields:{duration:'120',speed:'1',mode:'length',powers:true,events:true,retain:true,
+    fields:{duration:'120',speed:'1',mode:'length',lives:'3',powers:true,events:true,retain:true,
       wrap:false,tunnels:false,obstacles:false}
   },
   dagebaem:{groups:{'mode-options':['.mode-options','mode','ffa'],sizes:['.sizes','size','medium']}},
@@ -30,9 +30,10 @@ export const nativePresets={
   kronenkrawall:{fields:{mode:'crown',minutes:'30',theme:'0',wealth:'1',speed:'1',protect:'1',magic:true,heroes:true,assist:true,events:true}},
   vectorfall:{fields:{mode:party=>!party.session&&document.querySelectorAll('#roster>.seat').length===1?'solo':'standard',sector:'-1',tempo:'100',protect:'15',events:true,repeat:false}},
   funtracks:{fields:{raceMode:'solo',sprintMinutes:'5',track:'0',daylight:'original',mirror:false,weather:false,obstacles:true}},
-  motocross:{fields:{raceMode:'classic',trackDesign:'alpine'}},
+  motocross:{fields:{raceMode:'classic',trackDesign:'alpine',pursuit:'normal'}},
   panic:{groups:{modes:['#modes','mode','time']},fields:{speed:'1',gameLevel:'1'}},
-  rohrkrepierer:{fields:{variant:'0',teams:'2',map:'0',duration:'180',wind:'5',bounty:'2',tiebreak:false}},
+  rohrkrepierer:{fields:{variant:'0',teams:'2',map:'0',duration:'180',wind:'5',bounty:'2',tiebreak:false,
+    combat:'0',turnTime:'20',turnDrive:'5',turnShots:'1',turnWind:'1',turnEscape:'3',turnDrops:'1',turnFlood:'10',turnRounds:'12',turnPlan:true,turnSlow:true}},
   rtminigolf:{fields:{tour:'0',scoreMode:'strokes',contacts:true,seconds:'80'}},
   toyboxtnt:{fields:{mode:party=>party.session?'classic':'revenge',switches:true}},
   triggerfriends:{fields:{

@@ -596,7 +596,7 @@ async function run(){
   if(i%2)assert.ok(n.x>preview.structures[i-1].x&&n.y>preview.structures[i-1].y)
  }
  require('node:fs').writeFileSync('shots/castle-structure-damage.png',Buffer.from(preview.castle,'base64'))
- assert.deepEqual(preview.numbers,[['−32','#ff6461'],['−24','#ff6461'],['+37','#75ff93'],['−106','#ff6461'],['+19','#75ff93']])
+ assert.deepEqual(preview.numbers,[['−56','#ff6461'],['+37','#75ff93'],['−106','#ff6461'],['+19','#75ff93']])
  assert.deepEqual(preview.sources,[{life:true,mana:false},{life:true,mana:false},{life:false,mana:true}])
  assert.equal(preview.after,0)
  assert.notEqual(preview.day,preview.night)

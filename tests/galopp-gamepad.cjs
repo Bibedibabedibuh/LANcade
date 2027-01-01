@@ -111,7 +111,8 @@ async function test(){
   const guest=await player(address.replace('127.0.0.1','localhost'),true)
   await until(()=>state?.players.length===5,'guest')
   assert.equal(await guest.game.locator('#botSetup').isVisible(),false)
-  assert.deepEqual(await guest.game.locator('#riders .bot small').allTextContents(),['Leicht · Sprinterin','Mittel · Taktikerin','Schwer · Domina'])
+  assert.deepEqual(await guest.game.locator('#riders .bot .room-skill').allTextContents(),['Leicht','Mittel','Schwer'])
+  assert.deepEqual(await guest.game.locator('#riders .bot small').allTextContents(),['Sprinterin','Taktikerin','Domina'])
   assert.deepEqual(guest.sent,[{type:'portrait',index:0}])
   guest.sent.length=0
   await guest.press(3)
@@ -193,13 +194,13 @@ async function test(){
   assert.deepEqual(errors,[])
   console.log('PASS gamepad practice, host start, dialog, countdown, rhythm, held buttons, reconnect, jump and both attacks')
   if(process.argv.includes('--full')){
-    // The report is already mounted under a possible 3.8 s photo finish.
-    // Its skip command is accepted only once the presentation starts.
-    await host.game.locator('#skipReport:visible').waitFor({timeout:120000})
+    // Galopp has honours only, so no intermediate scoring bonus screen.
+    await host.game.locator('#results[data-stage="2"]:visible').waitFor({timeout:120000})
+    await host.game.locator('#photo').waitFor({state:'hidden'})
     assert.ok(state.players.slice(2).every(p=>p.nextHurdle===8&&p.place&&p.hitCount>0))
+    assert.ok(state.report.awards.every(a=>a.honor&&a.points===0))
     await host.press(remap?3:0)
-    await until(()=>host.sent.some(m=>m.type==='skipReport'),'skip presentation by gamepad')
-    await host.game.locator('#nextAward:visible:enabled').waitFor()
+    assert.ok(!host.sent.some(m=>['skipReport','nextAward'].includes(m.type)))
     await host.press(remap?6:2)
     await host.game.locator('#statistics[open]').waitFor()
     const step=state.report.step
@@ -207,12 +208,6 @@ async function test(){
     assert.equal(state.report.step,step)
     await host.press(1)
     await host.game.locator('#statistics').waitFor({state:'hidden'})
-    for(let i=0;i<=state.report.awards.length;i++){
-      if(i)await sleep(500) // server unlocks the following title after 450 ms
-      await host.game.locator('#nextAward:visible:enabled').waitFor()
-      await host.press(remap?3:0)
-      await until(()=>state.report.step===i+1,'award')
-    }
     await host.game.locator('#again:visible').waitFor()
     await readyAll(browser)
     await host.press(remap?4:9)

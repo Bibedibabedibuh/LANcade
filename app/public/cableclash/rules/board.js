@@ -1,12 +1,15 @@
 import {adjacent,gates,mazeCells,mazeLeft,preset,powers} from '../arena.js'
 export {move} from '../arena.js'
 
-export const modes=['length','collected','combined']
-export const defaults={duration:120,speed:1,mode:modes[0],arena:"classic",powers:true,events:true,retain:true,wrap:false,tunnels:false,obstacles:false}
+export const modes=['length','collected','combined','lms']
+export const lifeCounts=[1,3,5]
+export const defaults={duration:120,speed:1,mode:modes[0],lives:3,arena:"classic",powers:true,events:true,retain:true,wrap:false,tunnels:false,obstacles:false}
 export function settings(options){
   const map=preset(options.arena??defaults.arena)
   if(!map)throw RangeError('Unbekannte Arena')
-  return {...defaults,...map,...options,arena:map.arena}
+  const result={...defaults,...map,...options,arena:map.arena}
+  if(!lifeCounts.includes(result.lives))throw RangeError('Ungültige Anzahl Leben')
+  return result
 }
 export function direct(s,a,b){
   const ax=a%s.w,bx=b%s.w,ay=Math.floor(a/s.w),by=Math.floor(b/s.w)
@@ -109,6 +112,7 @@ export function initial(roster,options,rng){
     const body=Array.from({length},(_,i)=>head+(left?-i:i))
     s.food.set(head+(left?3:-3),{value:1,until:12000})
     s.players.push({...player,slot,dir,body,queue:[],pending:0,back:0,spawn:null,
+      lives:options.mode==='lms'?options.lives:undefined,
       steps:0,magnet:0,firewall:false,ghost:0,lag:0,clock:0,safe:0,carry:0,
       pickups:0,kills:0,selfHits:0,tunnels:0,comeback:0,worst:1,
       length,collected:0,points:0,crashes:0,gaps:0,
@@ -181,7 +185,7 @@ export function refill(s){
     }
     if(best<0)break
     const roll=s.rng()
-    const final=s.end-s.time<=15000
+    const final=s.end!=null&&s.end-s.time<=15000
     const gold=s.active?.kind==='gold',overload=s.active?.kind==='overload'
     const power=!gold&&s.options.powers&&s.time>=12000&&roll>.90
     const value=gold?3:overload?(roll<.5?3:2):final?(roll<.22?3:roll<.62?2:1):roll<.05?3:roll<.25?2:1
@@ -212,7 +216,7 @@ function clearance(s,landing,heads){
     landing.body.every(c=>distance(s,c,head)>2))
 }
 export function respawns(s){
-  const waiting=s.players.filter(p=>!p.dnf&&!p.body.length&&p.back-s.time<=700)
+  const waiting=s.players.filter(p=>!p.dnf&&p.lives!==0&&!p.body.length&&p.back-s.time<=700)
   if(!waiting.length)return
   const blocked=occupied(s,true)
   const heads=s.players.filter(p=>p.body.length).map(p=>p.body[0])

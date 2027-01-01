@@ -17,7 +17,7 @@ export function shotLine(mark,p,pow,compact){
 export function koLine(ko,players,me,compact=false){
   const name=slot=>slot===me?tr('Du','You'):compact?'#'+(slot+1):players[slot].name
   const parts=ko.causes.map(({w,n,by})=>{
-    const cause=w==='fall'?tr('↓ Sturz','↓ Fall'):w==='fire'?tr('♨ Napalmbrand','♨ Napalm fire'):'✦ '+weapon(w)
+    const cause=w==='flood'?tr('↑ Flut','↑ Flood'):w==='fall'?tr('↓ Sturz','↓ Fall'):w==='fire'?tr('♨ Napalmbrand','♨ Napalm fire'):'✦ '+weapon(w)
     return (by==null?'':name(by)+' ')+cause+' −'+n
   })
   if(ko.rest)parts.unshift(tr('Rest','Other')+' −'+ko.rest)

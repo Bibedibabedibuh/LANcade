@@ -9,7 +9,7 @@ Bei einem Widerspruch zuerst Region, Build, Spielmodus, Aufrufreihenfolge und Za
 Der lokale Index umfasst 157 Textdateien mit 173.692 Zeilen einschließlich regionaler Varianten, Entwicklungswerkzeuge und Definitionen. Der [Quellenabgleich](../build/kart95-source-audit.mjs) prüft die SHA-256-Liste und erfasst Symbole, Deklarationen und direkte Aufrufe. Von 7.908 erkannten direkten Aufrufen haben 51 keinen gleich geschriebenen Labeltreffer. Bei dieser textuellen Suche können Varianten und Schreibweisen die Zuordnung beeinflussen. Indirekte Sprungtabellen und bedingte Assemblierung erfordern eine gesonderte Prüfung. Das Inventar ist kein vollständiger Build oder Nachweis der semantischen Gleichheit aller Routinen. Der [Archivüberblick von Retro Reversing](https://www.retroreversing.com/super-mario-kart-source-code) beschreibt den gemischten Entwicklungsstand.
 
 ```powershell
-node build/kart95-source-audit.mjs "C:/Temp/SMK/Super Mario Kart (USA).sfc" "C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps"
+node build/kart95-source-audit.mjs "Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc" "Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps"
 ```
 
 Der lokale Quellenordner `out/k95-snes-original` und die benachbarte Datei `k95-snes-original.sha256` werden nur für den Quellenabgleich benötigt. Unter `out/kart95-snes` entstehen der Index `source-audit.json` und die filterbare Vorschau `Kacheln.html`. Sie gehören nicht zum Spielpaket.

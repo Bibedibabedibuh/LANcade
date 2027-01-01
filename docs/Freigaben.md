@@ -1,31 +1,32 @@
 # LANcade · Freigabestand für die Paketierung
 
-Stand 1.32.0. Der Projektinhaber bestätigt die öffentliche Weiterverteilung der folgenden Aufnahmen mit LANcade. Die gemeinsamen Builds prüfen die Dateiinhalte gegen `build/audio-sha256.json`.
+Paketstand 1.34.0. Die [Projektfreigabe](../AGENTS.md#veröffentlichungen) für die öffentliche Weiterverteilung mit LANcade umfasst die elf Titel aus „Neon Nights“ sowie die Aufnahmen für Trigger Squad und Galaxy Brawl. Die gemeinsamen Builds prüfen die Dateiinhalte gegen `build/audio-sha256.json`.
 
 | Bereich | Umfang |
 | --- | --- |
-| [Party-Lobby](../app/public/lobby-tracks.js) | Zehn Titel einschließlich der jeweiligen Jazzfassung in `app/public/party-music/` |
+| [Party-Lobby](../app/public/lobby-tracks.js) | Elf Titel aus „Neon Nights“ in `app/public/party-music/` |
 | [Trigger Squad](../app/public/triggerfriends/sound-bank.js) | 175 WAV-Dateien in `app/public/triggerfriends/audio/` und die separate `foley.wav` |
 | [Galaxy Brawl](../app/public/galaxy/local-audio.js) | 14 Raptor-Musikstücke und 13 Effekte in `app/public/galaxy/raptor-local/` |
 
-Alle 223 Dateien sind Teil der Windows-EXE und der Android-APK. Das ursprüngliche Raptor-Archiv bleibt außerhalb der Veröffentlichung.
+Windows- und Android-Builds prüfen dieselben 214 Dateien. Das ursprüngliche Raptor-Archiv bleibt außerhalb der Veröffentlichung.
 
 ### Titelliste der Party-Lobby
 
-Die Namen und Quellen folgen dem lokalen Titelverzeichnis. Die Freigabe umfasst beide Fassungen.
+Die sieben Synthwave- und vier Vaporwave-Aufnahmen von „Neon Nights“ ersetzen „Jazz Lounge“, die bisherigen Titel und deren Jazzfassungen. Beide Fassungen von „Midnight Cadence“ gehören zur freigegebenen Auswahl.
 
-| Dateistamm | Titel | Quelle laut Spiel |
+| Dateistamm | Titel | Musikrichtung |
 | --- | --- | --- |
-| hangar | Hangar | Raptor · Call of the Shadows |
-| megalopolis | Dancing Megalopolis | SimCity 2000 |
-| settlers | In-Game BGM | The Settlers |
-| into-town | Into Town | Diablo |
-| keen | Br’er Tar Ain’t Gonna Get Me! | Commander Keen 6 |
-| blake | Menu | Blake Stone |
-| headquarters | Outside Headquarters | Sam & Max · Hit the Road |
-| plains | Wandering the Plains | Super Mario World |
-| romero | Waiting for Romero to Play | Doom II · Re-Engineered |
-| tavern | Tavern | World of Warcraft · Jason Hayes |
+| night-flight-cadence | Night Flight Cadence | Synthwave |
+| mall-afterglow | Mall Afterglow | Vaporwave |
+| sunset-vector | Sunset Vector | Synthwave |
+| midnight-asphalt | Midnight Asphalt | Synthwave |
+| arcade-horizon | Arcade Horizon | Synthwave |
+| midnight-pursuit | Midnight Pursuit | Synthwave |
+| mall-after-hours | Mall After Hours | Vaporwave |
+| sunlit-return | Sunlit Return | Synthwave |
+| midnight-cadence-synthwave | Midnight Cadence | Synthwave |
+| midnight-marina | Midnight Marina | Vaporwave |
+| midnight-cadence-vaporwave | Midnight Cadence | Vaporwave |
 
 ## Dokumentierte Angaben
 

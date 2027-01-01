@@ -63,6 +63,7 @@ test('Aufstiege nach einer großen EP-Beute bleiben zeitlich getrennt und übers
  for(const rate of [50,100,300]){
   const b=start(30,1,rate),t=b.teams[0],h=t.heroes[0]
   const threshold=nextXP(h)
+  h.combatTicks=80
   b.reward(t,{experience:10000})
   const saved=100*rate-threshold
   assert.equal(h.xp,saved)

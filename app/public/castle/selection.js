@@ -82,7 +82,7 @@ export function context(ref,active,team,map){
 }
 
 // Hotspots from the BNE cursor metadata.
-const cursor=(name,x,y)=>'url("art/'+name+'.png") '+x+' '+y+', pointer'
+const cursor=(name,x,y)=>'image-set(url("art/'+name+'.png") 2x) '+x+' '+y+', pointer'
 export const cursors={
  select:cursor('h_arrow',3,2),inspect:cursor('select',11,11),cast:cursor('htarget',15,15),
  build:cursor('cross',8,8),blocked:'not-allowed',move:cursor('h_arrow',3,2),

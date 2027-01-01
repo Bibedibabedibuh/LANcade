@@ -1,6 +1,7 @@
 import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
-import {HZ, createRider, step, botInput, compare, draft, modes, designs, checkpoints, startMark, startWindow, settleWheelie} from '../../public/motocross/physics.js'
+import {HZ, LENGTH, createRider, step, botInput, compare, draft, modes, designs, checkpoints, startMark, startWindow,
+  settleWheelie, pursuitFront, pursuitLevels, sweepDuration} from '../../public/motocross/physics.js'
 
 const CAPACITY = 12, COUNTDOWN = 3, LIMIT = 120, OVERTIME = 25, GRACE = 15000
 const profile = ({id, name, avatar}) => ({id, name, avatar})
@@ -96,6 +97,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
   const botName = createBotNames(() => users.values(), () => bots)
   const show = new Presentation(session)
   let closed = false, round = 0, race, mode='classic', design='alpine', lastDesign
+  const pursuit={classic:'normal',sudden:'normal',elimination:'normal',freestyle:'off'}
   const running = () => race && !race.done
   const rider = id => race?.players.find(p => p.id === id)
   function lineup() {
@@ -117,6 +119,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     if (running()) rank(players,mode)
     const elapsed = Math.max(0, tick / HZ)
     const state = {phase, hostId: host.id, session, round, mode, design:race?.design ?? design, cut:race?.cuts[0], photo:race?.photo, players, elapsed, countdown: Math.max(0, -tick / HZ),
+      pursuit:pursuit[mode],pursuitByMode:race?undefined:pursuit,front:race?.front??null,
       remaining: race?.done ? 0 : (race?.end ?? LIMIT * HZ) / HZ - elapsed, report: show.snapshot()}
     const data = JSON.stringify({type: 'state', state})
     broadcastView?.(data)
@@ -144,7 +147,8 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const report = result(race.players,mode)
     const finishers=race.players.filter(p=>p.finish!=null).sort((a,b)=>a.finish-b.finish)
     race.photo=finishers.length>1&&finishers[1].finish-finishers[0].finish<=.18
-    show.begin(race.players.length, awards, () => publish(true),race.photo?1800:0)
+    const swept=race.players.some(p=>p.swept&&p.out===race.tick)
+    show.begin(race.players.length, awards, () => publish(true),race.photo?1800:swept?sweepDuration:0)
     publish()
     if (!race.practice) onResult?.(report)
   }
@@ -155,6 +159,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const goal = Math.min(race.end, Math.floor((now - race.epoch) * HZ / 1000))
     while (race.tick < goal && race.tick < race.end) {
       if (++race.tick <= 0) continue
+      race.front=pursuitFront(race.tick/HZ,pursuit[mode])
       draft(race.players)
       for (const p of race.players) {
         if (!active(p)) continue
@@ -163,8 +168,16 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
         const crashes=p.crashes
         // A release can arrive in the same 60 Hz interval as a press. Preserve
         // just that edge for one step. The latest throttle, lean and brake win.
-        const tap=c?.nitroTick===race.tick&&!input.nitro
-        step(p, tap?{...input,nitro:true}:input, mode)
+        const tap=c?.nitroTick===race.tick
+        step(p, tap?{...input,nitro:true,nitroTap:true}:input, mode, race.design)
+        const distance=p.lap*LENGTH+p.x
+        p.furthest=Math.max(p.furthest??0,distance)
+        if(race.front!=null&&distance<=race.front&&p.finish==null){
+          p.swept=true
+          p.out=race.tick
+          p.pending=p.boost=p.turbo=p.crash=0
+          if(!p.furthest&&mode==='classic')p.dnf=true
+        }
         if(c&&p.crashes!==crashes)recordCrash(race.faults.get(p.id),p)
         if (p.finish != null) race.end = Math.min(race.end, race.tick + OVERTIME * HZ)
       }
@@ -241,6 +254,10 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
         mode=msg.mode
         publish()
       }
+      if(owner&&msg.type==='pursuit'&&pursuitLevels.includes(msg.pursuit)){
+        pursuit[mode]=msg.pursuit
+        publish()
+      }
       if (owner && msg.type === 'bot') configure(msg)
       if (owner && msg.type === 'start') start(c.ws)
       return
@@ -248,9 +265,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const p = rider(c.id)
     if (race.done) {
       if (owner && !session && ['rematch', 'lobby'].includes(msg.type)) {
-        show.stop()
-        race = null
-        return publish()
+        return returnToLobby()
       }
       return show.handle(msg, owner, !!p && !p.dnf)
     }
@@ -260,7 +275,7 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     const {gas, brake, forward, back, nitro=false} = msg
     if(typeof nitro!=='boolean')return
     if(brake)c.nitroTick=null
-    else if(nitro&&!c.input.nitro&&race.tick>=0&&!p.crash&&!p.boost&&p.nitro>=30)
+    else if(nitro&&!c.input.nitro&&race.tick>=0&&!p.crash&&(!p.grounded||!p.boost)&&p.nitro>=30)
       c.nitroTick=race.tick+1
     c.input = {gas, brake, forward, back, nitro}
     c.expiresInput = race.tick + HZ
@@ -359,7 +374,12 @@ export function createGame({host, session = false, beforeStart, beforePractice, 
     users.clear()
     viewers.clear()
   }
-  return {
+  function returnToLobby(){
+    show.stop()
+    race = null
+    publish()
+  }
+  return {returnToLobby,
     debugState:()=>race,
     connect, watch, status, leave, updateUser, close, presentationDone: show.finished}
 }

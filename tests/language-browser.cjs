@@ -73,7 +73,7 @@ async function run(){
       assert.equal(await frame.textContent('h1'),'DAGESTAN OCTAGON')
     }
     await page.frameLocator('#game iframe').locator('#readyToggle').waitFor()
-    assert.equal(await page.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Not ready',id)
+    assert.equal(await page.frameLocator('#game iframe').locator('#readyToggle').textContent(),'Ready?',id)
     assert.equal(await page.frameLocator('#game iframe').locator('#readyAll').textContent(),'Mark all ready',id)
     if(id==='tauziehen'){
       assert.equal(await frame.textContent('#start'),'Start round')

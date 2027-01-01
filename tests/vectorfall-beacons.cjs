@@ -129,6 +129,7 @@ async function run(){
           gl.render(world,cam)`)
         return r.fulfill({contentType:'text/javascript',body})
       })
+      await require('./vectorfall-artwork.cjs')(page)
       await page.goto('http://localhost:4417/')
       console.log({mobile,litPixels:await page.evaluate(probe)})
       assert.deepEqual(errors,[])

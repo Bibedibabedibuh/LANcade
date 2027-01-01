@@ -18,6 +18,7 @@ async function run(){
    if(url.endsWith('/scene.js'))body=body.replace('gl.render(world,cam)','gl.render(world,cam);window.draws=gl.info.render.calls')
    return route.fulfill({body,contentType:'text/javascript'})
  })
+ await require('./vectorfall-artwork.cjs')(page)
  await page.goto('http://localhost:4417/')
  await page.exposeFunction('save',(key,data)=>fs.writeFileSync(path.join(dir,key+'.webp'),Buffer.from(data,'base64')))
  const result=await page.evaluate(async fleet=>{

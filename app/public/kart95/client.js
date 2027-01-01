@@ -1,7 +1,7 @@
 import {aimItem,blinkItem} from './item-input.js'
 import {cupScreen} from './cup-results.js'
 import {canPick,voteScreen} from './course-vote.js'
-import {selectableCourse,selectableCup,cupBoardMs,seriesDefaults,seriesMax} from './track.js'
+import {selectableCourse,selectableCup,cupBoardMs,victoryMs,seriesDefaults,seriesMax} from './track.js'
 import {celebratePodium} from './festivities.js'
 import {roomMenu} from '../room-menu.js'
 import {botControls,botSeat} from '../bot-controls.js'
@@ -169,14 +169,47 @@ function inventoryArt(road){
   if(sheet.naturalWidth)paint()
   else sheet.addEventListener('load',paint,{once:true})
 }
+const itemLabelsEn=['','Mushroom','Banana','Green shell','Triple bananas','Triple green shells','Triple red shells','Triple mushrooms','Blooper','Fire flower','Bob-omb','Golden mushroom','Spiny shell','Bullet Bill','Boomerang flower','Super horn','Mini mushroom','Red shell','Feather','Star','Coin','Lightning','Boo','Mega mushroom','Fake item tile','POW block','Thunder cloud','Yellow shell','P-balloon','Super leaf','Yoshi egg','Fireball','Double bananas','Double green shells','Double red shells','Double mushrooms']
+const itemTipsEn=['','Brief speed boost.','Hold for rear protection. Release to throw forward or drop behind.',
+  'Bounces off walls. Drop behind or hold for rear protection.','Three orbiting bananas to throw or drop.',
+  'Three bouncing shots.','Homes in on the next kart. Travels straight backwards when fired in reverse.',
+  'Three separate boosts.','Briefly blocks the view ahead of you. Boost to clear it.','Ten fireballs in seven seconds.',
+  'Explodes after a short delay or on contact.','Use repeatedly for six seconds.','Targets the leader. Counter with a horn.',
+  'Takes over briefly and rams opponents.','Up to three returning throws.','Clears nearby karts and projectiles.',
+  'Drop to shrink the next driver for five seconds.','Hold to guard your rear. Release to home in. Breaks against walls.',
+  'Jump over obstacles and gaps.','Temporary speed and invulnerability.','Gain two coins. The first ten raise top speed.',
+  'Unprotected rivals spin out and shrink.','Steal an item and turn invisible. Other karts can still ram you.',
+  'Grow for seven seconds, speed up and flatten opponents on contact.','Drop a fake box behind you to make opponents spin.',
+  'After three pulses, karts ahead spin out. Jump at the right moment to avoid it.',
+  'Eight seconds of speed. Ram someone to pass the cloud before it shrinks you.',
+  'Pierces karts and items until hitting a wall or a gap.','Float straight over obstacles. You cannot steer in flight.',
+  'Swipe other karts and deflect projectiles.','Throw ahead or drop as a trap.','A bouncing fireball that ricochets off walls.',
+  'Two bananas to drop or throw.','Two green shells.','Two homing red shells.','Two separate boosts.']
+const classicTipsEn={2:'Throw ahead or hold back to drop behind.',3:'Fire or hold back to drop. Ricochets can hit you.',17:'Follows the track and breaks against walls.'}
+const catalog=$('itemGuide')
+const entries=items.slice(1).map((name,i)=>{
+  const row=document.createElement('div'),image=document.createElement('canvas'),title=document.createElement('strong'),effect=document.createElement('span')
+  image.width=image.height=20
+  image.setAttribute('aria-hidden','true')
+  image.getContext('2d').drawImage(icon(i+1),0,0)
+  title.textContent=englishHud()?itemLabelsEn[i+1]:name
+  row.append(image,title,effect)
+  catalog.append(row)
+  return {row,effect}
+})
 function showItems(){
   let count=0
   for(const [i,b] of [...$('tiles').children].entries()){
     const on=itemEnabled(mask,i+1)
     b.title=mask===classicItems&&quickTips[i+1]||tips[i+1]
+    const {row,effect}=entries[i]
+    row.hidden=!on
+    const hint=englishHud()?(mask===classicItems&&classicTipsEn[i+1]||itemTipsEn[i+1]):b.title
+    if(effect.textContent!==hint)effect.textContent=hint
     if(on)count++
     b.setAttribute('aria-pressed',String(on))
   }
+  catalog.hidden=!count
   $('active').textContent=count+' / '+(items.length-1)
   $('items').textContent='Items · '+count+' / '+(items.length-1)
 }
@@ -250,22 +283,13 @@ const kartDefaults={...Object.fromEntries(switches.map(key=>[key,raceExtras[key]
   enabled:classicItems,mirror:false,coinLine:false,driftTurbo:true,balloons:false,weather:'clear'}
 $('driver').closest('section').classList.add('room-choice')
 const kartMenu=roomMenu({
-  root:$('setup'),start:$('start'),
+  root:$('setup'),start:$('start'),guide:[catalog],
   side:$('mode').closest('section'),
   game:[$('mode').parentNode,$('format').parentNode,$('compactKnockout').parentNode,$('seriesCount').parentNode,$('seriesPick').parentNode,$('seriesPack').parentNode,
     $('world').parentNode,$('track'),$('preview').parentNode,$('summary'),$('cc').parentNode,$('weather').parentNode,
     $('field').parentNode,$('fieldHint')],
   rules:[$('preset').parentNode,$('mirror').parentNode,$('coinLine').parentNode,$('driftTurbo').parentNode,extraRules,$('skyTrack').parentNode,$('items')],
   players:[$('botControls'),$('count').parentNode,$('players'),$('clear')],
-  help:['Im Grand Prix fährst du einen Cup. In der Rennserie bestimmt der Host, wie viele Rennen zählen und wer die Strecken wählt.',
-    'Gib beim zweiten roten Licht Gas.',
-    'Bananen legst du hinter dir ab. Halte beim Einsatz die Vorwärtsrichtung, um sie nach vorne zu werfen.',
-    'Bei Blitzverlust wirken schwebende Items sofort, auch mit belegten Pl\u00e4tzen. Fallen liegen direkt am Boden. Die Reserve ist vor dem Blitz gesch\u00fctzt.',
-    'Unter Regeln kannst du zwei Items aktivieren. Erst wenn das große Item verbraucht ist, rückt die Reserve nach. Pro Rennen gibt es bis zu sechs Auszeichnungen mit je einem Punkt, höchstens zwei je Fahrer.',
-    'Beim roten Warnpfeil die Itemtaste mit Banane oder Panzer halten. Die Super-Hupe wehrt auch den blauen Stachi ab, sobald er in Reichweite ist.',
-    'Leicht reagiert später und nimmt die Münzlinie nur bei einfacher Anfahrt. Mittel verteidigt früher. Schwer prüft mehrere Anfahrten und spart die Hupe länger auf. Für alle gelten dieselben Fahrregeln.',
-    'Aktiviere unter Regeln die Münzlinie. Innen ist der Weg kürzer. Außen bringen drei markierte Münzen mit aktivem Drift-Turbo einen blauen Schub.',
-    'Drifte in Kurven und sammle Münzen für mehr Tempo. Unter Regeln bestimmst du die Items, Spiegelung und das Wetter je Strecke.'],
   settings:{defaults:()=>kartDefaults,apply(values,now){
     for(const key of Object.keys(kartDefaults)){
       if(state.session&&['mode','format','compactKnockout'].includes(key)||values.preset!=='custom'&&['cc','laps','enabled','mirror','coinLine','driftTurbo','balloons',...switches].includes(key))continue
@@ -327,8 +351,6 @@ function setup(){
   updateSelections(s,mine(),boss,players)
   $('start').hidden=!boss;$('start').disabled=!boss||!!requirement
   kartMenu.update(boss,{coinLine:false,format:0,compactKnockout:false,...Object.fromEntries(switches.map(k=>[k,false])),...s},players.length+'/'+state.max,requirement)
-  const driver=mine()
-  if(driver)portrait($('driverPic'),driver.driver,driver.skin)
   $('botControls').hidden=!boss||trial
   botControls($('botBar'),{host:boss&&!trial,count:bot,limit:state.max-players.length+bot,
     clearButton:$('clear'),addButton:$('add'),removeButton:$('remove'),fillButton:$('fill')})
@@ -588,7 +610,7 @@ function finishPhoto(rows){
   podium.extra.append(strip)
 }
 function report(){
-  if(!victory&&state.report&&!state.baseResult&&startReel(state))showWinnerBackdrop()
+  if(!victory&&state.report&&startReel(state))showWinnerBackdrop()
   const boss=id===state.hostId,cup=state.settings.mode==='cup',series=state.settings.mode==='series'
   const teams=state.teams?.map(t=>'Team '+t.team+' · '+t.points+' P.').join('   /   ')
   const rows=state.players.map(p=>({...p,own:p.id===id,finishRank:p.rank,rank:p.dnf?null:p.teamRank??p.rank,
@@ -635,25 +657,34 @@ function report(){
     }})
 }
 const timeline=raceTimeline()
+const dissolveMs=800
+function ease(x){
+  const t=Math.max(0,Math.min(1,x))
+  return t*t*(3-2*t)
+}
 let reel,victory
 function showWinnerBackdrop(){
+  if(board)hideBoard()
   victory=reel
+  victory.still=null
   clearReel()
   $('race').classList.add('winnerBackdrop')
   podium.root.classList.add('kartResults')
-  drawWinner(victory,3200,1,performance.now())
+  drawWinner(victory,victoryMs,1,performance.now())
 }
 function clearReel(){
   reel=null
   $('race').classList.remove('reel')
-  $('curtain').hidden=$('finishReel').hidden=true
+  $('finishReel').style.removeProperty('opacity')
+  $('finishReel').hidden=true
 }
 function startReel(s){
   const team=s.teams?.[0]
   const winner=s.players.find(p=>!p.dnf&&p.rank===(team?.best??1))
   if(!winner)return false
+  if(reel)return true
   const series=s.settings.mode==='series'
-  const label=team?'Teamsieg':s.cutAt?'Last Kart Driving':series?'Seriensieg':s.settings.mode==='cup'?'Cupsieg':road.arena?'Arena-Sieg':'Zieleinlauf'
+  const label=team?'Teamsieg':s.cutAt?'Last Kart Driving':series?'Seriensieg':s.settings.mode==='cup'?'Cupsieg':road.arena?'Arena-Sieg':s.settings.mode==='trial'?'Zeitfahren':'Zieleinlauf'
   text($('reelTitle'),label)
   text($('reelWinner'),team?'Team '+team.team:winner.name)
   const score=team?team.points+' Punkte':series||s.settings.mode==='cup'?winner.points+' Punkte':
@@ -661,16 +692,29 @@ function startReel(s){
   text($('reelResult'),(series?(s.heat+1)+' Rennen':s.settings.mode==='cup'?cupFor(s.settings.track).name:road.name)+' · '+score)
   const {id,n,name,driver,skin,profile,dir,x,y}=winner
   const kart={id,n,name,driver,skin,profile,dir,x,y,v:0,rank:1,online:true,finishTick:s.tick}
-  // The final crossing can close a room on that same tick. Spend the
-  // first part of the existing transition following that player's kart.
+  // Keep the last metres of a live finish. For cups the board itself
+  // is the outgoing image, never the race view hidden underneath it.
   const own=mine()
-  const coast=own?.rollAge<60?Math.min(1000,(60-own.rollAge)*1000/60):0
+  const coast=!s.cupBoard&&own?.rollAge<60&&!reducedMotion.matches?
+    Math.min(800,(60-own.rollAge)*1000/60):0
   reel={end:performance.now()-s.report.elapsed,kart,winner,own,coast}
-  $('curtain').hidden=false
+  if(!board)$('between').hidden=true
+  $('race').classList.add('reel')
   return true
 }
+function coastToFinish(elapsed,now){
+  const players=state.players.map(start=>{
+    if(start.rollAge==null)return start
+    const kart={...start}
+    finishDrive(kart,road,start,start.rollAge+elapsed*.06)
+    return kart
+  })
+  const focus=players.find(k=>k.id===reel.own.id)
+  draw({...state,players,objects:[],graphics:graphics.value,reduced:reducedMotion.matches,
+    renderTick:state.tick+elapsed*.06},focus,zoom,now)
+}
 function renderReel(now){
-  const left=reel.end-now,elapsed=3200-left
+  const left=reel.end-now,elapsed=victoryMs-left
   if(left<=0){
     showWinnerBackdrop()
     state.report.elapsed=-left
@@ -679,30 +723,39 @@ function renderReel(now){
     podium.root.animate([{opacity:0},{opacity:1}],{duration:380,easing:'ease-out'})
     return
   }
-  const cut=260+reel.coast
-  $('curtain').style.opacity=Math.max(0,1-Math.abs(elapsed-cut)/260)
-  if(elapsed<cut){
-    if(reel.coast){
-      const players=state.players.map(start=>{
-        if(start.rollAge==null)return start
-        const kart={...start}
-        finishDrive(kart,road,start,start.rollAge+elapsed*.06)
-        return kart
-      })
-      const p=players.find(k=>k.id===reel.own.id)
-      draw({...state,players,objects:[],graphics:graphics.value,reduced:reducedMotion.matches,
-        renderTick:state.tick+elapsed*.06},p,zoom,now)
-    }
-    return
+  if(elapsed<reel.coast)return coastToFinish(elapsed,now)
+  const age=elapsed-reel.coast
+  const mix=ease(age/dissolveMs)
+  const screen=$('screen')
+  if(board){
+    $('between').style.opacity=1-mix
+    if(mix===1)hideBoard()
+  }else if(!state.cupBoard&&lastDraw&&mix<1&&!reel.still){
+    // Capture once, before the victory camera replaces the player's
+    // or spectator's last frame. A late join has no prior view to blend.
+    const still=reel.still=document.createElement('canvas')
+    still.width=screen.width;still.height=screen.height
+    still.getContext('2d').drawImage(screen,0,0)
   }
-  $('race').classList.add('reel')
+  drawWinner(reel,elapsed,Math.max(0,(age-350)/(victoryMs-reel.coast-350)),now)
+  if(reel.still){
+    const ctx=screen.getContext('2d')
+    ctx.save()
+    ctx.resetTransform()
+    ctx.globalAlpha=1-mix
+    ctx.drawImage(reel.still,0,0,screen.width,screen.height)
+    ctx.restore()
+    if(mix===1)reel.still=null
+  }
   $('finishReel').hidden=false
-  drawWinner(reel,elapsed,(elapsed-cut)/(3200-cut),now)
+  $('finishReel').style.opacity=ease((age-480)/460)*ease(left/400)
 }
 function drawWinner(scene,elapsed,t,now){
   const {kart,winner}=scene
   scene.last=now
-  if(!road.arena&&!state.cutAt&&winner.finish!=null){
+  if(state.cutAt){
+    finishDrive(kart,road,winner,Math.max(0,elapsed)*.036)
+  }else if(!road.arena&&winner.finish!=null){
     finishDrive(kart,road,winner,(winner.rollAge??0)+elapsed*.06)
   }
   kart.winAge=reducedMotion.matches?88:Math.floor(120*t)
@@ -731,6 +784,7 @@ function showBoard(s,leaders,footer,end){
 }
 function hideBoard(){
   board=null
+  $('between').style.removeProperty('opacity')
   $('between').classList.remove('cupScreen','courseVote')
   $('between').hidden=true
 }
@@ -744,8 +798,9 @@ function snapshot(s,joining=false){
     $('race').classList.remove('winnerBackdrop')
     podium.root.classList.remove('kartResults')
   }
-  if(board)hideBoard()
-  if(reel&&(fresh||s.phase!=='finished'||!(s.report?.elapsed<0)))clearReel()
+  const continuingReel=reel&&!fresh&&s.phase==='finished'&&s.report?.elapsed<0
+  if(board&&!continuingReel)hideBoard()
+  if(reel&&!continuingReel)clearReel()
   const old=mine()
   const received=performance.now()
   previous=fresh?null:state;state=s;timeline.accept(s,received)
@@ -801,9 +856,9 @@ function snapshot(s,joining=false){
   ghostSample()
   if(s.phase==='finished'){
     if(s.report?.elapsed<0&&startReel(s)){
-      if(s.cupBoard&&s.report.elapsed< -3200){
+      if(s.cupBoard&&!board&&s.report.elapsed< -victoryMs){
         const leaders=s.players.slice().sort((a,b)=>(a.rank||99)-(b.rank||99))
-        showBoard(s,leaders,'Siegerehrung',reel.end-3200)
+        showBoard(s,leaders,'Siegerehrung',reel.end-victoryMs)
       }
       return
     }
@@ -856,12 +911,12 @@ function render(now){
   requestAnimationFrame(render)
   if(board){
     if(now<board.end||state.next)return board.draw(Math.min(cupBoardMs,now-board.end+cupBoardMs))
-    hideBoard()
+    if(!reel)hideBoard()
   }
   if(reel)return renderReel(now)
   if(victory){
     if(!reducedMotion.matches&&!document.hidden&&now-victory.last>=1000/30)
-      drawWinner(victory,3200+now-victory.end,1,now)
+      drawWinner(victory,victoryMs+now-victory.end,1,now)
     return
   }
   if(state?.next){

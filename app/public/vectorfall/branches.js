@@ -1,3 +1,4 @@
+import {sectorKit} from './rules.js'
 import {tile as tex} from './art.js'
 import {trim} from './trim.js'
 
@@ -121,7 +122,7 @@ export function outerRing(strip,put,z,mid,j,sector,lite){
 // Both portals are cantilevered. The centre has no support or sign below
 // the lintel. Allocate only instances and sprites in the existing pools.
 export function portals(b,d,side,part,fx,t,lite,motion,remaining){
-  const z=b.split,near=z-d<(lite?86:135),sector=b.sector
+  const z=b.split,near=z-d<(lite?86:135),sector=sectorKit(b.sector)
   for(const s of sides){
     const active=s===side,accent=s<0?ice:amber
     const tone=active||!side?accent:s<0?'#387d94':'#b97541'
@@ -168,22 +169,22 @@ export function portals(b,d,side,part,fx,t,lite,motion,remaining){
 
 export function branchEffects(b,d,side,gap,part,fx,t,lite,motion){
   if(!side||d<b.split||d>b.merge)return
-  const reach=lite?64:100
+  const sector=sectorKit(b.sector),reach=lite?64:100
   for(let j=Math.floor(d/8);j*8<d+reach;j++){
     const z=j*8+4,mid=side*gap(z)
     if(Math.abs(mid)<8.88)continue
     if(side<0){
       if(j%3)continue
-      const color=b.sector===2?plasma:ice
+      const color=sector===2?plasma:ice
       for(const s of sides){
         fx.spread(z-.44,mid+s*7.42,3.72,.88,3.61,color,.57)
-        if(!lite||b.sector===2)fx.beam(z,mid+s*5.48,7.36,-s*1.27,.12,1.82,.38,color,.12)
+        if(!lite||sector===2)fx.beam(z,mid+s*5.48,7.36,-s*1.27,.12,1.82,.38,color,.12)
       }
-      if(b.sector===2){
+      if(sector===2){
         const gain=motion?.24+.09*Math.sin(t*.09-j):.21
         fx.spread(z,mid,7.31,8.1,1.31,ice,gain)
       }
-    }else if(b.sector===0){
+    }else if(sector===0){
       // A separate commuter line well outside the playable lanes.
       if(j%6)continue
       const at=z+(motion?(t*.47)%48:10),x=mid+14
@@ -191,7 +192,7 @@ export function branchEffects(b,d,side,gap,part,fx,t,lite,motion){
       part(at,x,3.54,2.61,1.26,5.2,steel,tex.window)
       part(at,x,3.02,3.27,.46,6.11,ink,tex.jacket)
       for(const q of sides)fx.spread(at-3.1,x+q*1.13,3.43,2.1,.81,ice,.87)
-    }else if(b.sector===1){
+    }else if(sector===1){
       if(j%4)continue
       fx.spread(z,mid+9,4.18,4,1.8,amber,.77)
       fx.spread(z,mid+10,.9,11,8,'#ff5411',.67)

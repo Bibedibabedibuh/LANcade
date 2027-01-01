@@ -22,9 +22,9 @@ let browser
  await world.click()
  await tab.waitForFunction(()=>window.frames[0].castleMusic?.currentTime>.08,null,{timeout:6000})
  assert.match(await world.evaluate(()=>window.castleMusic.currentSrc),/\/music\/intro\.ogg$/)
- await a.locator('#setupSound').click()
+ await a.locator('.room-sound').click()
  assert.equal(await world.evaluate(()=>window.castleMusic.paused),true)
- await a.locator('#setupSound').click()
+ await a.locator('.room-sound').click()
  await tab.waitForFunction(()=>!window.frames[0].castleMusic.paused)
  const result=await world.evaluate(async()=>{
   const {sampleNames}=await import('./samples.js'),{tracks}=await import('./music.js')

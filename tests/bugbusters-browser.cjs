@@ -20,6 +20,7 @@ async function run(){
  browser=await chromium.launch({channel:'chrome'})
  async function player(name){
   const page=await browser.newPage({viewport:{width:1366,height:768},hasTouch:!seats})
+  if(process.env.PIXEL_FAST)await require('./room-audio.cjs').instrument(page)
   if(process.env.PIXEL_FAST)await page.addInitScript(()=>{
    window.musicChanges=[]
    const target=AudioParam.prototype.setTargetAtTime
@@ -87,8 +88,9 @@ async function run(){
   const rows=room.locator('.room-mode-row')
   assert.equal(await rows.count(),modes.length)
   for(const [i,[name,tip]] of modes.entries()){
-    assert.ok(tip.length>15&&(await rows.nth(i).textContent()).includes(name),name)
-    assert.equal(await rows.nth(i).locator('p').textContent(),tip)
+    const row=rows.filter({hasText:name})
+    assert.ok(tip.length>15&&(await row.count())===1,name)
+    assert.equal(await row.locator('p').textContent(),tip)
   }
   await room.locator('[aria-controls="room-page-0"]').click()
   await room.locator('#mode').hover({force:true})
@@ -248,6 +250,7 @@ async function run(){
   return console.log('Practice OK')
  }
  if(process.env.PIXEL_FAST){
+  await h.locator('#track').selectOption('fever')
   const {plan}=await import('../app/games/bugbusters/cpu.mjs')
   const frames=[]
   const watch=page=>page.on('websocket',socket=>{
@@ -281,6 +284,8 @@ async function run(){
    await host.waitForTimeout(30)
   }
   await speed.waitFor()
+  assert.equal(await h.locator('#nowPlaying').textContent(),'Fever')
+  assert.equal(await h.locator('#field').evaluate(()=>window.roomSignal()),true)
   assert.equal(frames.at(-1).players[0].left,0)
   const music=()=>h.locator('#field').evaluate(()=>window.musicChanges)
   assert.deepEqual(await music(),[1])
@@ -302,6 +307,8 @@ async function run(){
   await speed.waitFor({state:'hidden',timeout:4500})
   assert.deepEqual(await music(),[1,0])
   await h.locator('.lc-show').waitFor()
+  await host.waitForTimeout(1150)
+  assert.equal(await h.locator('#field').evaluate(()=>window.roomSignal()),true)
   assert.deepEqual(errors,[])
   return console.log('Pixel Plague music and bot speed OK')
  }
@@ -379,6 +386,9 @@ async function run(){
   return console.log('Pixel Plague OK',mode)
  }
  if(process.env.PIXEL_REMATCH){
+  assert.equal(await h.locator('#track').inputValue(),'random')
+  const firstTrack=await h.locator('#nowPlaying').textContent()
+  assert.ok(['Chill','Fever'].includes(firstTrack))
   await h.locator('#bugs').selectOption('9')
   for(let i=0;i<2;i++)await addBot('2',i)
   for(const start of ['#start','#again']){
@@ -387,9 +397,10 @@ async function run(){
    await h.locator('#play').waitFor()
    const report=h.locator('.lc-show')
    await report.waitFor({timeout:135000})
-   if(start==='#start')await h.locator('#skipReport').click()
-   await host.waitForTimeout(start==='#start'?400:3900)
-   if(await h.locator('#finishReport').isVisible())await h.locator('#finishReport').click()
+   const currentTrack=await h.locator('#nowPlaying').textContent()
+   assert.equal(currentTrack,start==='#start'?firstTrack:firstTrack==='Chill'?'Fever':'Chill')
+   assert.equal(await report.getAttribute('data-stage'),'2')
+   assert.ok(await h.locator('#skipReport').isHidden())
    await h.locator('#again').waitFor()
    assert.equal(await report.evaluate(()=>window.activeReveals()),0)
    const champion=await report.locator('.champ').elementHandle()

@@ -6,8 +6,8 @@ import {halo} from './indicators.js'
 const sprites=new Map()
 function paintRuin(){
  const canvas=document.createElement('canvas')
- canvas.width=canvas.height=96
- const c=canvas.getContext('2d')
+ canvas.width=canvas.height=192
+ const c=canvas.getContext('2d');c.scale(2,2)
  let seed=148
  const roll=n=>Math.floor((seed=seed*16807%2147483647)/2147483647*n)
  const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
@@ -56,24 +56,15 @@ function paintRuin(){
  return canvas
 }
 
-// Preserve the native stone and moss. Only the blue rune ramp becomes jade.
+// Keep a canvas for the status portrait, with cool stone in snowy terrain.
 export function shrineTile(theme=0){
- const key=['rock','s_rock','rock','x_rock'][theme]
- if(sprites.has(key))return sprites.get(key)
+ if(sprites.has(theme))return sprites.get(theme)
  const stone=document.createElement('canvas')
- stone.width=stone.height=64
+ stone.width=stone.height=art.menhir.width
  const c=stone.getContext('2d')
- c.drawImage(art[key],0,0)
- const pixels=c.getImageData(0,0,64,64),p=pixels.data
- for(let i=0;i<p.length;i+=4){
-  const r=p[i],g=p[i+1],b=p[i+2]
-  if(!p[i+3]||b<r+24||b<g+10)continue
-  p[i]=r*.72
-  p[i+1]=b*1.25
-  p[i+2]=g*1.09
- }
- c.putImageData(pixels,0,0)
- sprites.set(key,stone)
+ if(theme===1)c.filter='saturate(.6) brightness(1.18)'
+ c.drawImage(art.menhir,0,0)
+ sprites.set(theme,stone)
  return stone
 }
 
@@ -85,7 +76,7 @@ export function landmark(c,kind,x,y,size,theme=0,time=0){
   return
  }
  const stone=shrineTile(theme)
- if(size>=64)castShadow(c,stone,0,0,64,x,top,size)
+ if(size>=64)castShadow(c,stone,0,0,stone.width,x,top,size)
  c.drawImage(stone,left,top,size,size)
  const pulse=Math.sin(time*.003)
  halo(c,x+size*.14,y+size*.06,size*.33,'#21ff92',.32+.09*pulse)
@@ -98,7 +89,7 @@ export function landmark(c,kind,x,y,size,theme=0,time=0){
   const sx=Math.round(36+Math.sin(4*i+u*2)*16),sy=Math.round(50-u*44)
   c.globalAlpha=Math.sin(u*Math.PI)*.86
   c.fillStyle='#73ffc2'
-  c.fillRect(sx-2,sy,5,1);c.fillRect(sx,sy-2,1,5)
+  c.fillRect(sx-.5,sy-.5,1.8,1.8)
   c.fillStyle='#efffd7';c.fillRect(sx,sy,1,1)
  }
  c.restore()

@@ -1,22 +1,108 @@
 import * as T from '../triggerfriends/three.module.min.js'
+import {vessels} from './orbital.js'
+import {thresholds} from './stream.js'
 import {areaAt} from './districts.js'
 import {tile as tex} from './art.js'
 import {cx,cy} from './route.js'
-import {seam} from './scenery.js'
+import {seam,inside} from './scenery.js'
 
 const {sin,cos,PI}=Math
 const alloy='#aeb5bd',dark='#343647',white='#eaf4ff',amber='#ffa13d',ion='#c3a6ff'
 const sides=[-1,1]
+// Independent orbits. Signed relative velocity separates approaching
+// shuttles from satellites overtaken on the right. Recycle behind the
+// camera and ramp the distant silhouette in beyond the racing corridor.
+export function flybys(part,lights,path,d,t,lite,room){
+  const count=lite?2:3
+  for(let i=0;i<count;i++){
+    const satellite=i===0,period=214
+    const velocity=satellite?.081:i===1?-.61:.39
+    const offset=satellite?147:i===1?202:62
+    const u=((d-t*velocity-offset)%period+period)%period
+    const z=d+period-u-24,b=path.band(z)
+    if(b.sector!==6||b.fork||inside(z)||!room(1))continue
+    const phase=t*.009+i,dist=z-d
+    const f=Math.min(1,(190-dist)/26)
+    if(f<.02||dist<-16)continue
+    const x=path.width(z)+8.7+i*2.9+3.1*cos(phase*.55)
+    const y=(satellite?10.4:i===1?6.6:15)+sin(phase)*2.1
+    const bank=satellite?.48*sin(phase):.18*cos(phase)
+    const c=cos(bank),s=sin(bank),dir=velocity<0?-1:1
+    if(!satellite){
+      // On handhelds alternate the two designs at the wrap point while
+      // retaining just one shuttle in addition to the satellite.
+      const design=lite?(Math.floor((d-t*velocity-offset)/period)&1):i-1
+      part(z,x,y,f,f,f,white,0,bank,true,dir<0?PI:0,vessels[design])
+      for(const sign of sides){
+        const engineX=x+sign*3.48*c*f,engineY=y+sign*3.48*s*f
+        if(dir>0)lights.spread(z-5.22*f,engineX,engineY,4,3,'#68daff',.88*f)
+        else lights.spread(z-.68*f,engineX,engineY,2.1,1.04,'#b7fdff',.44*f)
+      }
+    }else{
+      const radio=Math.floor((d-t*velocity-offset)/period)&1
+      const sweep=.25*sin(phase),nose=(radio?3.77:2.08)*f
+      part(z,x,y,f,f,f,white,0,bank,true,sweep,radio?'RelayDish':'RelayScope')
+      lights.spread(z-nose*cos(sweep),x+nose*sin(sweep)*c,y+nose*sin(sweep)*s,2,2,'#9bfcff',.4*f)
+    }
+  }
+}
+// Secondary movement shares the dynamic instance pool. Reserve the full
+// gameplay budget first and omit whole decorative assemblies on overflow.
+function landmarks(part,lights,path,d,t,lite,room,lookBack){
+  if(path.band(d).sector===6)flybys(part,lights,path,d,t,lite,room)
+  const limit=d+(lite?132:166)
+  // Match the static 64 m chunk handoff, including broadcast rear shots.
+  const far=thresholds(path,d,lite)[1],stop=(Math.floor((d+far)/64)+1)*64
+  for(let j=Math.max(0,Math.floor((d-lookBack)/8));j*8+4<Math.max(limit,stop);j++){
+    const z=j*8+4,b=path.band(z)
+    if(b.sector<3||(b.fork?b.sector!==6:inside(z)))continue
+    if((z>=limit||z<d-20)&&b.sector!==6)continue
+    const edge=path.width(z-4)+(b.sector===6?path.gap(z-4):0)
+    if(b.sector===3&&(j%24===12||j%48===21)&&room(6)){
+      const x=(j%48===12?1:-1)*(edge+8),a=t*.014+j
+      part(z,x,15.14,.28,2.7,.28,alloy,tex.metal,0,true)
+      part(z,x,16.21,3.8,.93,.21,white,tex.grate,0,true,a)
+      for(const s of sides)part(z-s*1.79*sin(a),x+s*1.79*cos(a),16.21,.19,1.3,.42,amber,0,0,true,a)
+    }
+    if(b.sector===5&&j%3===0){
+      const x=(Math.floor((j+12)/36)%2?-1:1)*(edge+6)
+      const glint=Math.max(0,sin(j*2.7+t*.036))
+      lights.spread(z-1.6,x,1.75,4.4,.94,'#ffe7a4',.52*glint*glint)
+    }
+    if(b.sector!==6)continue
+    if(z<stop){
+      if(j%16===7&&room(2)){
+        const x=edge+17,a=sin(t*.005+j)*.68
+        part(z,x,10,1,1,1,white,0,0,true,0,'RelayPower')
+        part(z,x,20,1,1,1,white,0,0,true,a,'RelayRotor')
+      }
+      if(!b.fork&&j%12===4&&room(1)){
+        const r=(edge+7.6)/14
+        part(z-.41,0,2.45,r,r,1,white,0,-t*.0029,true,0,'RelayGate')
+      }
+      if(j%8===1&&room(1))part(z,-edge-2.95,6.6,1,1,1,white,0,0,false,PI/2,'RelayDock')
+      if(j%8===3&&room(1))part(z,-edge-5.8,18,1,1,1,white,0,0,false,0,'RelayControl')
+    }
+    if(!b.fork&&z<limit&&j%20===13&&room(1)){
+      const x=edge+18+sin(t*.007+j)*11,y=11+4*cos(j+t*.004),at=z+18*sin(t*.004+j)
+      part(at,x,y,1,1,1,white,0,0,true,0,vessels[2])
+      for(const s of sides){
+        lights.spread(at-7.64,x+s*3.1,y,5,4,'#86cdff',.82)
+      }
+    }
+  }
+}
 // Use the same anchors and animation clock as the static bays. The shared
 // dynamic buffer already contains the gameplay objects when this runs.
 export function districtMotion(part,lights,gpu){
   const sphere=new T.Sphere()
-  return function animate(path,d,t,compact,mobile,frustum,end=Infinity){
+  return function animate(path,d,t,compact,mobile,frustum,end=Infinity,lookBack=16){
+    if(gpu?.room)landmarks(part,lights,path,d,t,compact||mobile,gpu.room,lookBack)
     gpu?.begin(t)
     const limit=compact?50:mobile?78:118,lite=compact||mobile
     for(let j=Math.max(1,Math.floor((d-16)/32)*4+1);j*8+4<Math.min(end,d+limit);j+=4){
       const z=j*8+4,b=path.band(z)
-      if(b.fork||z<d-16)continue
+      if(b.fork||b.sector>=3||z<d-16)continue
       const edge=path.width(z),base=edge+5.4,id=areaAt(j),sec=b.sector
       sphere.center.set(cx(z),cy(z)+5,-z)
       sphere.radius=base+19

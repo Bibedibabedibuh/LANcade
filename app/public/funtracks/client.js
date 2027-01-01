@@ -1,5 +1,5 @@
 import {finishCard} from './finish-card.js'
-import {broadcast,intermission} from './broadcast.js'
+import {broadcast,intermission,driverLabel} from './broadcast.js'
 import {tracks} from './tracks.js'
 import {refill} from './nitro.js'
 import {colorBytes} from './paint.js'
@@ -182,7 +182,7 @@ function menu(){
   $('car').disabled=!mine()
   $('car').value=mine()?.model??0
   showCar(+$('car').value)
-  const source=(window.lcPersonal?.graphicsSet===1?'ignition/':'retro/')+track
+  const source='retro/'+track
   if(preview!==source){
     preview=source
     $('trackName').textContent=tracks[track]
@@ -247,7 +247,7 @@ function director(){
   if(cameraList===key)return
   cameraList=key
   $('follow').replaceChildren(new Option(t('Automatisch','Automatic'),'auto'),...active.map(p=>
-    new Option('#'+(p.slot+1)+(p.team?' · T'+p.team:'')+(window.lcPersonal?.names===false?'':' · '+p.name),p.slot)))
+    new Option(driverLabel(p),p.slot)))
   $('follow').value=manual??'auto'
 }
 $('director').firstElementChild.textContent=t('Kamera','Camera')

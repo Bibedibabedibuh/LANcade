@@ -108,7 +108,8 @@ export function coursePack(track,{retro,texture,materials,tri,quad,point,move,mi
   let replaced=0,props=0
   function register(bytes,rgba){
     let h=0
-    for(const n of bytes)h=Math.imul(h^n,16777619)>>>0
+    if(typeof bytes==='number')h=bytes
+    else for(const n of bytes)h=Math.imul(h^n,16777619)>>>0
     const role=catalog.get(h),layer=paths.get(h)
     pages.push({role,layer})
     if(retro)return retro.register(h,role,rgba)

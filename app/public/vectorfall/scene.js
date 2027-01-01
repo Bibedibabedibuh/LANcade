@@ -6,15 +6,16 @@ import {dropCamera,wreckEffects} from './wreck.js'
 import {suspension,ionWake} from './magnetic.js'
 import {shaftLights} from './shaft.js'
 import {cameraRig} from './camera.js'
+import {followLane,laneMotion,chaseLane} from './steering.js'
 import {portals,branchEffects} from './branches.js'
 import {districtMotion} from './activity.js'
 import {drivePulse} from './drive.js'
 import {bridgeAt} from './scenery.js'
-import {atmosphere,shelter} from './atmosphere.js'
+import {atmosphere,shelter,flurry} from './atmosphere.js'
 import {palette} from './palette.js'
 import {weatherAtlas} from './weathering.js'
 import {kineticBatch} from './kinetic.js'
-import {roadStream} from './stream.js'
+import {roadStream,thresholds} from './stream.js'
 import {blockers} from './occlusion.js'
 import {trackFrustum} from './visibility.js'
 import {edgeFilter} from './antialias.js'
@@ -31,7 +32,7 @@ import {craft,exhaustMap} from './craft.js'
 import {section,route,boxes,boxMaterial,palettes,cx,cy,bank,yaw,pitch,inside} from './route.js'
 import {condition,incidents} from './conditions.js'
 import {airUnit,movingGate,laneWarning,actionLights,scanner} from './hazards.js'
-import {FORK_LOCK,routeSide,impactLoad,sideGate,BLOCK,flight,courseTime,padAt,smooth,height,jumpPitch,clamp,lanes,action,fall,lateral} from './rules.js'
+import {sectorKit,HOVER,cellHeight,driving,FORK_LOCK,routeSide,impactLoad,sideGate,BLOCK,flight,courseTime,padAt,smooth,height,jumpPitch,clamp,lanes,action,fall,lateral} from './rules.js'
 const {sin,cos,PI}=Math
 const lane=4
 const white='#fffdf2',yellow='#f5ce21',cyan='#00c8de',ink='#18202a'
@@ -127,7 +128,8 @@ export function scene(canvas){
     return {effects,part,feedback:pilotEffects(part),animateDistrict:districtMotion(part,lights,kineticBatch(effects))}
   })
   let slot=0
-  let selection=0,selectedAt=0,cachedTrack,cachedIndex,path,cameraX=0,lean=0,lastT=-1,follow
+  const panLane=chaseLane(),bankLane=followLane(.54)
+  let selection=0,selectedAt=0,cachedTrack,cachedIndex,path,lastT=-1,follow,warp,roadX=0
   let warm=false,pending,closed=false,linearVariants
   function prepare(){
     // Ship skins, obstacles and pickups share shaders across all models.
@@ -157,7 +159,9 @@ export function scene(canvas){
     warm=true
   }
   const ghosts=new Map(),shoot=cameraRig(),suspend=suspension(),descend=descent(),react=response()
-  const grade=palette(panels,boxMat,relief,mobile)
+  const grade=palette(panels,boxMat,relief,mobile,sky.sand)
+  sky.field.value=grade.sun.map
+  const ready=Promise.all([sky.ready,grade.ready]).then(ok=>ok.every(Boolean))
   const up=new T.Vector3(0,1,0),forward=new T.Vector3(),arm=new T.Vector3()
   function render(frame){
     function paintWorld(){
@@ -231,6 +235,7 @@ export function scene(canvas){
     // Consume previous predictions first. Invalidate jobs before any
     // camera cut into a different course or graphics profile.
     stream.plan(path,d,end,lite,false)
+    const [nearLOD,farLOD]=thresholds(path,d,lite)
     // The span is at most 438 metres. Keep section buffers alive over laps.
     for(let i=0;i<8;i++){
       const n=start+i,slot=(n+8)%8
@@ -239,7 +244,7 @@ export function scene(canvas){
       // Offset the two LOD changes by ~21 m from each other and
       // from pool recycling. At race speed they fall on separate frames.
       const ahead=n*64-d
-      const detail=ahead>(lite?90:154)?-1:ahead>69?0:1
+      const detail=ahead>farLOD?-1:ahead>nearLOD?0:1
       if(!item)item=pool[slot]=section(stage,panels,boxMat,models,cover)
       if(reset||item.start!==n||item.detail!==detail||item.lite!==lite){
         stream.apply(item,n,path,detail,lite,!reset&&item.start===n&&item.lite===lite)
@@ -253,14 +258,16 @@ export function scene(canvas){
     lights.begin(d,ox,oy,compact||mobile)
     const previous=index%4===0&&index>0?track(index-1).sector:block.sector
     const c=condition(block,time,r.events,motion)
-    const lightMix=sky.update(previous,block.sector,(time-block.base)/94,ox,oy,c)
-    grade(previous,block.sector,lightMix,quality,c)
+    const lightMix=sky.update(previous,block.sector,(time-block.base)/94,ox,oy,c,motion?t:0,d)
+    grade(previous,block.sector,lightMix,quality,c,motion?t:0)
     const branch=block.fork?me.branch||0:0,choice=block.fork?routeSide(me):0
     const selected=block.fork&&time-block.base<FORK_LOCK+55?choice:0
     if(selected!==selection||cut){selection=selected;selectedAt=t}
     const age=t-selectedAt,remaining=FORK_LOCK+block.base-time
     const enclosed=block.fork?branch<0&&gap(d)>8.85:inside(d)
-    kit.daylight(previous,block.sector,lightMix,quality,block.fork?enclosed?1:0:shelter(d))
+    const tunnelLight=block.fork?enclosed?1:0:shelter(d)
+    grade.sun.update(previous,block.sector,lightMix,ox,oy,d,tunnelLight)
+    kit.daylight(previous,block.sector,lightMix,quality,tunnelLight,grade.sun)
     streams[slot].effects.mesh.visible=false
     slot=(slot+1)%streams.length
     const {effects,part,feedback,animateDistrict}=streams[slot]
@@ -289,7 +296,7 @@ export function scene(canvas){
       const open=clamp(delta/60,0,1)
       for(const mid of roads(z)){
         const g=sideGate(base,mid)
-        const district=band(z).sector,detailed=z-d<(branch*mid<0?30:compact?58:mobile?81:110)
+        const district=sectorKit(band(z).sector),detailed=z-d<(branch*mid<0?30:compact?58:mobile?81:110)
         models.district(district)
         if(g.hazard)movingGate(g,mid,time,part,lights,gap,motion,detailed,district)
         const bar=(x,y,w,h,depth,c,m=solid,roll=0,asset)=>part(z,x+mid,y,w,h,depth,c,m,roll,false,0,asset)
@@ -415,8 +422,8 @@ export function scene(canvas){
         if(g.target!=null&&powers&&me.scan>t)for(const s of [-1,1])
           part(z-6,mid+4*g.target+s*1.65,.09,.11,.08,11,'#99f7ff')
         if(g.cell&&delta>0&&powers){
-          const y=g.highCell?3.8:a==='C'?.74:a==='J'?2.43:1.62
-          powerCell(part,lights,g.cell,z-3,mid+g.pick*4,y,d,t,motion,compact||mobile)
+          const y=cellHeight(g)
+          powerCell(part,lights,g.cell,z,mid+g.pick*4,y,d,t,motion,compact||mobile)
         }
       }
     }
@@ -455,21 +462,20 @@ export function scene(canvas){
         model.userData.echo.opacity=(shot?.88:.32+.24*separation)*opacity
         if(shot)secondary=model
       }
-      const u=p.sweep||0,steer=p.to===p.x||p.merge?0:Math.sign(p.to-p.x)*4*u*(1-u)
       const m=model.userData,init=cut||m.last==null||t-m.last>10||!motion
-      const ease=init?1:1-Math.exp(-dt*.64)
+      m.laneMotion??=laneMotion()
+      const laneX=m.laneMotion(m,p,dt,init,frame.laneFraction,v)
       m.last=t
-      m.turn=(m.turn||0)+(steer-(m.turn||0))*ease
       m.low=(m.low||0)+((p.low?1:0)-(m.low||0))*(init?1:1-Math.exp(-dt*.47))
       // Follow the signed tangent of the fork on entry and on rejoining.
       const bend=p.branch?Math.atan(p.branch*(gap(z+3)-gap(z-3))/6):0
       const compression=smooth(m.low),turn=clamp(m.turn+(motion?bend*1.65:0),-1.12,1.12)
       const recoilHit=ghost?null:hit
       const crash=ghost?null:loss||pit
-      const pos=offset(z,p)+p.x*lane+(crash?.x||recoilHit?.x||0)+(recoilHit?.drift||0),dead=p.exit!=null
+      const pos=offset(z,p)+laneX*lane+(crash?.x||recoilHit?.x||0)+(recoilHit?.drift||0),dead=p.exit!=null
       const hurt=!recoilHit&&motion&&p.flash>t&&!dead?clamp((p.flash-t)/20,0,1):0
       const falling=crash?crash.age<2.4:recoilHit?.fatal&&recoilHit.age<2.4
-      let lift=crash?crash.y:.99-.5*compression+height(p)+(recoilHit?recoilHit.y-3.1*recoilHit.drop:0)+(!ghost&&fx?fx.settle:0)+(motion?.032*sin(t*.15):0)
+      let lift=crash?crash.y:HOVER-.5*compression+height(p)+(recoilHit?recoilHit.y-3.1*recoilHit.drop:0)+(!ghost&&fx?fx.settle:0)+(motion?.032*sin(t*.15):0)
       if(recoilHit?.speed){
         lift=Math.max(.48,lift+recoilHit.rise)
         recoilHit.lift=lift
@@ -481,8 +487,8 @@ export function scene(canvas){
       const side=pos*cos(banking)-lift*sin(banking)
       model.position.set(cx(z)-ox+side*cos(axis),cy(z)-oy+pos*sin(banking)+lift*cos(banking),d-z-side*sin(axis))
       model.rotation.set(pitch(z)+(crash?crash.pitch:jumpPitch(p)+(recoilHit?.pitch||0))-.12*compression*(1-compression),
-        axis-m.turn*.18-bend+(recoilHit?.yaw||0)-(crash&&motion?crash.dir*crash.u*.22:0),
-        banking-turn*.31+(recoilHit?.roll||0)+(crash&&motion?crash.roll:0)+hurt*.16*sin(t*1.14),'YXZ')
+        axis-m.turn*.16-bend+(recoilHit?.yaw||0)-(crash&&motion?crash.dir*crash.u*.22:0),
+        banking-turn*.27+(recoilHit?.roll||0)+(crash&&motion?crash.roll:0)+hurt*.16*sin(t*1.14),'YXZ')
       model.scale.set(.93-.09*compression,1-.45*compression,.96+.055*compression)
       const debris=crash||recoilHit?.split
       const wreck=m.damage?.update(p,t,motion,debris)
@@ -502,7 +508,20 @@ export function scene(canvas){
           feedback(p,t,d,pos,lift,lite,motion,lights,compression,hit)
         }
         const drive=drivePulse(p,t),boost=Math.max(0,drive),brake=Math.max(0,-drive)
-        kit.power(model,t,speed,motion,dead&&!falling,drive,fx,loss)
+        const over=driving(p,t)&&drive>0
+        kit.power(model,t,speed,motion,dead&&!falling,drive,fx,loss,over)
+        const warpAge=t-p.warp?.at
+        if(!dead&&warpAge>=0&&warpAge<25){
+          const u=warpAge/25
+          for(const s of [-1,1]){
+            const x=pos+s*(motion?1.45+1.6*u:1.7)
+            lights.spread(d,x,lift,1.8,2.4,'#937bff',.85*(1-u))
+            if(motion)for(let i=0;i<(lite?4:8);i++){
+              const z=d+((i*5+25*(1-u))%25)
+              lights.spark(z,x,lift+.22*(i%4),.088,1.6,.6*s,'#bddeff',1-u)
+            }
+          }
+        }
         const jet=model.userData.jet
         jet.visible=!dead||falling
         jet.scale.z=motion?(1.54+.53*speed+.078*sin(t*.63)+.04*sin(t*1.37))*(1-.79*brake)+.71*boost:
@@ -519,13 +538,13 @@ export function scene(canvas){
           ionWake(fx,lights,d,pos,lift,t,turn,lite,motion)
         }
         flame.opacity=.88+.09*speed+.09*boost+(motion?.046*sin(t*.47):0)
-        lights.exhaust(jet,drive,crash,scar,flicker)
+        lights.exhaust(jet,drive,crash,scar,flicker,over)
         hull.color.setScalar(enclosed?.62:1)
         const charge=loss&&motion&&loss.sector===2?loss.u:hit&&hit.c.material==='plasma'&&motion?.5*hit.fade*(1+sin(t*1.72)):0
         kit.parts.skin.color.setRGB(1+charge*.36,1-hurt*.7,1-hurt*.83+charge*1.56)
         const sweep=motion&&selected&&age<28
         const wave=sweep?d+Math.min(100,Math.max(14,band(d).split-d))*age/28:0
-        ground(pos,d,lift,turn,dead?1:0,compact,enclosed,block.sector,drive,
+        ground(pos,d,lift,turn,dead?1:0,compact,enclosed,sectorKit(block.sector),over?2:drive,
           selected,wave,sweep?.85:0,selected&&remaining<=30?.08:0,fx)
         // Two short guards on the followed ship. No solid plate over a jump or gap.
         if(shields&&!dead&&t>=0&&!preview&&(p.shield||p.immune>t)){
@@ -537,7 +556,8 @@ export function scene(canvas){
         }
       }
       if(!dead||falling||wreck&&debris)models.ship(model,debris,lite)
-      return turn
+      m.bankAngle=turn
+      return m
     }
     // Retain a departing ghost until its opacity reaches zero. Each one
     // has a single transparent draw with its own independently faded material.
@@ -562,7 +582,7 @@ export function scene(canvas){
       if(!goal&&g.f<=0){ghosts.delete(key);continue}
       rider(g.p,true,smooth(g.f))
     }
-    const turn=rider(me,false)
+    const pilotPose=rider(me,false)
     for(const [key,obj] of ships)if(!used.has(key)){
       obj.visible=false
       // Keep the CPU templates warm for camera cuts. Release only this
@@ -573,12 +593,13 @@ export function scene(canvas){
       }
       if(ships.size>16){obj.userData.echo?.dispose();world.remove(obj);ships.delete(key)}
     }
-    const side=offset(d,me)+me.x*lane+(hit?.eyeSide||0)
-    if(cut||!motion){cameraX=side;lean=0}
-    else{
-      cameraX+=(side-cameraX)*(1-Math.exp(-dt*.38))
-      lean+=(turn-lean)*(1-Math.exp(-dt*.27))
-    }
+    // Keep fork geometry and impact momentum independent of lane damping.
+    const road=offset(d,me)+(hit?.eyeSide||0),side=road+me.x*lane
+    const resetPan=cut||!motion||me.warp?.at!==warp
+    warp=me.warp?.at
+    roadX=resetPan?road:roadX+(road-roadX)*(1-Math.exp(-dt*.38))
+    const cameraX=roadX+panLane(pilotPose,dt,resetPan)*lane
+    const lean=bankLane(resetPan?0:pilotPose.bankAngle,dt,resetPan)
     lastT=t;follow=me.slot
     const back=preview?5.67:7.18+speed*.28+(chase?.back||0)+(recoil?.back||0),orbit=poster?3.7:preview?3.25:0
     const base=cameraX*sin(roll)
@@ -601,10 +622,10 @@ export function scene(canvas){
         cam.lookAt(forward.lerp(arm,blend))
       }
       if(loss||pit)dropCamera(cam,arm,forward,up,loss||pit,roll,dir,pitch(d),cameraX,motion)
-      if(tilt)cam.rotateZ(clamp(roll*.43+lean*.036+(recoil?.tilt||0)+(yaw(at)-dir)*.18,-.103,.103))
+      if(tilt)cam.rotateZ(clamp(roll*.43+lean*.022+(recoil?.tilt||0)+(yaw(at)-dir)*.18,-.103,.103))
     }
     if(shot&&!loss&&!pit){
-      shoot(cam,shot,me,others[0],d,t,v,path,block.sector,cameraX,dt,cut,motion,tilt,0,hit)
+      shoot(cam,shot,me,others[0],d,t,v,path,sectorKit(block.sector),cameraX,dt,cut,motion,tilt,0,hit)
       if(secondary){
         const distance=secondary.position.distanceTo(cam.position)
         secondary.userData.echo.opacity*=smooth(clamp((distance-3.6)/2.3,0,1))
@@ -617,7 +638,7 @@ export function scene(canvas){
     const frustum=viewVolume(cam,stage)
     cover?.begin(cam,stage)
     for(let n=start;n<=end;n++)pool[(n+8)%8].show(true,frustum)
-    animateDistrict(path,d,motion?t:0,compact,mobile,frustum)
+    animateDistrict(path,d,motion?t:0,compact,mobile,frustum,Infinity,shot?146:16)
     // Two drifting steam sprites per visible stack, last in the budget
     // so debris and pilot cues always have priority. Towers are upright.
     const haze=compact||mobile?208:288
@@ -625,7 +646,7 @@ export function scene(canvas){
       const z=j*8+4,dist=z-d
       if(dist<40||inside(z)||bridgeAt(j))continue
       const b=band(z)
-      if(!b.sector||b.fork)continue
+      if(!b.sector||b.sector>=3||b.fork)continue
       const x=((j>>4)%2?-1:1)*(b.n*2+17),a=bank(z)
       const fade=clamp(Math.min((dist-40)/30,(haze-dist)/64),0,1)
       for(let k=0;k<2;k++){
@@ -635,10 +656,12 @@ export function scene(canvas){
           age+k*2,.24*fade*sin(age*PI))
       }
     }
-    models.district(block.sector)
+    models.district(sectorKit(block.sector))
     if(branch)branchEffects(band(d),d,branch,gap,part,lights,t,lite,motion)
     incidents(c,path,part,lights,d,time,compact||mobile,motion)
     atmosphere(lights,band,d,t,quality,mobile,motion,path.width)
+    if(block.sector===3&&motion&&!shot&&!loss&&!pit&&!enclosed&&!preview)
+      flurry(lights,band,d,t,v,quality,mobile,cameraX,camHeight)
     effects.finish();models.finish(frustum);lights.finish(cam,ch)
     // Warm up the actual garage/grid permutations before active racing.
     if(!warm&&(preview||t<0))prepare()
@@ -651,9 +674,9 @@ export function scene(canvas){
     world.traverse(o=>{o.geometry?.dispose();if(o.isInstancedMesh)o.dispose()})
     for(const m of [panels,boxMat,movingMat,hull,ghostHull,flame])m.dispose()
     for(const m of [map,relief,flame.map])m.dispose()
-    kit.dispose();sky.close();ships.clear();pool.length=0;gl.dispose();gl.forceContextLoss()
+    grade.close();kit.dispose();sky.close();ships.clear();pool.length=0;gl.dispose();gl.forceContextLoss()
   }
-  return {render,close(){
+  return {render,ready,close(){
     if(closed)return
     closed=true;stream.stop()
     if(!pending)dispose()

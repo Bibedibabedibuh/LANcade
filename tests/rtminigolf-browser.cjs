@@ -584,6 +584,7 @@ async function run(){
     assert.equal(state.tour,0)
     for(const page of [host,guest]){
       await el(page,'[aria-controls="room-page-help"]').click()
+      await el(page,'details[data-topic=options]>summary').click()
       await el(page,'details[data-topic=extra]>summary').click()
       assert(await el(page,'#room-page-help #golfLegend').isVisible())
       await el(page,'[aria-controls="room-page-0"]').click()

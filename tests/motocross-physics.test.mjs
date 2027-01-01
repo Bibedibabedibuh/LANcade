@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {
   HZ, LENGTH, RADIUS, checkpoints, ramps, obstacles, ground, slope,
-  jumps as allJumps,water,secondRamp,tunnel,target,
+  jumps as allJumps,water,secondRamp,tunnel,target,crevasses,
   createRider, step, botInput, score, compare, draft, bridges, multiplier, snowballs, ballX, settleWheelie,
 } from '../app/public/motocross/physics.js'
 
@@ -395,8 +395,8 @@ test('air nitro uses the pitch at ignition once, independent of subsequent flips
     for(let i=1;i<=30;i++){
       step(p,{nitro:true,back:true})
       step(control,{back:true})
-      assert.ok(Math.abs(p.vx-control.vx-3.4*Math.cos(angle))<1e-8)
-      assert.ok(Math.abs(p.vy-control.vy-8*Math.sin(angle))<1e-8)
+      assert.ok(Math.abs(p.vx-control.vx-5.2*Math.cos(angle))<1e-8)
+      assert.ok(Math.abs(p.vy-control.vy-11*Math.sin(angle))<1e-8)
       assert.equal(p.spin,control.spin)
       assert.equal(p.nitro,30)
     }
@@ -427,6 +427,64 @@ test('an upward boost on the second ramp gives enough airtime to land a third ba
   assert.ok(triple.gain>double.gain)
 })
 
+test('three distinct impulses can be chained in one jump without auto-firing',()=>{
+  const p={...createRider({}),grounded:false,y:16,vx:12,nitro:100,angle:Math.PI/2}
+  for(let i=0;i<30;i++)step(p,{nitro:true})
+  assert.equal(p.nitro,70)
+  step(p)
+  p.angle=0
+  step(p,{nitro:true})
+  assert.equal(p.vx,17.2)
+  step(p)
+  step(p,{nitro:true})
+  assert.equal(p.nitro,40)
+  for(let i=0;i<12;i++)step(p)
+  p.angle=-Math.PI/2
+  const vy=p.vy
+  step(p,{nitro:true})
+  assert.ok(p.vy<vy-11)
+  assert.equal(p.boostCount,3)
+  assert.equal(p.nitro,10)
+  assert.equal(p.grounded,false)
+})
+
+test('a full tank buys three extra flips with one upward ignition per turn',()=>{
+  for(let taps=0;taps<=3;taps++){
+    const p={...createRider({}),nitro:100}
+    rideUntil(p,p=>!p.grounded)
+    rideUntil(p,p=>p.grounded||p.crash,p=>({
+      back:p.angle<2*Math.PI*(1+taps)-.5,
+      nitro:p.boostCount<taps&&Math.sin(p.angle)>.97
+    }))
+    assert.equal(p.boostCount,taps)
+    assert.equal(p.crashes,0)
+    assert.equal(p.flips,1+taps)
+  }
+})
+
+test('glacier gaps punish a short jump only on alpine and can be cleared with air nitro',()=>{
+  for(const gap of crevasses){
+    const x=(gap.start+gap.end)/2
+    const short={...createRider({}),x,y:ground(x)+RADIUS,
+      grounded:false,takeoff:gap.lip,checkpoint:Math.floor(gap.lip/90)*90,vy:-2}
+    const other=structuredClone(short)
+    step(other,{},'classic','canyon')
+    assert.ok(other.grounded&&!other.crash)
+    step(short)
+    assert.equal(short.crashCause,'crevasse')
+    rideUntil(short,p=>p.grounded)
+    assert.equal(short.x,short.checkpoint)
+  }
+  for(const nitro of [false,true]){
+    const p={...createRider({}),x:ramps[0].end-.1,vx:15,nitro:30}
+    step(p,gas)
+    step(p,{nitro})
+    rideUntil(p,p=>p.grounded||p.crash)
+    if(nitro)assert.ok(p.grounded&&p.x>crevasses[0].end)
+    else assert.equal(p.crashCause,'crevasse')
+  }
+})
+
 test('air nitro respects the brake, fuel, speed cap and forward-only course',()=>{
   for(const [nitro,brake] of [[29,false],[30,true]]){
     const p={...createRider({}),grounded:false,y:10,vx:10,nitro,angle:Math.PI/2}
@@ -446,7 +504,7 @@ test('boost immediately before, at and after takeoff affects only subsequent mov
   const landings=[]
   for(const offset of [-1,0,1]){
     const p={...createRider({}),nitro:30}
-    for(let tick=1;tick<=260&&!p.landedAt;tick++){
+    for(let tick=1;tick<=300&&!p.landedAt;tick++){
       step(p,{gas:true,nitro:tick===149+offset})
       if(tick===149){
         assert.ok(!p.grounded)
@@ -458,7 +516,7 @@ test('boost immediately before, at and after takeoff affects only subsequent mov
     landings.push(p.x)
   }
   // Only the airborne ignition adds height over the ford.
-  assert.deepEqual(landings.map(x=>+x.toFixed(2)),[69.37,68.53,77.65])
+  assert.deepEqual(landings.map(x=>+x.toFixed(2)),[69.37,68.53,83.32])
 })
 
 test('all 11 bot slots can finish on every level, with repeatable skill differences',()=>{

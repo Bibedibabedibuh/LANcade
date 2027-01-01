@@ -22,16 +22,28 @@ body.lc-ui .lc-show[data-stage="1"],body.lc-ui .lc-show[data-stage="2"] {--shine
 .lc-track li::before {content:"";height:8px;width:8px;border-radius:50%;background:#445372}
 .lc-track li[aria-current=step] {color:var(--shine)}
 .lc-track li[aria-current=step]::before {background:var(--shine);box-shadow:0 0 12px var(--shine)}
+.lc-timing {display:flex;align-items:center;gap:12px;padding:1px 2px;color:var(--lc-muted);font-size:.875em}
+.lc-timing progress {appearance:none;flex:1;min-width:32px;height:5px;border:0;border-radius:20px;overflow:hidden;background:var(--lc-edge)}
+.lc-timing progress::-webkit-progress-bar {background:var(--lc-edge)}
+.lc-timing progress::-webkit-progress-value {background:var(--shine);border-radius:20px}
+.lc-timing progress::-moz-progress-bar {background:var(--shine);border-radius:20px}
+.lc-time-left {display:inline-block;min-width:2.5em;text-align:end;color:var(--lc-ink)}
 .lc-focus,.lc-block,.lc-actions {
   background:var(--lc-panel);border:1px solid var(--lc-edge);border-radius:var(--lc-radius);box-shadow:var(--lc-shadow);
   min-width:0;overflow:hidden
 }
 .lc-focus {
+  position:relative;isolation:isolate;
   display:flex;align-items:center;gap:20px;min-height:136px;padding:20px 26px;
   background:repeating-linear-gradient(120deg,#ffffff03 0 2px,transparent 2px 12px),
     linear-gradient(110deg,color-mix(in srgb,var(--shine) 15%,#131c34),#161d35 62%);
   border-color:color-mix(in srgb,var(--shine) 42%,#1b243d)
 }
+.lc-reveal-light {position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:0;
+  background:linear-gradient(112deg,transparent 16%,color-mix(in srgb,var(--shine) 19%,transparent) 48%,transparent 73%);
+  background-size:240% 100%;background-position:100% center}
+.lc-show[data-stage="1"] .lc-bonuses {border-color:color-mix(in srgb,var(--shine) 52%,var(--lc-edge))}
+.lc-show[data-stage="2"] .lc-focus {box-shadow:var(--lc-shadow),inset 0 0 35px color-mix(in srgb,var(--shine) 7%,transparent)}
 .lc-badge {flex:none;display:grid;place-items:center;width:78px;height:78px;border:1px solid currentColor;border-radius:50%;color:var(--shine);font-size:38px;background:#0d14276e}
 .lc-badge svg {width:57%;height:57%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .lc-badge :is(img,canvas,.face) {width:75%;height:auto;aspect-ratio:1;image-rendering:pixelated}
@@ -98,9 +110,19 @@ body.lc-ui .lc-show[data-stage="1"],body.lc-ui .lc-show[data-stage="2"] {--shine
 .lc-show #statTable small {display:block;color:var(--lc-muted)}
 .lc-show #statTable .star {color:var(--lc-gold)}
 .lc-show #scoring:not(:empty) {margin:14px 0 0;max-width:72ch}
+.lc-before-bonuses {margin-block-start:18px;border-top:1px solid var(--lc-edge);padding-block-start:10px}
+.lc-before-bonuses summary {cursor:pointer;padding-block:4px;font-weight:700;color:var(--lc-ink)}
 @media (prefers-reduced-motion:no-preference) {
   html:not([data-reduced-effects]) .lc-show :is(.lc-hero,.lc-badge,.moved) {animation:lc-arrive .3s ease-out}
+  html:not([data-reduced-effects]) .lc-reveal-light {animation:lc-reveal-light 960ms ease-out both}
+  html:not([data-reduced-effects]) .lc-show[data-stage="2"] .lc-reveal-light {
+    background-image:radial-gradient(ellipse at 12% 50%,color-mix(in srgb,var(--shine) 36%,transparent),transparent 56%);
+    background-size:100% 100%;animation-duration:1.55s
+  }
+  html:not([data-reduced-effects]) .lc-show[data-stage="2"] .lc-badge {animation:lc-podium-badge 650ms cubic-bezier(.17,.75,.35,1) both}
   @keyframes lc-arrive {from{opacity:.35;transform:translateY(7px)}}
+  @keyframes lc-reveal-light {0%{opacity:0;background-position:100% center}25%{opacity:.9}100%{opacity:0;background-position:0 center}}
+  @keyframes lc-podium-badge {0%{transform:scale(.88);opacity:.5}52%{transform:scale(1.05);opacity:1}100%{transform:scale(1)}}
 }
 @media(max-width:820px) {
   .lc-ledger,.lc-ledger:has(.lc-bonuses:not([hidden])) {grid-template-columns:minmax(0,1fr);gap:10px}

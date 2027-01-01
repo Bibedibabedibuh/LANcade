@@ -53,7 +53,7 @@ async function join(url,name,mobile) {
     const connect=AudioNode.prototype.connect
     AudioNode.prototype.connect=function(node,...args){
       if(node===this.context.destination&&this instanceof GainNode&&this.gain.value===1)
-        window.jazzVolume=this.gain
+        window.lobbyVolume=this.gain
       return connect.call(this,node,...args)
     }
   })
@@ -199,13 +199,13 @@ async function run(){
     assert.equal(new Set(sounds.filter(s=>actions.includes(s.action)).map(s=>s.duration)).size,actions.length)
   }
   await g.click('#partyAudio')
-  assert.equal(await g.inputValue('#partyTrack'),'jazz')
+  assert.equal(await g.inputValue('#partyTrack'),'shuffle')
   const audio=await g.getAttribute('#brawlSound','aria-pressed')
   assert(['true','false'].includes(audio))
   await g.click('#brawlSound')
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),String(audio==='false'))
   assert(await g.isEnabled('#lobbyMusic'))
-  await g.waitForFunction(()=>window.jazzVolume?.value>.5)
+  await g.waitForFunction(()=>window.lobbyVolume?.value>.2)
   assert(await g.evaluate(()=>{
     const count=window.sounds.length
     BrawlAudio.play('throw')
@@ -213,9 +213,9 @@ async function run(){
   }))
   await g.click('#brawlSound')
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),audio)
-  await g.waitForFunction(()=>window.jazzVolume?.value>.5)
+  await g.waitForFunction(()=>window.lobbyVolume?.value>.2)
   await g.click('#lobbyMusic')
-  await g.waitForFunction(()=>window.jazzVolume.value<.01)
+  await g.waitForFunction(()=>window.lobbyVolume.value<.01)
   assert.equal(await g.getAttribute('#brawlSound','aria-pressed'),'true')
   await g.click('#audioSettings .x')
   for(const [width,height] of [[320,600],[844,390],[390,844]]){
@@ -223,10 +223,10 @@ async function run(){
     await controls(guest)
   }
 
-  await h.waitForFunction(()=>window.jazzVolume?.value>.5)
+  await h.waitForFunction(()=>window.lobbyVolume?.value>.2)
   await h.click('[data-game="kickring"] .enter')
   await h.frameLocator('iframe').locator('#start:enabled').waitFor()
-  await h.waitForFunction(()=>window.jazzVolume.value<.01)
+  await h.waitForFunction(()=>window.lobbyVolume.value<.01)
   await until(()=>!guest.player(host)&&guest.player(guest),'in-game host excluded')
   host.sent.length=0
   await h.keyboard.press('v')
@@ -236,7 +236,7 @@ async function run(){
   await h.click('#back')
   await h.waitForSelector('#people .person.self')
   await until(()=>guest.player(host)&&host.player(guest),'return to lobby')
-  await h.waitForFunction(()=>window.jazzVolume.value>.5)
+  await h.waitForFunction(()=>window.lobbyVolume.value>.2)
   await sleep(Math.max(0,nextEmote-Date.now()))
   await observe(guest,host,'burp',()=>h.keyboard.press('b'))
   await g.reload()

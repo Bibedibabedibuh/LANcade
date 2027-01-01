@@ -36,7 +36,6 @@ async function run(){
       })
       await p.route('**/*',route=>{
         const file=new URL(route.request().url()).pathname
-        if(file.endsWith('/disc/count'))return route.fulfill({json:0})
         if(!/^\/[\w./-]+$/.test(file)||file.includes('..'))return route.abort()
         const source=path.join(pub,file)
         if(!fs.existsSync(source))return route.abort()

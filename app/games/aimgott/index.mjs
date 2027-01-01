@@ -208,17 +208,17 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     if (msg.type === 'start' || msg.type === 'lobby') {
       if (client.id !== host.id) return send(client, {type: 'error', message: 'Nur der Host steuert die Runde.'});
       if (running() || (session && round)) return;
+      if (msg.type === 'lobby') return returnToLobby();
       const humans = [...clients.values()].filter(online).slice(0, CAPACITY).map(c => ({...c, online: true}));
       const roster = seats(humans);
       if (teams && msg.type === 'start' && new Set(roster.map(p => p.side)).size < 2) {
         return send(client, {type: 'error', message: 'Beide Teams brauchen mindestens einen Spieler oder Bot.'});
       }
       podium.stop();
-      round = msg.type === 'start' ? new ShootingRange(roster, clock(), random, mode, custom, teams) : null;
+      round = new ShootingRange(roster, clock(), random, mode, custom, teams);
       // Draw once per match, independent of broadcasts, reconnects and weapon changes.
-      rotation = round && selection === 'random' ? shuffleMaps(random) : null;
-      if (round) onStart?.(humans.map(p => p.id), round.state.startAt - round.state.now);
-      else trimBots();
+      rotation = selection === 'random' ? shuffleMaps(random) : null;
+      onStart?.(humans.map(p => p.id), round.state.startAt - round.state.now);
       return changed();
     }
     if (msg.type !== 'shoot' || !running()) return;
@@ -277,7 +277,13 @@ export function createGame({broadcastView,host, session = false, onChange, onRes
     }
     clients.clear();
   }
-  return {
+  function returnToLobby(){
+    podium.stop();
+    round = rotation = null;
+    trimBots();
+    changed();
+  }
+  return {returnToLobby,
     debugState:()=>round?.state,
     presentationDone: podium.finished, watch, connect, status, leave, updateUser, close};
 }

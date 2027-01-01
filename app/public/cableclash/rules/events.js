@@ -4,9 +4,9 @@ import {direct,occupied} from './board.js'
 export function schedule(s){
   if(!s.options.events)return []
   const pool=Object.keys(happenings).filter(k=>k!=='overload')
-  const times=s.end===60000?[22000]:[Math.round(s.end*.27),Math.round(s.end*.60)]
+  const times=s.end==null?[s.time+30000]:s.end===60000?[22000]:[Math.round(s.end*.27),Math.round(s.end*.60)]
   const list=times.map(start=>({start,kind:pool.splice(Math.floor(s.rng()*pool.length),1)[0]}))
-  list.push({start:s.end-15000,kind:'overload'})
+  if(s.end!=null)list.push({start:s.end-15000,kind:'overload'})
   return list.map(e=>({...e,until:e.start+happenings[e.kind][2]}))
 }
 export function updateEvent(s){
@@ -15,6 +15,7 @@ export function updateEvent(s){
   s.upcoming=next&&next.start-s.time<=3000?next:null
   if(!next||next.start>s.time)return
   s.active=s.schedule.shift()
+  if(s.end==null)s.schedule=schedule(s)
   s.upcoming=null
   if(s.active.kind==='jackpot'){
     const blocked=occupied(s)
@@ -40,7 +41,7 @@ export function take(s,p,cell,viaMagnet=false){
     else if(key==='clock'){
       // The collector sees the same countdown, but only the other cables speed up.
       const until=s.time+5000
-      for(const q of s.players)if(q!==p&&!q.dnf){
+      for(const q of s.players)if(q!==p&&!q.dnf&&q.lives!==0){
         q.clock=until
         p.boostOthersUntil=until
       }
@@ -80,7 +81,7 @@ export function titles(players,rng=Math.random){
     if(p)results.push({id:p.id,name,goal,result:String(result),points:0,honor:true})
   }
   const winner=rows.find(p=>p.rank===1)
-  if(winner&&rows.filter(p=>p.rank===1).length===1){
+  if(winner&&winner.lives==null&&rows.filter(p=>p.rank===1).length===1){
     const second=rows.filter(p=>p.rank===2)
     if(second.length===1)title('Almost Famous','Abstand zum Sieg',second[0],(winner.points-second[0].points)+' P.')
   }

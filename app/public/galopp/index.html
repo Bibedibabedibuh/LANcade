@@ -6,6 +6,10 @@
   <title>Galopp Blitz · LANcade</title>
     <link rel="stylesheet" href="./game.css">
 <link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="./neon.css">
+<link rel="preload" as="image" href="neon/circuit.png">
+<link rel="preload" as="image" href="neon/gallop.png">
+<link rel="preload" as="image" href="neon/actions.png">
 <script src="/ui.js" defer></script>
 </head>
 <body class="lc-ui" data-ui="galopp">
@@ -17,9 +21,11 @@
       </header>
       <div id="hud" hidden>
         <div class="instruments">
-          <div class="stat"><label>Platz</label><strong id="rank"></strong><small id="field"></small></div>
+          <div class="stat" id="position"><strong id="rank"></strong><small id="field"></small></div>
           <div id="progress"><div id="route"><div id="markers"></div></div><b id="metres"></b></div>
-          <div class="stat pace"><label id="level"></label><strong id="speed"></strong><small> km/h</small></div>
+          <div class="stat pace"><label id="level"></label><strong id="speed"></strong><small> km/h</small>
+            <div class="charge">Turbo <b id="chargeValue"></b></div><div class="gauge"></div>
+          </div>
         </div>
         <div id="count" hidden></div>
         <div id="sprint" hidden><span id="sprintLabel"></span><span id="sprintName" data-lc-player></span><span id="sprintGap"></span></div>
@@ -89,10 +95,15 @@
     <aside class="lc-setup" id="panel" hidden>
       <section>
         <div id="courseSettings">
-          <label class="room-field"><span>Rennstrecke</span><select id="course"></select></label>
-          <div class="eyebrow"><span id="event"></span></div>
-          <div id="courseMap" aria-hidden="true"></div>
-          <small id="courseHint"></small>
+          <fieldset id="course" disabled>
+            <legend>Rennstrecke</legend>
+            <div id="courseCards"></div>
+          </fieldset>
+          <div id="courseDetails" aria-live="polite" aria-atomic="true">
+            <span id="event"></span>
+            <div id="courseMap" aria-hidden="true"></div>
+            <p id="courseHint"></p>
+          </div>
         </div>
         <div class="row"><h2 class="lc-heading" id="heading">Startboxen</h2><b class="lc-count" id="seats"></b></div>
         <div id="botSetup" hidden>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {padActions} from '../app/public/brickstorm/gamepad.js'
 import {Board,collapse} from '../app/games/brickstorm/board.mjs'
-import {CORE,powers,TRAIL_MS,CLEAR_MS} from '../app/public/brickstorm/pieces.js'
+import {CORE,powers,TRAIL_MS,CLEAR_MS,PERFECT_FX_MS,COMBO_FX_MS,COUNTER_FX_MS,LAND_MS,LOCK_MS,shapes} from '../app/public/brickstorm/pieces.js'
 import {Match,defaults,configure} from '../app/games/brickstorm/match.mjs'
 import {createGame} from '../app/games/brickstorm/index.mjs'
 import {PartySeries} from '../app/series.mjs'
@@ -492,6 +492,8 @@ test('counter window cancels rows one for one, only actual hits count',()=>{
     assert.equal(b.board.incoming.rows,n-1)
     m.step(40)
     assert.equal(b.board.incoming,null)
+    assert.equal(b.board.view().partialCounter,n>1,'the result survives removal of the incoming shot')
+    assert.equal(b.board.anim.counter,COUNTER_FX_MS-40)
     assert.equal(b.board.grid.filter(Boolean).length,9*(n-1))
     assert.equal(b.blocks,2-n)
     assert.equal(a.attacks,n-1)
@@ -554,6 +556,35 @@ test('a swap cancelled because the sender left is not a hit',()=>{
   advance(m,1200)
   assert.equal(m.shots[0].result,'cancel')
   assert.equal(b.taken,0)
+})
+
+test('combo, perfect clear and counter celebrations overlap without holding the next piece',()=>{
+  const b=new Board(defaults,17)
+  b.grid.fill(6,190)
+  b.resolve()
+  b.incoming={rows:1}
+  b.grid.fill(3,190,196)
+  b.spawn(1);b.x=6
+  b.input('drop')
+  assert.equal(b.combo,2)
+  assert.equal(b.anim.streak,COMBO_FX_MS)
+  assert.equal(b.anim.perfect,PERFECT_FX_MS)
+  assert.equal(b.anim.counter,COUNTER_FX_MS)
+  assert.equal(b.view().partialCounter,false)
+  const x=b.x
+  b.input('left')
+  assert.equal(b.x,x-1)
+  b.tick(40,40)
+  b.input('drop')
+  assert.equal(b.combo,0)
+  assert.equal(b.anim.streak,undefined)
+  assert.equal(b.view().flash.tiles,undefined)
+  assert.equal(b.anim.counter,COUNTER_FX_MS-40,'a resolved shot cannot trigger again')
+  b.tick(COUNTER_FX_MS,COUNTER_FX_MS+40)
+  assert.equal(b.view().partialCounter,undefined)
+  assert.equal(b.anim.perfect,PERFECT_FX_MS-COUNTER_FX_MS-40)
+  b.tick(PERFECT_FX_MS,2000)
+  assert.equal(b.anim.perfect,undefined)
 })
 
 test('Perfect Clear requires a placement, pays at the level of that drop and ignores solid floor',()=>{
@@ -741,6 +772,53 @@ test('hard drop carries its actual path until the trail expires',()=>{
   assert.deepEqual(b.view().trail,{type,rotation,x,y,end})
   b.tick(TRAIL_MS,TRAIL_MS)
   assert.equal(b.view().trail,undefined)
+})
+
+test('placement cues follow every orientation and expire on a changed stack',()=>{
+  for(let type=1;type<shapes.length;type++)for(let r=0;r<4;r++){
+    const b=new Board(defaults,9)
+    b.spawn(type)
+    b.rotation=r
+    b.x=10-b.shape.w
+    const expected=b.shape.cells.map(([x,y])=>(b.ghost+y)*10+b.x+x)
+    b.input('drop')
+    assert.deepEqual(b.view().landed,{type,cells:expected})
+    assert.equal(b.view().anim.land,LAND_MS)
+    assert.equal(b.view().anim.drop,TRAIL_MS)
+    b.garbage(1)
+    assert.equal(b.view().landed,undefined)
+    assert.equal(b.view().trail,undefined)
+  }
+})
+
+test('locking, gravity and instant repeat drops cannot leave a stale silhouette',()=>{
+  const b=new Board(defaults,9)
+  b.spawn(2)
+  b.y=b.ghost
+  b.tick(LOCK_MS-1,LOCK_MS-1)
+  assert.equal(b.view().landed,undefined)
+  b.tick(1,LOCK_MS)
+  assert.equal(b.view().trail,undefined)
+  assert.deepEqual(b.view().landed.cells,[184,185,194,195])
+  b.tick(LAND_MS,LOCK_MS+LAND_MS)
+  assert.equal(b.view().landed,undefined)
+  b.effects.Schwerkraft=900
+  b.spawn(1)
+  b.input('drop')
+  assert.deepEqual(b.view().landed.cells,[193,174,175,196])
+  b.spawn(3)
+  b.y=b.ghost
+  b.input('drop')
+  assert.equal(b.view().trail,undefined)
+  assert.equal(b.view().landed.type,3)
+  const c=new Board(defaults,8)
+  c.grid.fill(6,190,196)
+  c.spawn(1)
+  c.x=6
+  c.input('drop')
+  assert.ok(c.view().flash.perfect)
+  assert.equal(c.view().landed,undefined)
+  assert.ok(c.view().trail)
 })
 
 test('live teams with equal survivors compare points including awards, duel excludes teammates',()=>{

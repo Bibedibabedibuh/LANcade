@@ -9,7 +9,7 @@ import {machine,bootPad} from '../app/public/jumpprix/machine.js'
 import {startZone,zonePad,zones} from '../app/public/jumpprix/zones.js'
 import {practiceRoute,practicePad} from './jumpprix-practice.mjs'
 
-const rom=readFileSync(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
+const rom=readFileSync(process.env.LANCADE_SMW_ROM||new URL('../Privatarchiv/Quellen/Super Mario World (USA).sfc',import.meta.url))
 const mod=await WebAssembly.compile(readFileSync('out/jumpprix/wasm/world.wasm'))
 const game=machine(mod,{rom,hash:d=>createHash('sha256').update(d).digest()})
 for(let t=1;t<=1990;t++)game.step(bootPad(t))

@@ -133,7 +133,8 @@ export function teleportLanding(g,p,x){
 export function steer(g,p){
   const {L}=g,d=p.dir,old=p.x
   p.vx+=(0.702*L*d-p.vx)*(p.air?.045:.16)
-  const x=clamp(old+p.vx/HZ,L*.45,W-L*.45)
+  const limit=g.turn?.slot===p.slot&&g.turn.capacity&&['aim','escape'].includes(g.turn.stage)?g.turn.distance:Infinity
+  const x=clamp(old+clamp(p.vx/HZ,-limit,limit),L*.45,W-L*.45)
   const y=surface(g,x),u=L*.35
   const slope=(surface(g,x+u)-surface(g,x-u))/(2*u)
   if(y>=p.y-L*.2&&(p.air||slope*Math.sign(p.vx)>-1.08||p.vy<0))p.x=x

@@ -7,17 +7,10 @@ export function spriteRow(a,kind){
  return a.k // Companions use knight, druid and skeleton poses.
 }
 
-// Each entry lists the wind-up poses, followed by the contact pose.
-// The server advances one pose per 100 ms tick and confirms contact.
-const normal=[5,6,7,8]
-const sequences={
- 7:[5,6,9],8:[5,6],9:[5,6,8],10:[5,6,7],
- 14:[0,2,4],16:[0,5,6],17:[0,5,6],22:[0,5,6],23:[0,5,6],25:[0,5,6],
- 27:[5,6,7]
-}
-export const meleeFrames=row=>sequences[row]??normal
-export const windupTicks=(row,fast)=>Math.max(1,meleeFrames(row).length-1-(fast?1:0))
-// Some sheets interleave the death sequence with the walk cycle.
-const gait=[1,2,3,4]
-const steps={7:[2,5,8,10],8:[5,6,5,8],14:[0,2,4,5]}
-export const walkingPose=(row,phase)=>(steps[row]??gait)[Math.floor(phase)%4]
+// Wind-up length is a combat rule. Visual frames are shared across costumes,
+// even when a short attack spans just one server tick.
+const short=new Set([8])
+const medium=new Set([7,9,10,14,16,17,22,23,25,27])
+export const windupTicks=(row,fast)=>Math.max(1,(short.has(row)?1:medium.has(row)?2:3)-(fast?1:0))
+export const windupPose=(age,ticks,alpha)=>5+Math.min(2,Math.max(0,Math.floor(3*(age+alpha)/ticks)))
+export const walkingPose=(row,phase)=>1+Math.floor(phase)%4

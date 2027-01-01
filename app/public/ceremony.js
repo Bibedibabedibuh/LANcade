@@ -1,4 +1,5 @@
 import {scoringAward,showStep} from './reveal.js'
+import {ceremonyAudio} from './ceremony-audio.js'
 
 export const number=value=>typeof value==='number'?value.toLocaleString('de-DE'):value??'–'
 export const bonus=value=>value>0?'+'+number(value):value<0?number(value):'–'
@@ -35,6 +36,10 @@ export function ceremony(game,id='results'){
     <div class="lc-sheet">
       <div class="lc-top"><div><b class="lc-kicker"></b><strong id="reportTitle"></strong></div>
         <ol class="lc-track"><li>Grundwertung</li><li>Wertungsboni</li><li>Endstand</li></ol></div>
+      <div class="lc-timing" hidden>
+        <progress aria-hidden="true"></progress>
+        <div><span class="lc-up-next"></span> · <span class="lc-time-left"></span></div>
+      </div>
       <div class="lc-focus" aria-live="polite" aria-atomic="true"></div>
       <div class="lc-personal" hidden></div>
       <div class="lc-ledger">
@@ -50,8 +55,8 @@ export function ceremony(game,id='results'){
         <button id="allAwards" class="lc-action" hidden>Alle Auszeichnungen</button>
         <span id="reportNote"></span>
         <div class="lc-result-ready"></div>
-        <button id="skipReport" class="lc-action">Boni anzeigen</button>
-        <button id="finishReport" class="lc-action">Direkt zum Endstand</button>
+        <button id="skipReport" class="lc-action lc-go">Weiter zu den Boni</button>
+        <button id="finishReport" class="lc-action lc-go">Weiter zum Endstand</button>
         <button id="nextAward" class="lc-action lc-go">Weiter</button>
         <button id="reportBack" class="lc-action" hidden></button>
         <button id="again" class="lc-action lc-go">Neue Runde</button>
@@ -69,6 +74,7 @@ export function ceremony(game,id='results'){
   $('.lc-kicker').textContent=game
   const dialog=$('#statistics'),awardDialog=$('#reportAwards'),focus=$('.lc-focus'),ranks=$('#ranks'),medals=$('#medals')
   const personal=$('.lc-personal'),feature=$('.lc-featured-bonuses')
+  const pace=$('.lc-timing'),progressBar=pace.querySelector('progress'),audio=ceremonyAudio()
   $('#details').onclick=()=>dialog.showModal()
   $('#allAwards').onclick=()=>awardDialog.showModal()
   let timer,last,round,start,cueRound,showSession,cueIndex=-1
@@ -82,6 +88,7 @@ export function ceremony(game,id='results'){
     clearInterval(timer)
     last=round=start=null
     showSession=null
+    audio.stop()
     dialog.close()
     awardDialog.close()
     for(const node of background.splice(0))node.inert=false
@@ -109,6 +116,7 @@ export function ceremony(game,id='results'){
     if(round!==timing.round){
       round=timing.round
       last=start=null
+      audio.stop()
       dialog.close()
       awardDialog.close()
     }
@@ -143,19 +151,38 @@ export function ceremony(game,id='results'){
       const intro=!done&&!paid
       const stage=done?2:intro?0:1
       const key=[timing.round,stage,names,watching].join('/')
-      $('#nextAward').disabled=age<timing.unlock
+      const remaining=timing.nextAt-age
+      pace.hidden=done||!Number.isFinite(remaining)
+      if(!pace.hidden){
+        progressBar.max=Math.max(1,timing.nextAt-(timing.phaseAt??0))
+        progressBar.value=Math.max(0,remaining)
+        const time=$('.lc-time-left'),seconds=Math.ceil(Math.max(0,remaining)/1000)+' s'
+        if(time.textContent!==seconds)time.textContent=seconds
+      }
+      $('#nextAward').disabled=!leader&&age<timing.unlock
       if(key===last&&!refresh)return
       const command=name=>()=>send(name,{round:timing.round,step:timing.step})
       $('#details').hidden=!done
-      $('#allAwards').hidden=!done||!awards.length
+      $('#allAwards').hidden=intro||!awards.length
+      if(!intro){
+        const awardsButton=$('#allAwards')
+        if(awardsButton.dataset.complete!==String(done)){
+          awardsButton.dataset.complete=String(done)
+          awardsButton.textContent=done?'Alle Auszeichnungen':'Alle Wertungsboni'
+        }
+      }
       button('#skipReport',leader&&!session&&intro&&command('skipReport'))
       button('#finishReport',leader&&!session&&stage===1&&command('finishReport'))
       button('#nextAward',!done&&!watching&&(leader||canAdvance)&&!(leader&&!session)&&command('nextAward'),
-        intro?'Boni anzeigen':'Zum Endstand')
+        intro?'Weiter zu den Boni':'Weiter zum Endstand')
       button('#reportBack',done&&!session&&options.back,backLabel)
       button('#again',done&&!session&&!watching&&again,againLabel)
       function updateNote(){
         const progress=session&&party?.roundResult
+        if(done&&progress?.canContinue){
+          const next=button('#nextAward',()=>{if(party.continueRound())next.disabled=true},
+            progress.next?'Weiter zur Session':'Gesamtwertung anzeigen')
+        }
         const note=progress?[progress.result?(progress.result.points?bonus(progress.result.points):'0')+' Session-Punkte'+
           (progress.result.bonus?' · Prio ×2':''):'',progress.next?'Als Nächstes: '+progress.next:'Zur Gesamtwertung'].filter(Boolean).join(' · '):
           options.note?.()||(session?'Gleich zurück zur Session …':host?'':'Warte auf die Raumleitung …')
@@ -170,6 +197,11 @@ export function ceremony(game,id='results'){
       updateNote()
       if(done)clearInterval(timer)
       if(key===last)return
+      const motion=window.LANcadeMotion?.matches??matchMedia('(prefers-reduced-motion: reduce)').matches
+      const slide=stage===1&&root.dataset.stage==='0'&&!motion
+      const previousY=new Map(slide?Array.from(ranks.querySelectorAll('[data-result-id]'),
+        line=>[line.dataset.resultId,line.getBoundingClientRect().top]):[])
+      const scroll=ranks.scrollTop
       last=key
       const rows=intro?base:rank(paid,done)
       const rankGain=row=>row?.rank&&initial.get(row.id)?initial.get(row.id)-row.rank:0
@@ -184,6 +216,7 @@ export function ceremony(game,id='results'){
       const outcome=done&&summary?.(leaders,rows)
       const title=done?'Endstand':intro?'Vor den Boni':'Wertungsboni'
       $('#reportTitle').textContent=title
+      $('.lc-up-next').textContent=intro?'Bis zu den Wertungsboni':'Bis zum Endstand'
       $('#reportMeta').textContent=meta
       root.dataset.stage=stage
       $('.lc-track').hidden=!scoring.length
@@ -205,7 +238,9 @@ export function ceremony(game,id='results'){
       badge.innerHTML=done&&entry?'<svg viewBox="0 0 48 48"><path d="M12 6h24v10c0 11-7 16-12 16s-12-5-12-16zM12 10H4c0 10 3 14 10 14m22-14h8c0 10-3 14-10 14M24 32v9m-9 1h18"/></svg>':'★'
       if(entry&&!done&&!award&&entry.icon)badge.replaceChildren(entry.icon())
       if(entry&&(!done||leaders.length===1)&&!outcome?.name)parent.PARTY?.portrait(hero.querySelector('strong'),entry.partyId??entry.id)
-      focus.replaceChildren(badge,hero,amount)
+      const light=element('span',null,'lc-reveal-light')
+      light.setAttribute('aria-hidden','true')
+      focus.replaceChildren(light,badge,hero,amount)
       const own=watching?null:rows.find(row=>row.own)
       const highlights=done?awards.filter(a=>a.honor).slice(0,2):[]
       const honors=$('.lc-honors')
@@ -220,12 +255,14 @@ export function ceremony(game,id='results'){
       }
       const header=element('div',null,'rankLine rankHead')
       header.setAttribute('role','row')
-      for(const text of ['#',options.identity||'Spieler',...(done&&options.finalColumns||columns)]){
+      const visibleColumns=done&&options.finalColumns||columns
+      for(const text of ['#',options.identity||'Spieler',...visibleColumns]){
         const col=element('span',text);col.setAttribute('role','columnheader');header.append(col)
       }
       ranks.replaceChildren(header)
       for(const row of rows.slice(from)){
         const line=element('div',null,'rankLine')
+        line.dataset.resultId=row.id
         line.setAttribute('role','row')
         if(row.slot!=null)line.dataset.slot=row.slot
         if(!watching&&row.own)line.classList.add('mine','own')
@@ -246,13 +283,26 @@ export function ceremony(game,id='results'){
         for(const cell of line.children)cell.setAttribute('role','cell')
         ranks.append(line)
       }
+      ranks.scrollTop=scroll
+      if(slide)for(const line of ranks.querySelectorAll('[data-result-id]')){
+        const distance=previousY.get(line.dataset.resultId)-line.getBoundingClientRect().top
+        if(distance&&Number.isFinite(distance))line.animate(
+          [{transform:'translateY('+distance+'px)'},{transform:'translateY(0)'}],
+          {duration:520,easing:'cubic-bezier(.2,.7,.25,1)'})
+      }
       $('.lc-bonuses').hidden=stage!==1
       feature.replaceChildren(...(stage===1?featured.slice(0,2).map(a=>medal(a,rows)):[]))
-      medals.replaceChildren(...(done?awards.map(a=>medal(a,rows)):[]))
+      medals.replaceChildren(...(done?awards:paid?scoring:[]).map(a=>medal(a,rows)))
       const box=$('#statTable')
       box.replaceChildren()
       if(stats)stats(box,rows,paid,done)
-      else box.append(statistics(['Platz','Name',...columns],rows.map(r=>({values:[r.rank||'–',r.name,...r.values]}))))
+      else box.append(statistics(['Platz','Name',...visibleColumns],rows.map(r=>({values:[r.rank||'–',r.name,...r.values]}))))
+      if(done&&scoring.length){
+        const before=element('details',null,'lc-before-bonuses')
+        before.append(element('summary','Grundwertung vor den Boni'),
+          statistics(['Platz','Name',...columns],base.map(r=>({values:[r.rank||'–',r.name,...r.values]}))))
+        box.append(before)
+      }
       $('#scoring').textContent=description
       const step={done,award,rows,from,paid,leaders}
       onStep?.(step)
@@ -262,7 +312,9 @@ export function ceremony(game,id='results'){
       if(cue&&index>cueIndex){
         cueIndex=index
         onCue?.({...step,cue})
+        if(age-(timing.phaseAt??0)<1600)audio.effect(cue,!!onCue)
       }
+      if(cue)audio.show(cue,options.createScore)
     }
     timer=setInterval(render,90)
     render(true)

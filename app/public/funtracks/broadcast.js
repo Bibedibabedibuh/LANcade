@@ -10,6 +10,7 @@ const tag=(name,text)=>{
   return el
 }
 const label=p=>window.lcPersonal?.names===false?'#'+(p.slot+1):p.name
+export const driverLabel=p=>(p.team?'T'+p.team+' · ':'')+label(p)
 const active=p=>!p.finish&&!p.dnf&&!p.outAt
 const order=(a,b)=>Number(!!a.dnf)-Number(!!b.dnf)||Number(!!a.outAt)-Number(!!b.outAt)||
   (a.outAt?b.outAt-a.outAt:(a.rank??99)-(b.rank??99))
@@ -56,7 +57,7 @@ export function broadcast(state,focus,self,driving){
     row.className=p===focus?'focus':p.outAt||p.dnf?'out':''
     const status=p.dnf?'DNF':p.outAt?'OUT':sprint?lapTime(p.bestLap):p.finish?t('Ziel','Finish'):p.rank===1?t('Spitze','Leader'):
       p.gapMs==null?'—':'+'+(p.gapMs/1000).toFixed(2)+' s'
-    row.append(tag('b',p.dnf?'–':p.rank??'–'),tag('span',(p.team?'T'+p.team+' · ':'')+label(p)),tag('em',status))
+    row.append(tag('b',p.dnf?'–':p.rank??'–'),tag('span',driverLabel(p)),tag('em',status))
     return row
   }))
   if(driving)return
@@ -88,7 +89,7 @@ export function intermission(state,id,titles){
   const {players,stage,track,interval}=state
   $('leg').textContent='CUP  '+(stage+1)+' / '+tracks.length+'   ·   '+tracks[track]+'   ·   '+t('Zwischenstand','Standings')
   const photo=$('nextPhoto')
-  const src='/funtracks/'+(window.lcPersonal?.graphicsSet===1?'ignition':'retro')+'/'+interval.next
+  const src='/funtracks/retro/'+interval.next
   if(photo.getAttribute('src')!==src)photo.src=src
   photo.style.transform=state.mirror?'scaleX(-1)':''
   $('nextTrack').textContent=t('Weiter auf ','Next up · ')+tracks[interval.next]+'  ·  '+interval.seconds+' s'
@@ -97,7 +98,7 @@ export function intermission(state,id,titles){
     const row=tag('div',''),leg=p.history.at(-1)
     row.classList.toggle('own',p.id===id)
     row.style.setProperty('--paint',color(p))
-    row.append(tag('b',p.rank??'–'),tag('span',(p.team?'T'+p.team+' · ':'')+label(p)),tag('em',leg.place?'+'+leg.points:'DNF'),tag('strong',(state.boards.at(-1)[p.slot].total??'–')+' P'))
+    row.append(tag('b',p.rank??'–'),tag('span',driverLabel(p)),tag('em',leg.place?'+'+leg.points:'DNF'),tag('strong',(state.boards.at(-1)[p.slot].total??'–')+' P'))
     return row
   }))
   $('legAwards').replaceChildren(...interval.awards.map(a=>tag('span',

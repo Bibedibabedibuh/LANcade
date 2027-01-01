@@ -1,6 +1,6 @@
 # ENFOS MT 1.93 · Gebäude, Gegner und Beschwörungen
 
-Die Angaben stammen aus der lokalen Karte `C:\Temp\WarCraft 2\Enfos_MT_V193.w3x`. Geprüft wurden das extrahierte Skript `mt.j` sowie die Einheiten-, Gegenstands- und Fähigkeitsdaten. Die Zeilenangaben verwenden normalisierte Zeilenenden. Es handelt sich um eine Analyse der Spieldaten ohne gestartete Warcraft-III-Partie. Die [vollständige Wellentabelle mit Basiswerten](Castle-Carnage-MT-193.md#vollständige-reguläre-aussendung) ergänzt die Übersicht. Der [Guide der späteren MT-Ausgaben](https://enfosmtguide.com/) zeigt [Gegenstände](https://enfosmtguide.com/items.html) und [Wellen](https://enfosmtguide.com/monsters.html) zur Orientierung.
+Die Angaben stammen aus der lokalen Karte `Privatarchiv\Quellen\WarCraft 2\Enfos_MT_V193.w3x`. Geprüft wurden das extrahierte Skript `mt.j` sowie die Einheiten-, Gegenstands- und Fähigkeitsdaten. Die Zeilenangaben verwenden normalisierte Zeilenenden. Es handelt sich um eine Analyse der Spieldaten ohne gestartete Warcraft-III-Partie. Die [vollständige Wellentabelle mit Basiswerten](Castle-Carnage-MT-193.md#vollständige-reguläre-aussendung) ergänzt die Übersicht. Der [Guide der späteren MT-Ausgaben](https://enfosmtguide.com/) zeigt [Gegenstände](https://enfosmtguide.com/items.html) und [Wellen](https://enfosmtguide.com/monsters.html) zur Orientierung.
 
 ## Gebäude und Wege
 

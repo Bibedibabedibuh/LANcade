@@ -2,9 +2,8 @@ import {jump as rampNode,landing,count as alpineNodes} from '../app/public/funtr
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
-import {existsSync} from 'node:fs'
 import {createGame,settle} from '../app/games/funtracks/index.mjs'
-import {launch} from '../app/games/funtracks/engine.mjs'
+import {launch,available} from '../app/games/funtracks/engine.mjs'
 import {PartySeries} from '../app/series.mjs'
 
 const host={id:'a',name:'Robin'},guest={id:'b',name:'Mika'}
@@ -241,7 +240,7 @@ for(let track=0;track<8;track++)test('Twelve drivers complete track '+(track+1),
 })
 
 test('Turbo Rally runs an entire native race, then releases the party after the ceremony',{
-  skip:!existsSync(new URL('../out/funtracks/data.json',import.meta.url)),timeout:90000
+  skip:!available,timeout:90000
 },async t=>{
   const plan=new PartySeries(['funtracks','galopp'],new Set(['funtracks','galopp']),host.id)
   for(const u of [host,guest])plan.choose(u,0)
@@ -570,7 +569,7 @@ test('Closing a Cup during the break cancels the next stage, including duplicate
 
 
 for(const lapCount of [1,5])test('Native finish and racing clock at '+lapCount+' lap(s)',{
-  skip:!existsSync(new URL('../out/funtracks/data.json',import.meta.url)),timeout:90000
+  skip:!available,timeout:90000
 },async t=>{
   const {promise,resolve,reject}=Promise.withResolvers()
   let ticks=0,route,third=0
@@ -638,7 +637,7 @@ for(const mode of ['solo','cup','last'])test('Independent team and lap options i
 })
 
 for(const brake of [false,true])test('Alpine Overdrive ramp '+(brake?'resets a short jump':'clears the gorge at race speed'),{
-  skip:!existsSync(new URL('../out/funtracks/data.json',import.meta.url)),timeout:30000
+  skip:!available,timeout:30000
 },async t=>{
   const {promise,resolve,reject}=Promise.withResolvers()
   let airborne=0,crashes=0,progress=0,split=false
@@ -668,7 +667,7 @@ for(const brake of [false,true])test('Alpine Overdrive ramp '+(brake?'resets a s
 })
 
 for(const track of [0,3])test(track?'Rolling stone flattens and restores the car with both audio cues':'Moosebit farm contact sends a blast, fragments and recovery',{
-  skip:!existsSync(new URL('../out/funtracks/data.json',import.meta.url)),timeout:60000
+  skip:!available,timeout:60000
 },async t=>{
   const {promise,resolve,reject}=Promise.withResolvers()
   let ticks=0,hit=false,recovered=false,fragments=false,fire=false

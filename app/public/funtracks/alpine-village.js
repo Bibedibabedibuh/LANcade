@@ -2,7 +2,7 @@ import {main,position} from './alpine.js'
 
 // Four 128 px paintings per course page. The thin border keeps the mip
 // filter away from the adjacent facade. Faces run left to right, top down.
-function paintings(pages){
+function paintings(pages,baked){
   const c=document.createElement('canvas')
   c.width=c.height=128
   const ctx=c.getContext('2d',{willReadFrequently:true})
@@ -14,11 +14,24 @@ function paintings(pages){
   }
   function label(name,y,bg,fg){
     rect(17,y,94,23,ink);rect(19,y+2,90,19,bg)
-    ctx.fillStyle=fg;ctx.font='1000 18px system-ui';ctx.textAlign='center'
-    ctx.fillText(name,64,y+18,84)
+    ctx.textAlign='center'
+    if(name==='POST'){
+      ctx.font='1000 18px system-ui';ctx.fillStyle=fg
+      ctx.fillText(name,64,y+18,84)
+      return
+    }
+    ctx.font='900 17px Georgia,serif';ctx.fillStyle=ink
+    ctx.fillText(name,65,y+18,84)
+    ctx.fillStyle=fg;ctx.fillText(name,64,y+17,84)
   }
   let slot=0,seed=931,layer
   function paint(draw){
+    if(baked){
+      if(slot===0)layer=pages.push(baked())-1
+      const u=(slot&1)*128,v=(slot>>1)*128
+      slot=(slot+1)%4
+      return {layer,u,v}
+    }
     rect(0,0,128,128,ink)
     draw()
     const data=ctx.getImageData(0,0,128,128).data
@@ -137,12 +150,12 @@ function paintings(pages){
   }
   const styles={
     lodge:['#915134','#345c53'],barn:['#b73829','#82382a'],
-    hotel:['#e6c189','#2e6968','#754231','HOTEL'],
-    garage:['#c9c4aa','#ad2c20',null,'SERVICE'],
-    cafe:['#f6d79d','#ab2b22','#9a5230','CAFÉ'],
-    inn:['#f0e2bb','#326153','#673d2a','ADLER'],
+    hotel:['#e6c189','#2e6968','#754231','CLAN WARS'],
+    garage:['#c9c4aa','#ad2c20',null,'JUMP PRIX'],
+    cafe:['#f6d79d','#ab2b22','#9a5230','POGO RUSH'],
+    inn:['#f0e2bb','#326153','#673d2a','CASTLE CARNAGE'],
     post:['#e9b64d','#264443',null,'POST'],
-    bakery:['#a4c6bf','#20556a',null,'BROT'],
+    bakery:['#a4c6bf','#20556a',null,'BRICKSTORM'],
     chapel:['#ede1bf'],farm:['#f3d9a8','#8e2921','#874a28']
   }
   const walls={}
@@ -163,15 +176,21 @@ function paintings(pages){
     for(let i=0;i<16;i++)for(const x of [0,118])rect(x,i*8,10,7,i%2?'#c5af89':'#d0bc93')
     rect(0,116,128,12,'#968578')
   })
-  const eagle=paint(()=>{
+  const crest=paint(()=>{
     rect(0,0,128,128,'#84211c')
     rect(4,4,120,120,'#e9ad33');rect(10,10,108,108,'#812619')
-    for(let j=0;j<3;j++)for(const side of [-1,1]){
-      line(64,68,64+side*(45-j*6),26+j*17,10,'#ffc147')
-      line(64,70,64+side*15,98,8,'#ffc147')
+    // Gilded castle and pennant on the inn's hanging enamel sign.
+    rect(62,16,3,28,cream);rect(65,17,21,10,'#ffc147')
+    for(const x of [20,48,76]){
+      const top=x===48?37:49
+      rect(x+3,top+9,26,81-top,'#c67326')
+      rect(x+3,top+9,20,81-top,'#ffb129')
+      for(let j=0;j<3;j++)rect(x+12*j,top,8,10,cream)
+      rect(x,top+8,32,5,cream);rect(x+13,top+17,6,12,ink)
     }
-    rect(53,42,22,38,'#ffb129');rect(55,30,17,18,cream)
-    rect(69,36,11,7,'#ffbe29');rect(66,33,4,4,ink)
+    rect(54,73,20,17,ink);rect(58,69,12,5,ink)
+    ctx.font='900 16px Georgia,serif';ctx.textAlign='center';ctx.fillStyle=cream
+    ctx.fillText('CARNAGE',64,109,96)
   })
   const face=paint(()=>{
     rect(0,0,128,128,'#e29658');rect(0,0,128,29,'#67381d')
@@ -182,7 +201,7 @@ function paintings(pages){
     boards('#a7241b',0,128)
     for(let x=0;x<160;x+=32)line(x,0,x-16,128,9,cream)
   })
-  return {walls,clock,plaster,eagle,face,barrier,stone:paint(masonry),logs:paint(()=>boards('#79412a',0,128))}
+  return {walls,clock,plaster,crest,face,barrier,stone:paint(masonry),logs:paint(()=>boards('#79412a',0,128))}
 }
 
 // Node, side, setback, half-width, half-depth, eaves, rise, roof, use,
@@ -203,14 +222,22 @@ const lots=new Map([
   [522,[-1,362,135,97,133,51,22,'farm',.21]]
 ])
 
-export function alpineVillage(pages,{box,tri,quad,post,roofs,ground,fir}){
-  const {walls,clock,stone,logs,plaster,eagle,face,barrier}=paintings(pages)
+export function alpineVillage(pages,{box,tri,quad,post,roofs,ground,fir},baked){
+  const {walls,clock,stone,logs,plaster,crest,face,barrier}=paintings(pages,baked)
   const lamps=[]
   // Local +X is right when looking at the front door, +Z goes into the house.
   function house(i,side,distance,w,d,h,rise,tile,kind,turn,cross=false,hip=0){
     const p=main[i],c=Math.cos(turn),s=-Math.sin(turn)*side
     const f=(x,y,z)=>position(p,side*(distance+z*c-x*s),y,-side*(x*c+z*s))
     const [front,flank]=walls[kind]
+    // Reuse the painted strip on the exposed fascia. A timber beam takes
+    // its place on the wall behind the awning or balcony.
+    function fascia(row,width,top,bottom,z){
+      const y=h-(row-2)*(h-10)/124
+      quad(f(-w,y+1,-d-1),f(w,y+1,-d-1),f(w,y-24*(h-10)/124,-d-1),f(-w,y-24*(h-10)/124,-d-1),4)
+      quad(f(-width,top,z),f(width,top,z),f(width,bottom,z),f(-width,bottom,z),
+        front,1,0,(row-2)/124,(row+21)/124)
+    }
     const peak=h+rise,roof=roofs.get(tile)
     box(f,0,-94,0,w+2,104,d+2,stone)
     for(const e of [-1,1]){
@@ -248,6 +275,7 @@ export function alpineVillage(pages,{box,tri,quad,post,roofs,ground,fir}){
       const width=kind==='farm'?w*.52:w-6
       const story=h*.54
       box(f,0,story-7,-d-13,width,7,16,4)
+      if(kind!=='farm')fascia(58,width,story+1,story-20,-d-32)
       box(f,0,story+21,-d-28,width,4,3,6)
       const n=Math.floor(width/7)
       for(let j=0;j<=n;j++)box(f,(2*j/n-1)*width,story,-d-28,4,21,2,5)
@@ -269,7 +297,7 @@ export function alpineVillage(pages,{box,tri,quad,post,roofs,ground,fir}){
         box(f,w-12,h*.78-47,-d-46,4,47,21,2)
         for(const s of [-1,1]){
           const sign=(u,y)=>f(w-12+5*s,h*.78-y,-d-46+s*u)
-          quad(sign(-21,4),sign(21,4),sign(21,47),sign(-21,47),eagle)
+          quad(sign(-21,4),sign(21,4),sign(21,47),sign(-21,47),crest)
         }
       }
     }
@@ -282,6 +310,7 @@ export function alpineVillage(pages,{box,tri,quad,post,roofs,ground,fir}){
         quad(f(x,height,-d),f(u,height,-d),f(u,height-12,-d-depth),f(x,height-12,-d-depth),garage?roof:m)
         quad(f(x,height-12,-d-depth),f(u,height-12,-d-depth),f(u,height-20,-d-depth),f(x,height-20,-d-depth),m,.79)
       }
+      if(garage)fascia(12,w,height+5,height-20,-d-depth-1)
       if(garage)for(const e of [-1,1]){
         box(f,e*112,-10,-d-83,4,72,4,0)
         box(f,e*65,-6,-d-76,10,32,9,1)

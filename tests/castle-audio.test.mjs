@@ -6,6 +6,7 @@ import {score,tracks} from '../app/public/castle/music.js'
 import {towerMissiles} from '../app/public/castle/projectiles.js'
 import {attackCue} from '../app/public/castle/combat.js'
 import {castleAudio} from '../app/public/castle/audio.js'
+import {rescueOutcome} from '../app/public/castle/order-feedback.js'
 import {heroes,buildings,defaults,mobs,activeSkills} from '../app/public/castle/rules.js'
 import {deathPicker,deathProfile} from '../app/public/castle/deaths.js'
 import {advanceSwings,Battle} from '../app/games/castle/battle.mjs'
@@ -93,6 +94,23 @@ test('Gegnersterben ohne vorheriges Sichtbild, mit Gruppenlimit und separatem Bo
  assert.equal(cues.length,5)
  assert.match(cues[3][0],/^fall-siege/)
  assert.deepEqual(cues[4],['explode.wav',1])
+})
+test('Eine Rettungsfanfare pro Beteiligtem, bei normaler Rückkehr nur Heilung',async t=>{
+ const cues=[],node=()=>({connect(){},gain:{}})
+ t.mock.method(globalThis,'fetch',async url=>({ok:true,arrayBuffer:()=>url.pathname.split('/').pop()}))
+ const ctx={currentTime:0,createGain:node,createDynamicsCompressor:node,decodeAudioData:id=>id,
+  createBufferSource:()=>({...node(),start(){cues.push(this.buffer)}})}
+ const audio=castleAudio(ctx),field={map:{end:{}},motion:{tracks:new Map()},previousTracks:new Map()}
+ const helper={id:'a',slot:0},fallen={id:'b',slot:1,dead:5,deaths:1}
+ const before={wave:1,team:{hp:3000,heroes:[helper,fallen],buildings:[],fx:[]}}
+ for(const [slot,savedBy] of [[0,0],[1,0],[1,null]]){
+  const team={...before.team,heroes:[helper,{...fallen,dead:0,savedBy}],fx:[{type:'ring',action:'revive'}]}
+  const hero=team.heroes[slot]
+  ctx.currentTime+=3
+  audio.frame(before,{wave:1,team},hero,field,false,rescueOutcome(before.team,team,hero)?.success)
+  await new Promise(resolve=>setImmediate(resolve))
+ }
+ assert.deepEqual(cues,['orescue.wav','orescue.wav','heal.wav'])
 })
 test('Trompeten nur bei Partiestart und neuer Welle, auch bei wechselnder Ansicht',async t=>{
  const cues=[],node=()=>({connect(){},gain:{}})

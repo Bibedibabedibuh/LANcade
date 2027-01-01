@@ -1,7 +1,7 @@
 import {createBotNames} from '../../bot-names.mjs'
 import {Presentation} from '../../presentation.mjs'
 import {match,tick,input,result,awards} from './engine.mjs'
-import {VERSION} from '../../public/vectorfall/rules.js'
+import {VERSION,sectors} from '../../public/vectorfall/rules.js'
 
 const online=c=>c.ws?.readyState===1
 const seat=({id,name,avatar,profileColor})=>({id,name,avatar,profileColor})
@@ -31,7 +31,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     if(closed)return
     const state={phase:status().phase,round,session,hostId:host.id,players:game?.players??lineup(),
       settings,report:show.snapshot(),version:VERSION,previous}
-    if(game)Object.assign(state,{tick:game.t,closing:game.done&&!game.reported?Math.max(0,closingTicks-(closingAt-clock())*.06):undefined,seed:game.seed,duel:game.duel,sudden:game.sudden})
+    if(game)Object.assign(state,{tick:game.t,closing:game.done&&!game.reported?Math.max(0,closingTicks-(closingAt-clock())*.06):undefined,seed:game.seed,cursor:game.cursor,duel:game.duel,sudden:game.sudden})
     if(botsOnly())state.botFinish=game.skipping?'pending':'available'
     const data=JSON.stringify({type:'state',state})
     broadcastView?.(data,!!game?.done&&!frame,()=>data)
@@ -97,11 +97,11 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       return beforeStart?beforeStart(ws,run):run()
     }
     if(m.type==='lobby'&&game?.reported&&!session&&show.done){
-      game=null;show.stop();adjust();return publish()
+      return returnToLobby()
     }
     if(game)return
     if(m.type==='settings'){
-      const allowed={mode:['standard','pure','hard','solo'],sector:[-1,0,1,2],tempo:[85,100,115],protect:[0,15,30],events:[true,false],repeat:[true,false]}
+      const allowed={mode:['standard','pure','hard','solo'],sector:[-1,...sectors.keys()],tempo:[85,100,115],protect:[0,15,30],events:[true,false],repeat:[true,false]}
       for(const [k,values] of Object.entries(allowed))if(values.includes(m[k]))settings[k]=m[k]
       if(settings.mode==='solo'&&(session||clients.size+bots.length>1))settings.mode='standard'
       if(settings.mode!=='solo'||previous==null)settings.repeat=false
@@ -181,7 +181,10 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     for(const c of clients.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
     clients.clear()
   }
-  return {
+  function returnToLobby(){
+    game=null;show.stop();adjust();publish()
+  }
+  return {returnToLobby,
     debugState:()=>game,
     status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
 }

@@ -106,6 +106,7 @@ async function run(){
       if(name==='route.js'&&v==='after')body=body.replace('if(!same){','if(!same){window.jobs.base++;')
       return route.fulfill({contentType:'text/javascript',body})
     })
+    await require('./vectorfall-artwork.cjs')(page)
     await page.goto('http://localhost:4417/')
     const data=await page.evaluate(probe,{versions,visual,starts})
     await page.close()

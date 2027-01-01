@@ -46,6 +46,33 @@ fs.writeFileSync(licences,[fs.readFileSync(assets['public/lizenzen.txt'],'utf8')
   ...notices,
   ...['LICENSE.txt','NOTICE.txt'].map(name=>fs.readFileSync(path.join(desktop,name),'utf8'))].join('\n\n'));
 assets['public/lizenzen.txt']=licences;
+// Existing Windows updaters accept at most 512 MiB after extraction.
+async function encodePublic(){
+  const sharp=require('sharp');
+  const {brotliCompressSync,constants}=require('node:zlib');
+  const codecs={}, generated=[];
+  for(const [key,file] of Object.entries(assets)){
+    if(!key.startsWith('public/') || !/\.(png|js|css|wav|html|ttf)$/.test(key))continue;
+    const png=key.endsWith('.png');
+    const size=fs.statSync(file).size;
+    if(size<(png?80000:1024))continue;
+    const source=fs.readFileSync(file);
+    const bytes=png?await sharp(source).webp({lossless:true,effort:2}).toBuffer():
+      brotliCompressSync(source,{params:{[constants.BROTLI_PARAM_QUALITY]:5}});
+    if(bytes.length>=size)continue;
+    const encoded=path.join(temp,'asset-'+generated.length);
+    fs.writeFileSync(encoded,bytes);
+    generated.push(encoded);
+    assets[key]=encoded;
+    codecs[key.slice(7)]=png?'webp':'br';
+  }
+  const manifest=path.join(temp,'codecs.json');
+  fs.writeFileSync(manifest,JSON.stringify(codecs));
+  assets['codecs.json']=manifest;
+  return [...generated,manifest];
+}
+async function packageDesktop(){
+const generated=await encodePublic();
 const config={main:path.join(__dirname,'main.cjs'),output,disableExperimentalSEAWarning:true,assets};
 const json=path.resolve(temp,'sea.json');
 fs.writeFileSync(json,JSON.stringify(config));
@@ -61,5 +88,8 @@ try {
   fs.unlinkSync(bundle);
   fs.unlinkSync(licences);
   fs.unlinkSync(json);
+  for(const file of generated)fs.unlinkSync(file);
   fs.rmdirSync(temp);
 }
+}
+packageDesktop().catch(error=>{console.error(error);process.exitCode=1});

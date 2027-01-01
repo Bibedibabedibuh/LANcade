@@ -7,11 +7,10 @@
   }
   const buffers=new Map(),lastTake=new Map(),next=new Map(),voices=new Set()
   const rate=24000,tau=2*Math.PI,sin=Math.sin
-  let context,bus,player,track="jazz",muted=false,music=true,inLobby=true
+  let context,bus,player,track='shuffle',muted=false,music=true,inLobby=true
 
-  // Bundled loops and procedural jazz share the same playback lifecycle.
-  const tracks={jazz:{title:'Jazz Lounge',description:'LANcade · 1:41 ↻',create:(ctx,done)=>window.createLobbyJazz(ctx,done)},...window.lobbyTracks}
-  let current,queue=[],jazzMix=false
+  const tracks=window.lobbyTracks
+  let current,queue=[],failures=0
   function nextSong(){
     if(!queue.length){
       queue=Object.keys(tracks)
@@ -31,14 +30,19 @@
     if(!player){
       const shuffle=track==='shuffle'
       current??=shuffle?nextSong():track
-      const done=()=>{
+      const done=(failed=false)=>{
         if(player!==source)return
         player=null
+        // Stop retrying when the whole playlist is unavailable.
+        failures=failed?failures+1:0
+        if(failures>=Object.keys(tracks).length){
+          failures=0
+          return
+        }
         current=nextSong()
         syncMusic()
       }
-      const source=player=tracks[current].create(context,shuffle?done:null,jazzMix)
-      if(current==='jazz')window.dispatchEvent(new CustomEvent('lobbytrack',{detail:{id:current,state:'playing'}}))
+      const source=player=tracks[current].create(context,shuffle?done:null)
     }
     player.play()
   }
@@ -253,19 +257,13 @@
   window.BrawlAudio={unlock,play,mute,
     tracks,
     get current(){return current},
-    setTrack(id,mix=false){
-      if(id!=='shuffle'&&!Object.hasOwn(tracks,id))return
-      if(id===track&&(jazzMix===mix||current==='jazz')){
-        jazzMix=mix
-        return
-      }
-      if(id!==track){
-        current=null
-        queue=[]
-      }
-      jazzMix=mix
+    setTrack(id){
+      if(id===track||(id!=='shuffle'&&!Object.hasOwn(tracks,id)))return
       player?.stop()
       player=null
+      current=null
+      queue=[]
+      failures=0
       track=id
       syncMusic()
     },

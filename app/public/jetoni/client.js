@@ -301,6 +301,12 @@ function sync(d){
   else if(finalView&&!finalView.root.hidden){finalView.stop();stopVictory();closeDialog()}
   syncFinalPush(old,d);
   if(d.watch){
+    if(mode==='lobby'){
+      if(shown!=='lobby')showLobby()
+      else if($('waiting'))renderWaiting(d.players)
+      return
+    }
+    if(shown==='lobby')closeDialog()
     syncShop(d)
     if(!d.lastPush){
       $('dropText').textContent='Live'

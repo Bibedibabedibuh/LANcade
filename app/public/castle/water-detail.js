@@ -30,9 +30,10 @@ export function openWater(map){
    c.fillStyle='#82d5ee'
    for(let j=Math.max(0,Math.floor(v.top/32));j<last;j++)for(const p of rows[j]){
     if(p.x<v.left-16||p.x>v.left+v.w+16)continue
-    const a=p.phase+time*1.74+p.y*.014
+    const flow=time*(.92+.48*Math.sin(p.y*.067)+.23*Math.cos(p.x*.024))
+   const a=p.phase+flow*1.74+p.y*.014
     const pulse=.5+.5*Math.sin(a)
-    const x=p.x+Math.round(Math.cos(a*.94)*4),y=p.y+Math.round(Math.cos(p.phase*2)*10)
+    const x=p.x+Math.round(9*Math.sin(flow+p.phase)+3*Math.cos(a*.94)),y=p.y+Math.round(Math.cos(p.phase*2)*10)
     c.globalAlpha=.07+.25*pulse*pulse
     c.fillRect(x-6,y,7+Math.round(pulse*8),1)
     c.fillRect(x-8,y+1,4,1)

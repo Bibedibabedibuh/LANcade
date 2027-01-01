@@ -190,9 +190,12 @@ test('cavities exclude sideways access and Lückenbüßer preserves solid floors
   b.inventory[0]='Lückenbüßer'
   m.input(p,'slot1')
   assert.equal(b.grid[182],13)
+  assert.deepEqual(b.view().filled,[182])
   assert.equal(b.destroyed,0)
   assert.equal(b.grid[172],CORE|3)
   assert.equal(b.grid[192],FLOOR)
+  b.tick(720,720)
+  assert.equal(b.view().filled,undefined)
 })
 test('Schwerkraft continues after placement, Zeitlupe halves fall speed, blackout hides preview only',()=>{
   const m=room(),[p,q]=m.players,b=p.board
@@ -292,12 +295,14 @@ test('chaos events change the drawn pieces, gravity, cores and scoring, then exp
   for(const p of m.players)p.board.grid[100]=2
   m.elapsed=29960;m.step(40)
   assert.ok(m.players.every(p=>p.board.grid[190]===2))
+  assert.ok(m.players.every(p=>!p.board.anim.magnet),'quake has its own effect')
 })
 test('Blitzduell pays all simultaneous winners once and ignores old lines',()=>{
   const m=storm('Blitzduell'),[p,q,r]=m.players
   p.board.lines+=4;q.board.lines+=4;r.board.lines+=3
   m.step(40);r.board.lines++;m.step(40)
   assert.deepEqual(m.players.map(p=>p.board.score),[1000,1000,0])
+  assert.deepEqual(m.view().players.map(p=>p.duelLines),[4,4,3])
   assert.ok(m.view().chaos.result.includes(q.name))
 })
 test('repeat hits extend protection, control effects share lockout and rejected extras stay in hand',()=>{

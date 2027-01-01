@@ -16,8 +16,8 @@ const tiles=new Map()
 export function artifactTile(i){
  if(tiles.has(i))return tiles.get(i)
  const cv=document.createElement('canvas')
- cv.width=22;cv.height=18
- const c=cv.getContext('2d')
+ cv.width=44;cv.height=36
+ const c=cv.getContext('2d');c.scale(2,2)
  const fill=(color,x,y,w=1,h=1)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
  const palette={g:'#ffbd39',b:'#a15022','#':'#fffbcc',x:'#78202b','+':jewels[i]}
  fill('#a8571e',0,0,22,18);fill('#ffe081',0,0,21,17);fill('#150c15',1,1,20,16)
@@ -28,6 +28,7 @@ export function artifactTile(i){
   const x=k+5,y=j+Math.floor((18-mask.length)/2)
   fill('#040006',x+1,y+1)
   fill(palette[s],x,y)
+  if(s==='+')fill('#fffac659',x,y,.5,.5)
   if(s!=='#')fill('rgba(23,0,20,'+Math.max(0,(k+j-7)*.034)+')',x,y)
  }
  tiles.set(i,cv)

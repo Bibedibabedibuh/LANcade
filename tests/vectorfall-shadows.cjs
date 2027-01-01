@@ -241,6 +241,7 @@ async function run(){
         if(file.endsWith('/scene.js'))body=instrument(body,variant)
         return route.fulfill({body,contentType:'text/javascript'})
       })
+      await require('./vectorfall-artwork.cjs')(page)
       await page.goto('http://localhost:4417/')
       const result=await page.evaluate(replay,{variant,dusk})
       assert.deepEqual(errors,[])

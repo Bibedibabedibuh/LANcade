@@ -7,7 +7,7 @@ import { makeRace, advance, ride, rival } from '../app/games/galopp/race.mjs';
 import { raceClock } from '../app/games/galopp/bots.mjs';
 import { PartySeries } from '../app/series.mjs';
 import { raceCommentary } from '../app/public/galopp/commentary.js';
-import { courses } from '../app/public/galopp/courses.js';
+import { courses, getCourse, restoredCourse } from '../app/public/galopp/courses.js';
 import { jump as windowMs, jumpGrade, jumpPosition, jumpStops } from '../app/public/galopp/jump.js';
 import { raceAwards } from '../app/games/galopp/awards.mjs';
 import { timingStats } from '../app/public/galopp/practice.js';
@@ -79,8 +79,31 @@ test('one chance to parry on the indicated side, reflect or absorb with turbo',(
   }
 })
 
-test('all eight courses leave time for takeoff and a playable ten-hit finale',()=>{
-  assert.equal(courses.length,8)
+test('four distinct courses combine sprint, jumping, endurance duels and the standard derby',()=>{
+  assert.deepEqual(courses.map(c=>[c.id,c.length,60000/c.interval,c.hurdles.length]),[
+    ['classic',1600,120,8],['quick',600,150,2],['rails',1600,125,14],['long',2400,100,9]
+  ])
+  for(const [old,id] of Object.entries({hell:'quick',photo:'quick',night:'rails',party:'long'})){
+    assert.equal(getCourse(old),undefined)
+    assert.equal(restoredCourse(old),id)
+  }
+  for(const {id,interval} of courses){
+    const race=makeRace([user('a'),user('b')],0,true,id),[a,b]=race.players
+    assert.equal(race.reach,id==='long'?30:18)
+    if(id==='quick')assert.deepEqual(a.beats.map(t=>t/interval),[1,2,3,4,5,6,7,10,11,14,15,16,17])
+    if(id==='rails')assert.ok(race.hurdles.every((m,i)=>m===470+i*70))
+    for(const beat of a.beats.slice(0,8)){
+      at(race,beat)
+      ride(race,a.id,hit)
+    }
+    assert.equal(a.strikes,id==='long'?2:1)
+    a.distance=b.distance+70
+    at(race,a.beats[8])
+    assert.equal(b.wind,id==='quick'?52.5:35)
+  }
+})
+
+test('all four courses leave time for takeoff and a playable ten-hit finale',()=>{
   for(const course of courses)for(const mode of ['idle','hits','boost','late']){
     const race=makeRace([user('a')],0,true,course.id),p=race.players[0]
     for(let t=0;t<=race.endAt;t+=20){

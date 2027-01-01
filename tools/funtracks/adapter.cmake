@@ -33,6 +33,20 @@ target_sources(fun_tracks_recomp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/bridge.c")
 # Both track-segment paths and the clock use the requested finish lap.
 # Keep the original three-entry lap history bounded. LANcade stores all splits.
 adapt(fun_tracks_recomp game/simulation/update_car_race_state.c
+    # Alpine supplies terrain samples only. Rejoin the original reduction,
+    # surface lookup, grip, grade and suspension limits for every half-step.
+    "slot_reset_value = -1;"
+    "extern int lc_alpine; if(lc_alpine){
+        extern void lc_alpine_contacts(int,double *);
+        lc_alpine_contacts(car_index,vector_values);
+        memset(contact_copies,0,sizeof(contact_copies));
+        for(int w=0;w<4;w++)contact_copies[w].surface_code=FT_CAR_STATE_MOTION_RACE_CAR_AT_OFFSET(car_offset)->wheel_surface_codes[w];
+        projection_slot=vector_values;
+        local_2c=4;
+        goto bloc15_reduction_loop;
+    }
+    slot_reset_value = -1;"
+    "after_field_554_transition:" "after_field_554_transition: {extern int lc_alpine; if(lc_alpine)return;}"
     "if (contact_flag_1c <= 0)" "extern int lc_harvester_contact(int); if(!contact_flag_1c && lc_harvester_contact(car_index))contact_flag_1c=1; if (contact_flag_1c <= 0)"
     "->laps_completed++;" "->laps_completed++; extern int lc_laps;"
     "->laps_completed >= 3" "->laps_completed >= lc_laps"
@@ -43,7 +57,22 @@ adapt(fun_tracks_recomp game/simulation/change_car_mesh_for_state.c
 adapt(fun_tracks_recomp game/application/update_race_participant_rankings.c
     "void ft_app_update_eligible_car_race_times(void)" "extern int lc_laps; void ft_app_update_eligible_car_race_times(void)"
     ".laps_completed < 3" ".laps_completed < lc_laps")
+# The private worker never paints a native HUD, loading screen or texture.
+# Keep the normal entry points for the local reference renderer.
 adapt(fun_tracks_recomp game/application/race_loading.c
+    "void ft_app_update_loading_progress(int32_t scale)\n{"
+    "void ft_app_update_loading_progress(int32_t scale)\n{ extern int lc_active(void); if(lc_active())return;"
+    "    sprintf(\n        path,\n        FT_LEVEL_COL_FORMAT,"
+    "    extern int lc_active(void);
+    if(lc_active()){
+        FT_LEVEL_COLOR_FILE_BUFFER=ft_platform_allocate_named_memory_arena_block(FT_MAIN_MEMORY_ARENA,776);
+        memset(FT_LEVEL_COLOR_FILE_BUFFER,0,776);
+        FT_RENDERER_STATE=FT_RENDER_DATA=FT_LEVEL_SHADOW_DATA=FT_COLOR_LOOKUP_TABLE;
+        goto lc_objects;
+    }
+    sprintf(\n        path,\n        FT_LEVEL_COL_FORMAT,"
+    "ft_app_update_loading_progress(5);" "lc_objects: ft_app_update_loading_progress(5);"
+    "if (ft_race_load_profile()->loads_interface)" "extern int lc_active(void); if (!lc_active() && ft_race_load_profile()->loads_interface)"
     "FT_RACE_PARTICIPANT_STORAGE_SIZE = 836" "FT_RACE_PARTICIPANT_STORAGE_SIZE = 12 * 76"
     "FT_RACE_PARTICIPANT_RECORDS + 176" "FT_RACE_PARTICIPANT_RECORDS + sizeof(FT_RACE_PARTICIPANT_RECORDS)"
     "if (ft_race_load_profile()->configure_settings != NULL) {"
@@ -80,13 +109,27 @@ adapt(fun_tracks_recomp game/simulation/integrate_active_car_dynamics.c
 # Observe impacts before the simulation clears its transient contact flags.
 adapt(fun_tracks_recomp game/application/update_race_cars.c
     "void ft_app_update_race_cars(double delta)" "extern int lc_alpine; void ft_app_update_race_cars(double delta)"
-    "ft_sim_update_car_race_state(car_index);" "if(!lc_alpine)ft_sim_update_car_race_state(car_index);"
-    "ft_app_emit_car_recovery_sound_and_particles(car_index);" "if(!lc_alpine)ft_app_emit_car_recovery_sound_and_particles(car_index);"
+    "while (g_race_car_update_accumulator > 0.5) {"
+    "while (g_race_car_update_accumulator > 0.5) { if(lc_alpine){extern void lc_alpine_probe(void);lc_alpine_probe();}"
+    "ft_app_emit_car_recovery_sound_and_particles(car_index);"
+    "extern int lc_scripted_height(int); if(!lc_alpine||!lc_scripted_height(car_index))ft_app_emit_car_recovery_sound_and_particles(car_index);"
     "ft_app_update_race_participant_rankings();" "if(!lc_alpine)ft_app_update_race_participant_rankings();"
     "if (fabs(car->position_x - other_car->position_x) < 25.0" "if (!lc_alpine && fabs(car->position_x - other_car->position_x) < 25.0"
-    "if (car->has_wall_contact == 1)" "if (lc_alpine) { extern void lc_alpine_barrier(int); lc_alpine_barrier(car_index); } else if (car->has_wall_contact == 1)"
+    # Only the source of the edges changes. Keep the original wheel-contact
+    # gate, impulse, impact threshold and clearing of the per-step flag.
+    "if (car->has_wall_contact == 1) {"
+    "if (car->has_wall_contact == 1) { if(lc_alpine)transient_value=car->nearby_border_edge_count; else"
     "if (fabs(CAR_AT(car_offset)->position_x -" "extern int lc_out(int); if (!lc_out(car_index) && !lc_out(other_index) && fabs(CAR_AT(car_offset)->position_x -"
-    "body->impact_speed = 0.0;" "extern void lc_impact(int); if(body->impact_speed > 5.0)lc_impact(car_index); body->impact_speed = 0.0;")
+    "body->impact_speed = 0.0;" "extern void lc_impact(int); if(lc_alpine||body->impact_speed > 5.0)lc_impact(car_index); body->impact_speed = 0.0;")
+# Keep the vertical integrator, including touchdown and rebound. Alpine's
+# drop zones and recovery are handled by the host, not donor level events.
+adapt(fun_tracks_recomp game/application/emit_car_recovery_sound_and_particles.c
+    "->landing_frames = 1;" "->landing_frames = 1; extern int lc_alpine; if(lc_alpine)goto cleanup;")
+# Use the pass tangent instead of the donor level's cross-section. There
+# are no authored camera height hints on the procedural course.
+adapt(fun_tracks_recomp game/simulation/update_car_physics_state.c
+    "if (car->track_segment_kind != 3)" "extern int lc_alpine; extern double lc_camera_heading(int); if(lc_alpine)value=lc_camera_heading(g_app_active_race_participant_index); else if (car->track_segment_kind != 3)"
+    "table_value = (int32_t)g_world_object_component_table" "table_value = lc_alpine ? 0 : (int32_t)g_world_object_component_table")
 adapt(fun_tracks_recomp game/simulation/update_collision_object.c
     "if (fabs(((FtSimCar *)(FT_UPDATE_COLLISION_OBJECT_CARS + car_offset))->position_y -"
     "extern int lc_out(int); if (!lc_out(car_index) && fabs(((FtSimCar *)(FT_UPDATE_COLLISION_OBJECT_CARS + car_offset))->position_y -")
@@ -132,11 +175,29 @@ foreach(ext h c)
 endforeach()
 adapt(fun_tracks_recomp game/application/race_session.h
     "key_stack[8]" "key_stack[12]" "index_stack[8]" "index_stack[12]" "group_value_stack[8]" "group_value_stack[12]")
+adapt(fun_tracks_recomp game/application/session_asset_loading.c
+    "FtTextureLoadWorkspace workspace;"
+    "extern int lc_active(void); extern void lc_texture_slots(void);
+    if(lc_active()){lc_texture_slots();return;}
+    FtTextureLoadWorkspace workspace;")
+adapt(fun_tracks_recomp game/application/race_render_and_audio_setup.c
+    "engine_info = ft_file_load_file_into_tracked_allocation(sound_path);"
+    "extern int lc_active(void); if(!lc_active()){
+    engine_info = ft_file_load_file_into_tracked_allocation(sound_path);"
+    "ft_platform_release_tracked_allocation(0, engine_info);" "ft_platform_release_tracked_allocation(0, engine_info);}")
 adapt(fun_tracks_recomp game/simulation/race_world_initialization.c
+    "if (g_race_network_mode != 2) {\n        ft_render_configure_software_render_target"
+    "extern int lc_active(void); if (!lc_active() && g_race_network_mode != 2) {\n        ft_render_configure_software_render_target"
     "g_sim_car_name_sprites[8]" "g_sim_car_name_sprites[12]")
 adapt(fun_tracks_recomp game/application/game_lifecycle_graphics.h
     "g_race_participant_start_order[8]" "g_race_participant_start_order[12]")
 adapt(fun_tracks_recomp game/application/game_lifecycle_graphics.c
+    "file_handle = ft_fs_open_read(\"LEVELS\\\\JAPAN\\\\JAPAN.COL\");"
+    "extern int lc_active(void); if(!lc_active()){file_handle = ft_fs_open_read(\"LEVELS\\\\JAPAN\\\\JAPAN.COL\");"
+    "ft_fs_close(file_handle);\n\n    g_frame_buffer =" "ft_fs_close(file_handle);}\n\n    g_frame_buffer ="
+    "ft_app_load_system_graphics_and_fonts();" "if(!lc_active()){ft_app_load_system_graphics_and_fonts();"
+    "make_preparing_3d_label();" "make_preparing_3d_label();}"
+    "ft_render_upload_graphics_palette(g_app_system_color_data + 8);" "if(!lc_active())ft_render_upload_graphics_palette(g_app_system_color_data + 8);"
     "g_race_participant_start_order[8]" "g_race_participant_start_order[12]"
     "ft_app_finalize_game_initialization();" "ft_app_finalize_game_initialization(); extern int lc_active(void); if(lc_active()){g_game_lifecycle_state=0;g_game_race_loading_step=1;}"
     "if (g_game_paused == 0)\n                ft_gfx_present_frame();" "extern int lc_active(void); if (!lc_active() && g_game_paused == 0) ft_gfx_present_frame();")

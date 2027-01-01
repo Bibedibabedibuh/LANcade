@@ -50,7 +50,7 @@ function statsTable(rows,battle,you,awards){
 }
 
 
-export function createReport({host,send,icons,titles,note}){
+export function createReport({host,send,icons,titles,note,createScore}){
   const view=ceremony('Panel Panic')
   function update(state,you,received){
     const {players,mode,session,report,elapsed}=state
@@ -59,7 +59,7 @@ export function createReport({host,send,icons,titles,note}){
     const unit=achievementPoints(elapsed/1000)
     const displayed=battle?awards.map(a=>a.points&&players.some(p=>p.id===a.id&&p.eliminated!=null)?
       {...a,displayBonus:timeBonus(SURVIVAL_BONUS)}:a):awards
-    view.update({host:host(),session,send,awards:displayed,count:players.length,
+    view.update({host:host(),session,send,awards:displayed,count:players.length,createScore,
       timing:{...report,elapsed:report.elapsed+performance.now()-received},
       meta:shortFinale(state)||titles[mode]+' · '+Math.floor(Math.max(0,elapsed)/60000)+':'+String(Math.floor(Math.max(0,elapsed)/1000)%60).padStart(2,'0'),
       canAdvance:players.some(p=>p.id===you&&!p.quit),again:host()&&(()=>send('reset')),againToLobby:true,

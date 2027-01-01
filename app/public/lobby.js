@@ -14,7 +14,7 @@ titles.kart95='Super Kart ’95'
 genres.kart95='Kartrennen'
 genres.jumpprix='Jump & Run'
 titles.rohrkrepierer='Tank Tantrum'
-genres.rohrkrepierer='Echtzeit-Artillerie'
+genres.rohrkrepierer='Panzerartillerie'
 titles.rtminigolf='Minigolf Mayhem'
 genres.rtminigolf='Echtzeit-Minigolf'
 titles.tauziehen='Gib ihm Tauziehen'
@@ -52,7 +52,7 @@ function requested(){
   history.replaceState(null,'','/')
   return null
 }
-let pending=requested(), game='', me, state, socket, reconnect, wait=400, avatar, toastTimer, lastPong
+let pending=requested(), game='', me, state, socket, reconnect, wait=400, toastTimer, lastPong
 let up=false, lastPeople='', pageHidden=false
 let watching=false
 const svg=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -165,6 +165,17 @@ const party=window.PARTY={
   },
   isPlayerName(name){return playerNames.has(name)},
   portrait,gameSocket,playerInk,
+  // Canvas games use the same local image as the roster. A profile change
+  // replaces the appearance, so no frame can keep drawing an old avatar.
+  playerPortrait(id){
+    const look=appearances.get(id)
+    if(!look?.avatarUrl)return
+    if(!look.image){
+      look.image=new Image()
+      look.image.src=look.avatarUrl
+    }
+    if(look.image.complete&&look.image.naturalWidth)return look.image
+  },
   playerColor(id){return appearances.get(id)?.profileColor},
   tintName(node,id){return tintPlayer(node,party.playerColor(id))},
   openKeys(command){
@@ -183,7 +194,12 @@ const party=window.PARTY={
     const series=state?.series
     if(series?.phase!=='result'||series.list[series.round]!==game||!series.roundResult)return
     return {result:watching?null:series.roundResult.find(row=>row.id===me?.id),
-      next:titles[series.list[series.round+1]]}
+      next:titles[series.list[series.round+1]],canContinue:!!me?.host&&!watching&&series.canSettle}
+  },
+  continueRound(){
+    if(!party.roundResult?.canContinue||socket?.readyState!==1)return false
+    send({type:'series',action:'settle',key:state.series.key})
+    return true
   },
   get name(){return me?.name},get host(){return game?!!me&&!watching&&state?.active[game]?.leaderId===me.id:me?.host},
   get url(){
@@ -214,33 +230,50 @@ const inviteUI=window.createInvites({send,openGame,copy,titles,show})
 const adminDebug=window.createAdminDebug({send,show,titles})
 const chat=window.createLobbyChat({send,connected:()=>socket?.readyState===1,player:id=>state?.users.find(p=>p.id===id)})
 
-function iconPicker(i){
-  if(!me.profileColor&&$('#guestColor').value===swatches[avatar]?.[1])$('#guestColor').value=swatches[i][1]
-  avatar=i
-  Array.from($('#avatars').children).forEach((el,k)=>el.setAttribute('aria-pressed',String(i===k)))
+const guestPicker=createGuestPicker()
+const guestProfileKey='lancade.guestProfile.v1'
+let guestSubmission
+function savedGuest(){
+  try{
+    const p=JSON.parse(localStorage.getItem(guestProfileKey))
+    if(typeof p?.name!=='string'||!p.name.trim()||[...p.name].length>14)return
+    if(typeof p.color!=='string'||!/^#[0-9a-f]{6}$/i.test(p.color))return
+    const avatarUrl=typeof p.motif==='string'&&/^[a-z0-9-]+\.png$/.test(p.motif)?'/avatars/'+p.motif:''
+    return {name:p.name,profileColor:p.color,avatarUrl}
+  }catch{} // Storage may be disabled or contain an unreadable entry.
 }
-for(const [i,[name]] of swatches.entries()){
-  const b=document.createElement('button');b.type='button';b.title=name;b.setAttribute('aria-label',name)
-  b.append(avatarSprite(i));b.onclick=()=>iconPicker(i);$('#avatars').append(b)
+function rememberGuest(player){
+  // Only persist a confirmed edit from this window, never a login or reconnect.
+  if(!guestSubmission)return
+  const {connection,motif,color}=guestSubmission
+  guestSubmission=null
+  if(connection!==socket||player.linked||!player.name||player.profileColor!==color)return
+  if((player.avatarUrl||'')!==(motif?'/avatars/'+motif:''))return
+  try{localStorage.setItem(guestProfileKey,JSON.stringify({name:player.name,motif,color}))}catch{}
 }
 function editName(){
   if(me.linked)return dashboardUI.open('account')
   for(const node of document.querySelectorAll('#dashboardOpen,#who .accountLinks,#who .accountHint,#who .guestDivider'))node.hidden=!!me.playOnly
-  $('#nick').value=me.name
+  const fresh=!me.name||(me.host&&me.name==='Host'&&!me.profileColor)
+  const profile=(fresh&&savedGuest())||me
+  $('#nick').value=profile.name
   $('#whoTitle').textContent=me.playOnly?'Gastprofil':me.name&&me.name!=='Host'?'Dein Konto':'Anmelden'
   $('#intro').textContent=!me.name&&titles[pending]?'DIREKT ZU '+titles[pending].toUpperCase():'LANCADE'
   $('#saveName').textContent=me.name?'Gastprofil speichern':'Als Gast spielen'
   $('#cancelName').hidden=!me.name
   $('#hostSettings').hidden=!me.host
   $('#nameError').textContent=me.nameConflict?'Dein bisheriger Name ist inzwischen vergeben. Bitte wähle einen neuen.':''
-  $('#guestColor').value=me.profileColor||swatches[me.avatar][1]
-  iconPicker(me.avatar);show('who')
+  $('#guestColor').value=profile.profileColor||swatches[me.avatar][0]
+  show('who')
+  guestPicker.open(profile.avatarUrl)
   $(me.playOnly?'#nick':'#dashboardOpen').focus()
 }
 $('#nameForm').onsubmit=e=>{
   e.preventDefault()
   if(!up){$('#nameError').textContent='Warte auf den Party-Server …';return}
-  send({type:'name',name:$('#nick').value,avatar,color:$('#guestColor').value})
+  const motif=guestPicker.value,color=$('#guestColor').value
+  guestSubmission={connection:socket,motif,color}
+  send({type:'name',name:$('#nick').value,motif,color})
 }
 $('#who').oncancel=e=>{if(!me?.name)e.preventDefault()}
 $('#profile').onclick=$('#gameProfile').onclick=editName
@@ -537,6 +570,7 @@ function gameSocket(source){
   ws.addEventListener('close',({code})=>{
     if(!current())return
     view.received=false
+    $('#backToRoom').hidden=true
     adminDebug.update(game,false,!!state.active[game]?.debug)
     if(code===4002){
       view.displaced=true
@@ -561,6 +595,7 @@ function renderAudience(){
     watching=true
     history.replaceState(null,'',gameUrl())
   }
+  $('#backToRoom').hidden=!returnKey()
   const btn=$('#audience')
   btn.hidden=!watching&&!keys.length
   btn.classList.toggle('watching',watching)
@@ -650,7 +685,7 @@ function renderReadiness(){
     }
   }
   readyPart('readyStatus').title=names.textContent
-  label(button,mine.ready?'Bereit':'Nicht bereit')
+  label(button,mine.ready?'Bereit':'Bereit?')
   button.setAttribute('aria-pressed',String(mine.ready))
   button.title=mine.ready?'Bereit zurücknehmen':'Ich bin bereit'
 }
@@ -741,15 +776,34 @@ function leaveShortcut(e){
   back()
 }
 window.addEventListener('keydown',leaveShortcut,true)
+function returnKey(){
+  if(up&&game&&party.host&&!state.series&&roomView?.received&&!roomView.displaced)
+    return state.active[game]?.returnKey
+}
+function releaseGamePointer(view){
+  const doc=view?.frame.contentDocument
+  if(doc?.pointerLockElement)doc.exitPointerLock()
+  if(doc?.fullscreenElement)doc.exitFullscreen().catch(()=>{})
+}
+function backToRoom(){
+  const key=returnKey(),view=roomView
+  if(!key)return
+  releaseGamePointer(view)
+  const accept=()=>{
+    if(view===roomView&&key===returnKey())send({type:'backToRoom',game,key})
+  }
+  if(state.active[game].phase==='finished')return accept()
+  confirmChoice('Zurück zur Spiellobby?',
+    'Die laufende Runde wird für alle abgebrochen und nicht gewertet. Ihr bleibt im selben Spielraum.',
+    'Zur Spiellobby',accept)
+}
 function back(){
   if(!game)return
   if(roomView?.displaced)return exit(false)
   const room=state?.active[game]
   if(room?.phase!=='running')return exit()
   const view=roomView
-  const doc=view?.frame.contentDocument
-  if(doc?.pointerLockElement)doc.exitPointerLock()
-  if(doc?.fullscreenElement)doc.exitFullscreen().catch(()=>{})
+  releaseGamePointer(view)
   const info=watching?'Du beendest das Zuschauen. Die Runde läuft für die anderen weiter.':
     'Du gibst deinen Platz für diese Runde auf. Die anderen spielen weiter. Wenn du als Letzter gehst, endet die Runde.'+
     (state.series?' Du erhältst für diese Runde keine Session-Punkte.':'')
@@ -881,6 +935,7 @@ $('#hosting').onclick=()=>{
 }
 $('#back').title='Zur Party-Lobby (F8)'
 $('#back').onclick=back
+$('#backToRoom').onclick=backToRoom
 $('#lobbyKeys').onclick=()=>party.keys.open('lobby')
 $('#gameKeys').onclick=()=>party.keys.open(game)
 $('#max').hidden=!document.fullscreenEnabled
@@ -965,6 +1020,7 @@ function connect(){
     }else if(m.type==='brawl'){
       brawler.frame(m)
     }else if(m.type==='me'){
+      rememberGuest(m)
       me=m
       LANcadeRetro.profile(party.preferenceProfile)
       chat.identify(me,party.preferenceProfile)
@@ -1028,6 +1084,7 @@ function connect(){
       if(!game&&requested()===m.game)history.replaceState(null,'','/')
       toast(titles[m.game]+' · '+m.message)
     }else if(m.type==='error'){
+      guestSubmission=null
       if($('#who').open)$('#nameError').textContent=m.message
       else toast(m.message)
     }else if(m.type==='enter'&&opening?.id===m.game&&opening.request===m.request)enter(m.game,m.watch)
@@ -1044,6 +1101,7 @@ function connect(){
     brawler.stop()
     if(e.code===4003){location.reload();return}
     up=false;$('#offline').hidden=false
+    $('#backToRoom').hidden=true
     if(me)renderPings({})
     renderServer()
     $('#status span').textContent='Verbinde …'

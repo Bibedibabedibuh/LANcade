@@ -261,10 +261,7 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
       announce();
       broadcast({ type: "state", state });
     } else if (data.type === "lobby") {
-      podium.stop();
-      state = null;
-      admit();
-      announce();
+      return returnToLobby()
     }
   }
   function watch(ws,user) {
@@ -382,7 +379,13 @@ export function createGame({broadcastView,beforeStart,onStart, host, session = f
     announce();
     if(fighter&&!running())broadcast({type:'state',state:{...state,report:podium.snapshot()}});
   }
-  return {
+  function returnToLobby(){
+    podium.stop();
+    state = null;
+    admit();
+    announce();
+  }
+  return {returnToLobby,
     debugState:()=>state,
     presentationDone:podium.finished, watch, connect, status, leave, close, updateUser };
 }

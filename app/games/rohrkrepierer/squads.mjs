@@ -7,7 +7,7 @@ export function deploy(g,b){
     const u=x+(i-2)*13
     return {x:u,y:height(g,u),ammo:3,ready:g.tick+22+i*5,moving:false}
   })
-  g.squads.push({id:b.id,owner:b.owner,units,end:g.tick+18*HZ,dir:Math.sign(b.vx)||1})
+  g.squads.push({id:b.id,owner:b.owner,units,end:g.tick+(g.turn?5:18)*HZ,dir:Math.sign(b.vx)||1})
 }
 
 function visible(g,u,p){

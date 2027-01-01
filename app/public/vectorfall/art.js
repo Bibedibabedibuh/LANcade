@@ -1,6 +1,7 @@
 import * as T from '../triggerfriends/three.module.min.js'
 import {trim,trimUV,paintTrims} from './trim.js'
 import {finish} from './materials.js'
+import {skyline as landscapeSky} from './skylines.js'
 import {mix} from './rules.js'
 export const liveries=['#ed3824','#00a6c8','#f39d15','#51bf97','#5666ce','#f46283','#f4bd00','#3687ae','#fa712f','#72b734','#7355bf','#b72d43']
 export const number=i=>String(i+1).padStart(2,'0')
@@ -16,7 +17,7 @@ export function paint(draw,w=128,h=128){
 }
 
 // 8 by 8 padded cells. Road, architecture, craft and route signs share one sampler.
-export const tile={plain:0,deck:1,steelDeck:2,ceramicDeck:3,grid:4,curb:5,rail:6,check:7,
+export const tile={plain:0,deck:1,steelDeck:2,ceramicDeck:3,grid:4,curb:5,check:7,
   metal:8,bulkhead:9,office:10,factory:11,heat:12,reactor:13,vents:14,glass:15,
   kest:16,volta:17,iron:18,vf:19,jump:20,duck:21,stop:22,fork:23,
   spire:27,tube:28,jacket:29,stripe:30,grate:31,number:32,
@@ -359,6 +360,7 @@ export function atlas(){
       for(const y of [0,1])c.drawImage(c.canvas,tx,ty+4+y*119,128,1,tx,ty+y*124,128,4)
     }
     paintTrims(c)
+    terrainTiles(c)
     // A restrained 5-bit palette. Bake the pattern into the materials only.
     // The HUD and the route signs remain at full colour.
     const texture=c.getImageData(0,0,1024,256),data=texture.data
@@ -369,6 +371,49 @@ export function atlas(){
     }
     c.putImageData(texture,0,0)
   },1024,1024)
+}
+// The old single rail tile is unused since the switch to trim sheets.
+// Four 56px squares with separate mip gutters keep the atlas at 1024².
+export const natural={ice:71,rock:72,leaf:73,water:74,palm:75,vine:76,moss:77,roots:78,manta:79,reef:80}
+const naturalUV=Array.from({length:4},(_,i)=>{
+  const u=(772.5+64*(i%2))/1024,v=(964.5-64*(i>>1))/1024,s=55/1024
+  return [u,v,u+s,v,u+s,v+s,u,v+s]
+})
+function terrainTiles(c){
+  let seed=0
+  const rand=()=>mix(8845,seed++)/4294967296
+  for(let i=0;i<4;i++){
+    const x=768+64*(i%2),y=64*(i>>1)
+    c.save();c.translate(x,y);c.beginPath();c.rect(0,0,64,64);c.clip()
+    c.fillStyle=['#a6d9fc','#ecbfad','#688352','#abdfec'][i];c.fillRect(0,0,64,64)
+    for(let n=0;n<240;n++){
+      const u=rand()*64,v=rand()*64,len=2+rand()*22
+      c.fillStyle=rand()<.48?'#14244429':'#ffffe433'
+      c.beginPath();c.moveTo(u,v)
+      if(i===2){
+        c.fillStyle=['#bac75d','#58833c','#374f2d','#8fb941','#bacf85','#31562c'][n%6]
+        c.lineTo(u+3,v-3);c.lineTo(u+len*.49,v-3);c.lineTo(u+5,v)
+      }else if(i===1){
+        c.lineTo(u+len,v-1);c.lineTo(u+len*.69,v+rand()*3);c.lineTo(u-13,v+1)
+      }else{
+        const lean=i===0?len*.19:0
+        c.lineTo(u+lean,v-len);c.lineTo(u+rand()*3,v+len*.45)
+      }
+      c.fill()
+    }
+    for(let k=0;k<8;k++){
+      c.beginPath();c.moveTo(rand()*64,0)
+      let a=rand()*64
+      for(let j=0;j<=8;j++){
+        if(i===0)a+=rand()*8-4
+        if(i===1)c.lineTo(j*8,a+Math.cos(j*2.7+k))
+        else c.lineTo(a+Math.sin(j+k)*(i===3?.6:3),8*j)
+      }
+      c.strokeStyle=k%2?'#ffffff7c':'#152b4c42'
+      if(i!==2)c.stroke()
+    }
+    c.restore()
+  }
 }
 // Layered, wind-sheared plumes painted once. The silhouette is attached to
 // its stack in the panorama, well beyond the last playable track section.
@@ -465,6 +510,12 @@ function vista(c,w,sector){
 }
 // Paint a distant mountain range and industrial horizon once per sector.
 export function panorama(sector){
+  if(sector>=3){
+    const sky=paint(c=>{c.scale(1.25,1);landscapeSky(c,sector)},1280,512)
+    sky.magFilter=sky.minFilter=T.LinearFilter
+    sky.generateMipmaps=false
+    return sky
+  }
   return paint((c,w,h)=>{
     const colors=[
       ['#182f53','#517799','#d0e0e6','#597992','#3e586c','#203343'],
@@ -559,7 +610,8 @@ export class Panels{
   quad(a,b,c,d,col,cell=0,light=1,fade=1){
     const i=this.count++
     if(i>=this.max)throw Error('VECTOR FALL panel budget')
-    if(cell>=trim.rail)this.uv.set(trimUV(cell),i*8)
+    if(cell>=natural.ice)this.uv.set(naturalUV[(cell-natural.ice)%4],i*8)
+    else if(cell>=trim.rail)this.uv.set(trimUV(cell),i*8)
     else{
       const u=(cell%8*128+4.5)/1024,v=1-((cell>>3)*128+123.5)/1024,s=119/1024
       this.uv.set([u,v,u+s,v,u+s,v+s,u,v+s],i*8)

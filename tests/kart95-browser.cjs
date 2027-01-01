@@ -349,7 +349,7 @@ async function run(){
   const url=await until(()=>log.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0])
   browser=await chromium.launch({channel:'chrome',headless:true})
   const host=await browser.newPage({viewport:{width:1280,height:800}})
-  if(standings||attack||inkTest||process.env.KART_FEEDBACK==='1'||process.env.KART_SERIES==='1'||process.env.KART_FIELD_BOOST==='1')await host.addInitScript(recordLobby)
+  if(standings||attack||inkTest||process.env.KART_FEEDBACK==='1'||process.env.KART_TRANSITIONS==='1'||process.env.KART_SERIES==='1'||process.env.KART_FIELD_BOOST==='1')await host.addInitScript(recordLobby)
   if(sync)await traceCorrections(host)
   const monitorAudio=()=>{
     window.audioLog=[]
@@ -585,50 +585,51 @@ async function run(){
     return
   }
   if(process.env.KART_GARAGE==='1'){
-    await frame.click('#driver')
-    await frame.waitForFunction(()=>document.querySelector('#grid').childElementCount>32)
-    const check=async(width,height,rows)=>{
+    const {drivers}=await import('../app/public/kart95/drivers.js')
+    const count=drivers.filter(Boolean).length
+    await frame.waitForFunction(n=>document.querySelector('#grid').childElementCount===n,count)
+    assert.equal(await frame.locator('#garage,#confirmDriver,button#driver').count(),0)
+    for(const [width,height] of [[1440,900],[390,844],[920,600]]){
       await host.setViewportSize({width,height})
-      await host.waitForTimeout(160)
-      const info=await frame.evaluate(()=>{
-        const grid=document.querySelector('#grid'),dialog=document.querySelector('#garage')
-        const bounds=grid.getBoundingClientRect()
-        const buttons=[...grid.children].sort((a,b)=>a.style.order-b.style.order)
-        const size=buttons.findIndex((b,i)=>i>0&&b.hasAttribute('data-page-start'))
-        const selected=buttons.findIndex(b=>b.ariaPressed==='true')
-        const visible=buttons.filter(b=>{
-          const rect=b.firstChild.getBoundingClientRect()
-          return rect.top>=bounds.top-1&&rect.bottom<=bounds.bottom+1
-        })
-        return {size,selected,visible:visible.length,count:buttons.length,shown:visible.includes(buttons[selected]),
-          label:document.querySelector('#driverPage').textContent,overflow:dialog.scrollHeight-dialog.clientHeight,
-          height:innerHeight,pages:grid.scrollHeight/grid.clientHeight}
-      })
-      console.log(width,height,info)
-      const {size,selected,count}=info,page=Math.floor(selected/size)
-      if(rows)assert.equal(size,rows*4)
-      assert.equal(info.overflow,0)
-      assert.equal(info.pages,Math.ceil(count/size))
-      assert.equal(info.label,(page+1)+' / '+info.pages)
-      assert.equal(info.visible,Math.min(size,count-page*size))
-      assert.ok(info.shown)
-      return selected
+      await wait(220)
+      const grid=frame.locator('.room-choice #grid')
+      assert.equal(await grid.locator('button').count(),count)
+      assert.ok(await grid.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.children].every(b=>{
+        const c=b.firstChild
+        return b.scrollHeight<=b.clientHeight+1&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v)
+      })))
+      await grid.locator('button').last().click()
+      await until(()=>state.players[0].driver===drivers.length-1)
+      await grid.locator('[data-driver="25"]').click()
+      await frame.click('#skins [data-skin=helmet]')
+      await until(()=>state.players[0].skin==='helmet')
+      await frame.locator('#driver').scrollIntoViewIfNeeded()
+      await shot('drivers-'+width)
     }
-    await frame.click('#nextDrivers')
-    await frame.press('#grid [aria-pressed=true]','PageDown')
-    const selected=await check(1280,800,2)
-    assert.equal(selected,16)
-    assert.equal(await check(1330,965,3),selected)
-    await shot('garage-3')
-    assert.equal(await check(1600,1200,4),selected)
-    await frame.click('#nextDrivers')
-    await check(1600,1200,4)
-    await frame.click('#nextDrivers')
-    assert.equal(await check(1600,1200,4),0)
-    await frame.click('#prevDrivers')
-    const last=await check(1600,1200,4)
-    assert.equal(await check(390,844,4),last)
-    assert.equal(await check(1280,800,2),last)
+    await host.setViewportSize({width:1440,height:900})
+    await frame.selectOption('#field','original')
+    await frame.waitForFunction(()=>document.querySelector('#grid').childElementCount===8)
+    assert.ok(await frame.isHidden('#skins'))
+    await frame.selectOption('#field','extended')
+    await frame.waitForFunction(n=>document.querySelector('#grid').childElementCount===n,count)
+    const second=await browser.newPage({viewport:{width:1280,height:800}})
+    await second.goto(url.replace('127.0.0.1','localhost'))
+    await second.fill('#nick','Alex')
+    await second.click('#saveName')
+    await second.click('[data-game=kart95] .enter')
+    await until(()=>state.players.length===2)
+    const other=second.frames()[1]
+    await other.click('#grid [data-driver="21"]')
+    await other.click('#skins [data-skin=ken]')
+    await until(()=>state.players[1].skin==='ken')
+    await frame.waitForSelector('#grid [data-driver="21"]:disabled')
+    assert.match(await frame.getAttribute('#grid [data-driver="21"]','title'),/Alex/)
+    await other.click('#grid [data-driver="42"]')
+    await frame.waitForSelector('#grid [data-driver="21"]:enabled')
+    await frame.click('#grid [data-driver="21"]')
+    await until(()=>state.players[0].driver===21)
+    await other.waitForSelector('#grid [data-driver="21"]:disabled')
+    console.log('PASS inline drivers',count,'variants, original field, host and guest')
     assert.deepEqual(errors,[])
     return
   }
@@ -767,6 +768,61 @@ async function run(){
     await shot('elimination')
     assert.deepEqual(errors,[])
     console.log('PASS team assignment, reserve switch, 12-driver elimination grid, HUD and launch')
+    return
+  }
+  if(process.env.KART_TRANSITIONS==='1'){
+    const {installPacks}=await import('../app/games/kart95/packs.mjs')
+    const {makeRace}=await import('../app/games/kart95/race.mjs')
+    const {raceFrame}=await import('../app/games/kart95/frame.mjs')
+    const {victoryMs,tracks}=await import('../app/public/kart95/track.js')
+    installPacks('app/kart95-packs',new Map())
+    await frame.waitForFunction(()=>window.reportLobby&&window.viewerId!=null)
+    const me=await frame.evaluate(()=>window.viewerId)
+    let revision=100000,round=0
+    for(const [mode,format,label] of [['race',0,'Zieleinlauf'],['race',2,'Teamsieg'],['race',3,'Teamsieg'],
+      ['race',1,'Last Kart Driving'],['cup',0,'Cupsieg'],['series',0,'Seriensieg'],['trial',0,'Zeitfahren'],['arena',0,'Arena-Sieg']]){
+      const arena=mode==='arena',trial=mode==='trial',board=mode==='cup'||mode==='series'
+      const settings={mode,format,track:arena?tracks.findIndex(t=>t.arena):0,cc:1,laps:1,enabled:0,preset:'custom',seriesCount:2}
+      const seats=Array.from({length:trial?1:4},(_,i)=>({id:i?'kart'+i:me,name:'Kart'+i,driver:i,profile:0,online:true}))
+      const race=makeRace(seats,settings)
+      race.tick=600
+      const s={...raceFrame(race),round:++round,settings,phase:'running',hostId:me,heat:1}
+      const send=()=>frame.evaluate(state=>window.reportSocket.dispatchEvent(new MessageEvent('message',
+        {data:JSON.stringify({type:'state',state})})),{...s,revision:++revision})
+      await send()
+      await frame.waitForSelector('#screen[data-camera=drive]')
+      await wait(120)
+      s.phase='finished'
+      for(const [i,p] of s.players.entries()){
+        p.rank=i+1;p.points=15-i
+        if(!arena&&format!==1)p.finish=10000+i*100
+      }
+      if(format>=2)s.teams=[{team:1,best:1,points:24}]
+      if(format===1)s.players[0].survived=s.tick
+      if(mode==='race'&&!format)s.players[0].rollAge=0
+      if(board)s.cupBoard=s.players.map(p=>({id:p.id,points:0,place:p.rank}))
+      s.report={round,elapsed:-victoryMs-(board?950:0),step:0,unlock:0,awards:[]}
+      await send()
+      if(board){
+        await frame.waitForSelector('#between.cupScreen canvas')
+        await frame.waitForFunction(()=>{
+          const opacity=document.querySelector('#between').style.opacity
+          return Number(opacity)>0&&Number(opacity)<1
+        })
+      }
+      await frame.waitForFunction(()=>{
+        const opacity=document.querySelector('#finishReel').style.opacity
+        return Number(opacity)>0&&Number(opacity)<1
+      })
+      await frame.waitForSelector('#screen[data-camera=victory]')
+      assert.equal(await frame.innerText('#reelTitle').then(t=>t.toLowerCase()),label.toLowerCase())
+      await frame.waitForSelector('#race.winnerBackdrop')
+      assert.ok(await frame.isHidden('#between'))
+      assert.ok(await frame.isHidden('#finishReel'))
+      assert.ok(await frame.isVisible('.lc-show.kartResults'))
+      assert.deepEqual(errors,[])
+      console.log('PASS closing shot and podium',mode,format)
+    }
     return
   }
   if(process.env.KART_FEEDBACK==='1'){
@@ -1209,12 +1265,10 @@ async function run(){
     await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
     await frame.selectOption('#field',{label:'Original · bis 8'})
     await until(()=>state.max===8)
-    await frame.click('#driver')
     assert.equal(await frame.locator('#grid button').count(),8)
     assert.ok(await frame.isHidden('#skins'))
-    await frame.click('#confirmDriver')
     await frame.selectOption('#field','extended')
-    await frame.waitForFunction(()=>document.querySelectorAll('#grid button').length===41)
+    await frame.waitForFunction(()=>document.querySelectorAll('#grid button').length===47)
     await frame.locator('.room-tab').nth(1).click()
     await frame.selectOption('#preset','snes')
     await until(()=>state.settings.preset==='snes')
@@ -1780,7 +1834,6 @@ async function run(){
     console.log('PASS time trial, flag, splits, final time, lobby',world,clockText(time))
     return
   }
-  await frame.click('#driver')
   const mario=frame.locator('#grid [data-driver="0"] canvas')
   const pose=()=>mario.evaluate(c=>c.toDataURL())
   await frame.waitForFunction(()=>document.querySelector('#grid canvas').getContext('2d').getImageData(0,0,44,40).data.some(v=>v))
@@ -1794,30 +1847,8 @@ async function run(){
   assert.equal(await pose(),front)
   if(packs)assert.equal(await frame.locator('#grid > button').count(),8)
   await frame.locator('#grid button').nth(7).click()
-  const checkGarage=async()=>{
-    const result=await frame.waitForFunction(()=>{
-      const grid=document.querySelector('#grid')
-      const bounds=grid.getBoundingClientRect()
-      const visible=[...grid.querySelectorAll('canvas')].filter(c=>{
-        const rect=c.getBoundingClientRect()
-        return rect.top>=bounds.top-1&&rect.bottom<=bounds.bottom+1
-      })
-      const pixels=visible.length&&visible.every(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v))
-      return pixels&&{count:visible.length,animation:getComputedStyle(visible[0]).animationName,pixels}
-    })
-    return result.jsonValue()
-  }
-  assert.deepEqual(await checkGarage(),{count:8,animation:'kartSky',pixels:true})
-  if(guest){
-  await frame.click('#nextDrivers')
-  assert.match(await frame.textContent('#driverPage'),/^2 /)
-  await shot('second')
-  assert.equal((await checkGarage()).count,8)
-  await frame.click('#prevDrivers')
-  }
-  await frame.locator('#grid button').nth(7).click()
+  assert.ok(await frame.locator('#grid').evaluate(grid=>grid.scrollWidth<=grid.clientWidth+1))
   await shot('drivers')
-  await frame.click('#confirmDriver')
   await until(()=>state.players[0].driver===7)
   await frame.selectOption('#cc','3')
   await frame.selectOption('#mode','cup')
@@ -1872,11 +1903,10 @@ async function run(){
     return
   }
   if(guest){
-    await frame.click('#driver')
     await frame.locator('#grid > button[data-driver="21"]').waitFor()
     const catalog=guest==='catalog'||guest==='baby'
     if(catalog)await frame.locator('#grid > button[data-driver="42"]').waitFor()
-    assert.ok([14,41].includes(await frame.locator('#grid > button').count()))
+    assert.ok([14,47].includes(await frame.locator('#grid > button').count()))
     const sprites=await frame.evaluate(async()=>{
       const {drawGuest}=await import('./view.js')
       const c=document.createElement('canvas').getContext('2d')
@@ -1894,27 +1924,24 @@ async function run(){
     assert.equal(sprites,7)
     for(const [j,label] of ['Bomberman','Kirby','M. Bison','Blanka','Chun-Li','Ryu'].entries()){
       await frame.locator('#grid [data-driver="'+(16+j)+'"]').click()
-      assert.equal(await frame.textContent('#driverName'),label)
+      await frame.waitForFunction(name=>document.querySelector('#driverName').textContent===name,label)
     }
     await frame.click('[data-skin=ken]')
-    assert.equal(await frame.textContent('#driverName'),'Ken')
-    await frame.click('#confirmDriver')
+    await frame.waitForFunction(name=>document.querySelector('#driverName').textContent===name,'Ken')
     await until(()=>state.players[0].skin==='ken')
-    await frame.click('#driver')
-    assert.equal(await frame.textContent('#driverName'),'Ken')
+    await frame.waitForFunction(name=>document.querySelector('#driverName').textContent===name,'Ken')
     await shot('ken')
     if(guest==='ken'){
       await host.setViewportSize({width:390,height:844})
       await wait(250)
       await shot('mobile')
-      assert.ok(await frame.locator('#garage').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      assert.ok(await frame.locator('#driver').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
       await host.setViewportSize({width:1280,height:800})
     }
     await frame.locator('[data-skin=""]').click()
-    assert.equal(await frame.textContent('#driverName'),'Ryu')
-    await frame.click('[data-cmd=close]:visible')
-    await frame.click('#driver')
-    assert.equal(await frame.textContent('#driverName'),'Ken')
+    await frame.waitForFunction(name=>document.querySelector('#driverName').textContent===name,'Ryu')
+    await frame.click('#skins [data-skin=ken]')
+    await until(()=>state.players[0].skin==='ken')
     if(guest==='kirby')await frame.locator('#grid [data-driver="17"]').click()
     if(catalog){
       const count=await frame.evaluate(async()=>{
@@ -1942,26 +1969,23 @@ async function run(){
         [25,'red','Samus · Rot'],[25,'helmet','Samus · Helm']]){
         await frame.click('#grid [data-driver="'+id+'"]')
         if(skin)await frame.click('#skins [data-skin="'+skin+'"]')
-        assert.equal(await frame.textContent('#driverName'),label)
+        await frame.waitForFunction(name=>document.querySelector('#driverName').textContent===name,label)
         if(skin==='yellow')await shot('yoshi')
       }
       await host.setViewportSize({width:390,height:844})
       await wait(250)
       await shot('mobile')
-      assert.ok(await frame.locator('#garage').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      assert.ok(await frame.locator('#driver').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
       await host.setViewportSize({width:1280,height:800})
       if(guest==='baby')await frame.click('#grid [data-driver="42"]')
     }
     await shot('guest')
-    await frame.click('#confirmDriver')
     const [driver,skin]=({catalog:[25,'helmet'],baby:[42],kirby:[17]})[guest]||[21,'ken']
     await until(()=>state.players[0].driver===driver)
     assert.equal(state.players[0].skin,skin)
   }else if(world){
-    await frame.click('#driver')
     await wait(350)
     await shot('drivers')
-    await frame.click('#confirmDriver')
   }
   if(world){
     const second=await browser.newPage({viewport:{width:1280,height:800}})
@@ -1978,13 +2002,9 @@ async function run(){
     await until(()=>state.players.length===2)
     const other=second.frames()[1]
     if(panels||contact){
-      await other.click('#driver')
       await other.click('#grid [data-driver="4"]')
-      await other.click('#confirmDriver')
       await until(()=>state.players[1].driver===4)
-      await frame.click('#driver')
       await frame.click('#grid [data-driver="0"]')
-      await frame.click('#confirmDriver')
       assert.equal(await frame.locator('#model').count(),0)
       assert.ok(await other.isDisabled('#driftTurbo'))
       assert.ok(await frame.isChecked('#driftTurbo'))
@@ -2358,22 +2378,15 @@ async function run(){
       console.log('PASS synchronized panel, roulette, flash and ready item',world,common.length)
       return
     }
-    await other.click('#driver')
-    await frame.click('#driver')
     const yoshi='#grid [data-driver="5"]'
-    await frame.click(yoshi)
     await other.click(yoshi)
-    await other.click('#confirmDriver')
     await frame.waitForSelector(yoshi+':disabled')
-    assert.equal(await frame.isDisabled('#confirmDriver'),true)
-    assert.match(await frame.textContent('#driverName'),/Alex/)
+    assert.equal(await frame.isDisabled(yoshi),true)
+    assert.match(await frame.getAttribute(yoshi,'title'),/Alex/)
     await shot('taken')
-    await other.click('#driver')
     await other.click('#grid [data-driver="1"]')
-    await other.click('#confirmDriver')
     await frame.waitForSelector(yoshi+':enabled')
-    assert.equal(await frame.isDisabled('#confirmDriver'),false)
-    await frame.click('#garage [data-cmd=close]')
+    assert.equal(await frame.isDisabled(yoshi),false)
   }
   await frame.locator('#room-page-2').scrollIntoViewIfNeeded()
   await frame.click('#fill')

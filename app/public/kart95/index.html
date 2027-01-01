@@ -21,7 +21,15 @@
     </select></label>
     <small id="fieldHint"></small>
     <h2 class="lc-heading">Fahrer wählen</h2>
-    <div class="driver-choice"><canvas width="96" height="96" id="driverPic"></canvas><button id="driver">Fahrer wählen</button></div>
+    <div id="driver">
+      <div id="grid" class="personal-cards driver-shortcuts" role="group" aria-label="Fahrer"></div>
+      <div class="driver-info">
+        <canvas width="44" height="40" id="driverPic" aria-hidden="true"></canvas>
+        <div><strong id="driverName" aria-live="polite"></strong><small id="driverClass"></small></div>
+        <div id="stats"></div>
+      </div>
+      <div id="skins" role="group" aria-label="Variante" hidden></div>
+    </div>
     <p id="controls"></p>
     <label class="setting" data-tip="Nur auf diesem Gerät. Enhanced ergänzt Rennhinweise und Partikel. Deluxe ergänzt Licht, Materialien und Kamera. Ultra ergänzt Licht- und Itemeffekte, Spiegelungen, Wetter, bleibende Reifenspuren und streckenspezifische Details.">Grafikprofil
       <select id="graphics"><option value="classic">Classic</option><option value="enhanced">Enhanced</option><option value="deluxe" selected>Deluxe</option><option value="ultra">Ultra</option></select>
@@ -62,17 +70,10 @@
     <label class="setting"><span>3-Stufen-Drift-Turbo</span><input id="driftTurbo" type="checkbox" checked></label>
     <button id="items">Items</button>
     <small id="summary"></small>
+    <div id="itemGuide" class="room-catalog" translate="no"></div>
   </section>
   <button class="lc-start" id="start" disabled>Runde starten</button>
 </main>
-<dialog id="garage" class="retro" aria-labelledby="pickTitle">
-  <h2 id="pickTitle"><span>Wähle deinen Fahrer!</span></h2>
-  <div class="selectBody">
-    <div id="grid"></div>
-    <aside><canvas width="44" height="40" id="portrait"></canvas><h3 id="driverName"></h3><div id="skins" role="group" aria-label="Variante" hidden></div><div id="stats"></div></aside>
-  </div>
-  <footer><button data-cmd="close">Zurück</button><div class="pager"><button id="prevDrivers" aria-label="Vorherige Fahrer">◀</button><span id="driverPage"></span><button id="nextDrivers" aria-label="Weitere Fahrer">▶</button></div><button id="confirmDriver" aria-label="Bestätigen">OK?</button></footer>
-</dialog>
 <dialog id="courses" class="retro" aria-labelledby="pickCup">
   <h2 id="pickCup">Cup wählen</h2>
   <div class="selectBody"><section><select id="pack" aria-label="Streckenpaket" hidden></select><div id="cupList"></div><canvas id="route" width="350" height="270"></canvas></section><div id="stages"></div></div>
@@ -112,7 +113,6 @@
     <strong id="reelTitle"></strong>
     <div><b id="reelWinner"></b><span id="reelResult"></span></div>
   </div>
-  <div id="curtain" hidden></div>
 </section>
 <div id="notice" role="status">Verbinde …</div>
 <script type="module" src="./client.js"></script>

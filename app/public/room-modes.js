@@ -2,8 +2,8 @@
 export const modeGroups={
   chaosconquer:{
     '#battleMode option':{
-      ffa:['Im Duell oder jeder gegen jeden gewinnst du mit dem letzten verbliebenen Werk.','In a duel or free-for-all, win by keeping the last base standing.'],
-      teams:['Ab drei Spielern führt jeder sein eigenes Werk und ihr besiegt gemeinsam die gegnerischen Teams.','With three or more players, each commands a base and you defeat the opposing teams together.']
+      ffa:['Du gewinnst mit dem letzten verbliebenen Hauptquartier.','Win by keeping the last base standing.'],
+      teams:['Ab drei Spielern verteidigst du dein eigenes Hauptquartier und besiegst mit deinem Team die anderen Teams.','With three or more players, defend your own base and defeat the other teams together.']
     }
   },
   aimgott:{
@@ -24,15 +24,13 @@ export const modeGroups={
     '#rules button':{
       classic:["Baue auf deinem Feld ohne Angriffe oder Extras.",
         "Build on your own board without attacks or power-ups."],
-      battle:["Räume 2, 3 oder 4 Reihen auf einmal ab, um bei einfacher Stärke 1, 2 oder 4 Störreihen zu schicken.",
-        "Clear 2, 3 or 4 rows together to send 1, 2 or 4 garbage rows at normal strength."],
-      storm:["Räume zusätzlich magische Kerne ab, um Extras für Angriff und Abwehr zu bekommen.",
-        "Clear magic cores to get offensive and defensive power-ups."]
+      battle:["Schicke mit zwei oder mehr Reihen Störreihen an Gegner.","Clear multiple rows to send garbage to opponents."],
+      storm:["Räume Kerne ab, um Extras zu bekommen.","Clear cores to earn items."]
     },
     '#goal button':{
       last:['Halte länger durch als alle anderen Spieler.','Stay in the game longer than all other players.'],
       score:['Erziele die meisten Punkte, auch wenn du vorher ausscheidest.','Score the most points even if you are eliminated early.'],
-      team:['Ihr gewinnt, wenn alle Spieler des anderen Teams ausgeschieden sind.','Win by being the last team with players still in the game.']
+      team:["Schalte mit deinem Team alle Gegner aus.","Eliminate the opposing team together."]
     }
   },
   bugbusters:{
@@ -64,7 +62,9 @@ export const modeGroups={
       collected:["Es zählt die gesamte Länge, die du im Lauf der Runde gesammelt hast.",
         "All the length you collect during the round counts."],
       combined:["Zu deiner gesammelten Länge kommt die dreifache Endlänge hinzu.",
-        "Add three times your final length to everything you collected."]
+        "Add three times your final length to everything you collected."],
+      lms:["Alle starten mit 1, 3 oder 5 Leben und das letzte Kabel mit Leben gewinnt.",
+        "Everyone starts with 1, 3 or 5 lives and the last cable with lives left wins."]
     }
   },
   castle:{
@@ -93,8 +93,8 @@ export const modeGroups={
   },
   jetpackjumble:{
     '#mode option':{
-      party:["Nutze Gegenstände und Aufholhilfen und reagiere auf wechselnde Ereignisse.",
-        "Use items and catch-up boosts while reacting to changing events."],
+      party:["Nutze Gegenstände und Aufholhilfen, um bei Zeitablauf die größte Strecke zurückgelegt zu haben.",
+        "Use items and catch-up boosts to travel the farthest before time runs out."],
       classic:["Fliege ohne Gegenstände und Aufholhilfen so weit wie möglich.",
         "Fly as far as you can without items or catch-up boosts."]
     }
@@ -111,19 +111,15 @@ export const modeGroups={
   },
   kart95:{
     '#mode option':{
-      race:["Fahre ein einzelnes Rennen auf der gewählten Strecke.",
-        "Race once on the selected track."],
-      cup:["Sammle auf den Strecken eines Cups Punkte für die Gesamtwertung.",
-        "Earn points across the tracks in a cup."],
-      series:["Stellt die Strecken selbst zusammen und sammelt über alle Rennen möglichst viele Punkte.",
-        "Choose your own tracks and score the most points across all races."],
+      race:["Fahre auf einer Strecke.","Race on a single track."],
+      cup:["Sammle Punkte auf den Strecken eines Cups.","Score points across a cup."],
+      series:["Sammelt Punkte auf selbst gewählten Strecken.","Score on your choice of tracks."],
       trial:["Fahre solo gegen deine persönliche Bestzeit.",
         "Race solo to beat your best time."],
-      arena:["Lande in 90 Sekunden die meisten Treffer oder verteidige deine drei Ballons.",
-        "Score the most hits in 90 seconds or protect your three balloons."]
+      arena:["Kämpfe in einer Arena.","Battle in an arena."]
     },
     '#format option':{
-      0:['Fahre für dich selbst und überquere als Erster die Ziellinie.','Race on your own and cross the finish line first.'],
+      0:["Fahre für dich und erreiche zuerst das Ziel.","Race solo and finish first."],
       1:['Nach 20 Sekunden scheidet das letzte Kart aus, danach alle 15 Sekunden.','The last kart drops out after 20 seconds and every 15 seconds after that.'],
       2:['Im Rennen zwischen zwei Teams zählt jede Platzierung für das Team.','Two teams compete and every finish counts towards the team result.'],
       3:['Im Rennen zwischen drei Teams zählt jede Platzierung für das Team.','Three teams compete and every finish counts towards the team result.']
@@ -211,8 +207,7 @@ export const modeGroups={
   },
   triggerfriends:{
     '#mode option':{
-      0:["Erziele die meisten Abschüsse – bei Gleichstand gewinnt, wer seltener stirbt.",
-        "Score the most kills, with fewer deaths breaking ties."],
+      0:["Erziele mit Abschüssen die meisten Punkte.","Score the most points with kills."],
       1:["Überlebe am längsten, denn mit dem letzten Leben verlierst du auch die Runde.",
         "Outlast your rivals before you lose your last life."],
       2:["Übersteht gemeinsam möglichst viele Zombiewellen mit nur einem Leben pro Person.",
@@ -241,14 +236,14 @@ export const modeGroups={
   },
   vectorfall:{
     '#mode option':{
-      standard:["Nutze Schild und Fähigkeiten, um als letzter Pilot im Rennen zu bleiben.",
-        "Use your shield and abilities to be the last pilot flying."],
+      standard:["Sammle Energie für deine Fähigkeiten und bleib als letzter Pilot im Rennen.",
+        "Collect energy for your abilities and be the last pilot flying."],
       pure:["Überlebe mit einem Schild, aber ohne zusätzliche Fähigkeiten.",
         "Survive with a shield and no abilities."],
       hard:["Fliege schneller und ohne Schild, denn ein schwerer Fehler beendet deine Fahrt.",
         "Fly faster with no shield and avoid a fatal hit."],
-      solo:["Versuche allein, deinen Distanzrekord zu schlagen.",
-        "Try to beat your distance record on your own."]
+      solo:["Nutze Schild und Scanner, um allein deinen Distanzrekord zu schlagen.",
+        "Use your shield and scanner to beat your solo distance record."]
     }
   },
   dagebaem:{

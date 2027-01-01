@@ -58,8 +58,9 @@ export function modeControls(send){
       guide(mode,custom)
       const classic=mode==='classic'
       el('modeInfo').textContent=MODES[mode].info
-      el('ruleTitle').textContent=classic?'Erster Treffer, ein Kill':'Zusatzscheiben treffen'
-      el('ruleText').textContent=classic?'Triff die rote Scheibe vor den anderen. Am Ende zählen alle Kills.':
+      el('ruleTitle').textContent=classic?'Trefferanzeige':'Zusatzscheiben treffen'
+      el('ruleText').hidden=classic
+      el('ruleText').textContent=classic?'':
         'Triff die rote Scheibe mit dem weißen Punkt. Triff farbige Scheiben für Extras, meide den Totenkopf. Nach jeder Runde kommt ein neuer Scheibentyp dazu.'
       el('ruleLimit').textContent=classic?'3 Kills':'5 Punkte'
       if(custom){

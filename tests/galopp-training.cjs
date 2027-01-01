@@ -125,7 +125,7 @@ async function main(){
   await snap(g,'english','#jumpDialog')
   assert.deepEqual(sent,[])
   assert.deepEqual(other,[])
-  await f.locator('#course').selectOption('quick')
+  await f.locator('#course input[value=quick]').check()
   await g.locator('#jumpDialog').waitFor({state:'hidden'})
   assert.equal(await f.locator('#timingStats').isVisible(),false)
   assert.deepEqual(errors,[])

@@ -74,8 +74,10 @@ export function ambientLight({kind,intensity,night,dusk},tick){
   tint(87,120,173,rain*.12)
   if(kind==='sand')tint(223,155,65,intensity*(.28+.055*Math.sin(tick*.04)))
   if(kind==='snow')tint(216,239,255,intensity*.09)
-  const beams=Math.max(night,dusk*.65,storm)
-  return {saturation,brightness,gain:brightness*(1-alpha),r,g,b,beams,
+  // Keep the warm grade across the whole road. During a progressive race
+  // the lamps fade in as night replaces dusk, even in bad weather.
+  const beams=dusk>0?night*(1-dusk):Math.max(night,storm)
+  return {saturation,brightness,gain:brightness*(1-alpha),r,g,b,beams,graded:!!(dusk||night||storm),
     skyTint:alpha?'rgba('+[r/alpha,g/alpha,b/alpha,alpha].join(',')+')':null}
 }
 

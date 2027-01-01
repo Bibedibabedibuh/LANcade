@@ -5,13 +5,16 @@ import {span,glide,impact} from './magnetic.js'
 import {frameGate} from './pacing.js'
 import {scene} from './scene.js'
 import {shelter} from './atmosphere.js'
-import {JUMP,FORK_LOCK,updateFork,courseTime,fall,indicatedSpeed,sideGate,course,move,step,flight,clamp,action as obstacleAction,VERSION,BLOCK} from './rules.js'
+import {untilGate,JUMP,FORK_LOCK,updateFork,courseTime,fall,indicatedSpeed,sideGate,course,move,step,flight,clamp,action as obstacleAction,VERSION,BLOCK,driving} from './rules.js'
 import {director,cameraFade,tip} from './broadcast.js'
 import {recordRun,progressView} from './progress.js'
 import {warningTicks} from './sfx.js'
 import {audio,pickupValue} from './audio.js'
+import {lobby} from './music.js'
 import {drivePulse} from './drive.js'
-import {$,tr,text,hud,cause,duration} from './ui.js'
+import {powerHelp} from './power-ui.js'
+import {hasAbilities} from './abilities.js'
+import {$,tr,text,hud,cause,duration,readout} from './ui.js'
 
 const party=parent.PARTY
 if(!party)location.replace('/')
@@ -21,6 +24,7 @@ try{view=scene($('race'))}catch(error){console.warn(error)}
 let ws,id,visitor=false,s,track,received=0,stopped=false,retry,seq=0,pending=[],skipCrash=false,personalResult
 const descend=descent(),camera=director(),fade=cameraFade($('race')),drawDue=frameGate()
 const extra=document.querySelector('#results .lc-extra')
+view?.ready.then(()=>{if(s?.phase==='lobby')garage()})
 let previewTrack,previewKey
 let pad=new Set(),pressed=new Map(),sample=-1,trace=[],ghost,preview,previewFrame,padUsed=false
 const prefs=()=>window.lcPersonal??{}
@@ -110,12 +114,18 @@ function menu(){
     }
     return row
   }))
-  const controls=[key('left')+' / '+key('right'),key('jump'),key('down'),key('cycle'),key('use')]
-  text('vfControls',controls.map((v,i)=>v+' '+tr(['Spur','Sprung','Absenken','Wechsel','Einsatz'][i],['lane','lift','compress','select','use'][i])).join(' · '))
+  menuControls()
   text('vfMode',solo?tr('Deine letzte Fahrt erscheint bei gleichem Seed als Ghost.','Repeat a seed to see your previous run.'):
     tr('Im Finale gibt es keine neuen Schilde oder Angriffe. Nach sechs Minuten fallen alle Schilde.','No new shields or attacks in the duel. All shields expire at six minutes.'))
   garage()
 }
+function menuControls(){
+  const controls=[key('left')+' / '+key('right'),key('jump'),key('down')]
+  if(hasAbilities(s.settings.mode,false))controls.push(key('cycle'),key('use'))
+  text('vfControls',controls.map((v,i)=>v+' '+tr(['Spur','Sprung','Absenken','Fähigkeit wählen','Einsetzen'][i],['lane','jump','duck','select ability','use'][i])).join(' · '))
+  powerHelp($('vfPowers'),s.settings.mode,tr)
+}
+addEventListener('lancade-keys',()=>{if(s?.phase==='lobby')menuControls()})
 function finishRun(){
   const p=own()
   if(!p||visitor)return
@@ -136,7 +146,10 @@ function report(){
     columns:[tr('Flugzeit','Time'),tr('Distanz','Distance'),tr('Fehlerfrei','Clean')],
     again:host()&&start,againLabel:tr('Revanche','Rematch'),back:host()?()=>send({type:'lobby'}):()=>party.back(),
     summary:leaders=>({label:solo?tr('Distanz','Distance'):leaders.length>1?tr('Geteilter Sieg','Shared win'):tr('Sieg','Win'),name:leaders.map(p=>p.name).join(' & '),info:leaders[0]?.values[1]}),
-    onCue:()=>sound.beep(580),
+    createScore:sound.createScore,onCue:({done})=>{
+      if(done&&personalResult?.record)sound.effect('record')
+      else sound.beep(580)
+    },
     onStep:({done})=>{
       extra.replaceChildren()
       if(done)progress?.(extra,false)
@@ -174,12 +187,19 @@ function raceCues(p,prev){
   if(!p||!prev||prev.exit!=null)return
   if(p.exit!=null){if(!fall(p.cause)&&p.contact?.level!=='fatal')sound.effect('blast');return}
   if(p.flash>0&&prev.flash!==p.flash&&p.contact?.at!==p.flash-20)sound.effect('hit')
+  if(p.overAt!=null&&p.overAt!==prev.overAt)sound.effect('overdrive')
+  if(p.warp&&p.warp.at!==prev.warp?.at){
+    sound.effect('warp')
+    sound.effect('transit',5,undefined,0,{delay:.09,gain:1,rate:1})
+  }
   if(p.pad&&prev.padAt!==p.padAt)sound.effect(p.pad>0?'boost':'brake')
   const value=pickupValue(p,prev)
   if(value)sound.effect('pickup',value)
   else if(p.perfect>prev.perfect)sound.effect('perfect')
-  if(p.blocks>prev.blocks||p.shield>prev.shield)sound.effect('shield')
-  else if(p.scan>prev.scan||p.attacks>prev.attacks)sound.effect('activate')
+  if(p.shield>prev.shield)sound.effect('shield')
+  else if(p.blocks>prev.blocks)sound.effect('activate')
+  else if(p.scan>prev.scan)sound.effect('scanner')
+  else if(p.attacks>prev.attacks)sound.effect('attack')
   else if(p.near>prev.near&&!value&&p.contact?.level!=='near')sound.beep(630,.085,750)
 }
 function receive(next){
@@ -201,19 +221,21 @@ function receive(next){
     $('flight').hidden=s.phase!=='running'
     document.querySelector('header').hidden=s.phase!=='lobby'
     if(s.phase!=='finished')podium.stop()
-    sound.set(s.phase==='running')
     if(s.phase==='running'){
       track=course(s.seed,s.settings);lastCue=null;renderTick=null;warned=pass=null;camera.reset();skipCrash=false;sample=-1;trace=[];ghost=null
+      const time=p?courseTime(p,p.exit??s.tick):s.tick
+      sound.set(true,track(Math.floor(time/BLOCK)).sector)
       if(s.settings.mode==='solo')try{
         const saved=JSON.parse(localStorage.getItem(profile()+'.ghost'))
         if(saved?.seed===s.seed&&saved.forks===1)ghost=saved.trace
       }catch{}
       if(!view)notice(unsupported())
-    }
+    }else sound.set(false,s.phase==='lobby'?lobby:undefined)
     if(s.phase==='finished'){finishRun();sound.beep(480,.37,820)}
   }
   if(s.phase==='lobby')return menu()
   if(s.phase==='finished')return report()
+  readout.update(s,p,changed?null:prev,track,tr)
   pending=pending.filter(m=>m.seq>(p?.seq??0))
   if(p&&s.settings.mode==='solo'&&s.tick>=0&&Math.floor(s.tick/6)>sample){
     sample=Math.floor(s.tick/6);trace[sample]=[Math.round(p.x*100),p.air,+p.low,p.branch,Math.round((flight(p,s.tick,s.settings).time-s.tick)*100),p.jumpTicks||0]
@@ -223,7 +245,8 @@ function receive(next){
     if(p?.threat&&!prev?.threat)sound.beep(900,.6,250)
     if(!s.duel&&s.tick>=0&&old.tick>=0&&Math.floor((s.tick+120)/BLOCK)!==Math.floor((old.tick+120)/BLOCK))sound.beep(340,.17,500)
     if(s.duel&&!old.duel&&s.closing==null)sound.beep(335,.32,790)
-    if(s.tick<0&&Math.ceil(s.tick/60)!==Math.ceil(old.tick/60))sound.beep(390)
+    if(old.tick<0&&s.tick>=0)sound.effect('go')
+    else if(s.tick<0&&Math.ceil(s.tick/60)!==Math.ceil(old.tick/60))sound.effect('tick')
   }
 }
 function action(k,down){
@@ -324,6 +347,8 @@ function draw(now){
   const run=flight(p,p.exit??t,s.settings)
   const {v,d,time}=run
   const block=track(Math.floor(Math.max(0,time)/BLOCK))
+  sound.sector(block.sector)
+  sound.fields(p,t,driving(p,t))
   if(s.closing==null&&p.exit==null){
     // Predict the selection immediately, but never replay a pending route
     // input as steering once the authoritative branch has been received.
@@ -373,13 +398,14 @@ function draw(now){
       air:sample[1],jumpTicks:sample[5],low:sample[2],branch:sample[3],profileColor:'#6dd2f1',
       ahead:flight({shift},t,s.settings).d-d})
   }
-  view.render({t,r:s.settings,track,me:p,others,prefs:options,reduced,shot,loss,finishTick:s.closing!=null?s.tick:null})
+  const laneFraction=s.closing==null&&t>=s.tick&&t>=0?t-Math.floor(t):0
+  view.render({t,r:s.settings,track,me:p,others,prefs:options,reduced,shot,loss,laneFraction,finishTick:s.closing!=null?s.tick:null})
   $('instruments').classList.toggle('still',reduced)
   $('instruments').classList.toggle('vf-falling',!!loss&&!watch)
   hud(s,t,p,track,watch,key,camera.manual,visitor?null:self,shot,loss)
   const gate=sideGate(block.gates.find(g=>g.tick>time),p.branch||p.choice)
   if(gate&&p.exit==null&&t>=0&&s.closing==null){
-    const dt=gate.tick-t-(p.shift||0)
+    const dt=untilGate(p,t,gate.tick)
     if(dt<=warningTicks&&warned!==gate.tick){
       warned=gate.tick
       sound.approach(gate,dt,p.x)
@@ -392,8 +418,8 @@ function draw(now){
   }
   const steer=p.x===p.to||p.merge?0:Math.sign(p.to-p.from)*Math.sin(Math.PI*(p.sweep||0))
   const dt=pass?pass.tick-time:-90
-  sound.speed(loss?loss.speed*(1-loss.quiet):indicatedSpeed(p,t,v),drivePulse(p,t),steer,shelter(d),d,dt,
-    pass?Math.sign(pass.closed[0]-p.x):0,p.branch,shot,glide(p,t,block))
+  sound.speed(t<0?1:loss?loss.speed*(1-loss.quiet):indicatedSpeed(p,t,v),drivePulse(p,t),steer,shelter(d),d,dt,
+    pass?Math.sign(pass.closed[0]-p.x):0,p.branch,shot,glide(p,t,block),p.ship,p.to)
 }
 function connect(){
   if(stopped||!party)return

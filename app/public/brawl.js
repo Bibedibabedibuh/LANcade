@@ -7,12 +7,23 @@ window.createBrawl=function({keys,send,editName,active}){
   const byAction=Object.fromEntries(buttons.map(b=>[b.dataset.brawl,b]))
   const actors=new Map(),held=new Map()
   const audio=window.BrawlAudio
-  const musicButton=$('#lobbyMusic'),mixButton=$('#jazzMix')
-  let jazzMix=false
+  const musicButton=$('#lobbyMusic')
   const menu=$('#partyAudio'),track=$('#partyTrack')
   const settings=window.LANcadeAudio={music:true,effects:true}
-  for(const [id,item] of Object.entries(audio.tracks))track.add(new Option(item.title,id))
-  track.add(new Option('Zufallswiedergabe','shuffle'),1)
+  track.add(new Option('Zufallswiedergabe','shuffle'))
+  const groups=new Map()
+  for(const [id,{title,genre}] of Object.entries(audio.tracks)){
+    if(!groups.has(genre)){
+      const group=document.createElement('optgroup')
+      group.label=genre
+      groups.set(genre,group)
+      track.append(group)
+    }
+    const duplicate=Object.values(audio.tracks).filter(song=>song.title===title).length>1
+    const option=new Option(duplicate?title+' · '+genre:title,id)
+    option.translate=false
+    groups.get(genre).append(option)
+  }
   let self,latest,noticeTimer,driveTimer,moveTimer,lastMove=0,dir=0
   let lastAction=-Infinity,lastJump=-Infinity,tabFocus=false
   const canPlay=()=>active()&&!document.hidden&&!document.querySelector('dialog[open]')&&actors.has(self)
@@ -32,13 +43,13 @@ window.createBrawl=function({keys,send,editName,active}){
     const muted=localStorage.getItem('lancade.lobby.muted')==='1'
     settings.effects=saved?saved.effects!==false:!muted
     settings.music=saved?saved.music!==false:!muted&&localStorage.getItem('lancade.lobby.jazz')!=='0'
-    jazzMix=saved?.jazzMix===true
     if(saved?.track==='shuffle'||Object.hasOwn(audio.tracks,saved?.track))track.value=saved.track
+    if(saved&&(saved.track!==track.value||'jazzMix' in saved))saveSettings()
   }catch{}
   function describe(state){
     const shuffle=track.value==='shuffle'
     const song=audio.tracks[shuffle?audio.current:track.value]
-    const info=shuffle?(state==='playing'?song.title:'Alle Titel in zufälliger Reihenfolge'):song.description
+    const info=shuffle?(state==='playing'?song.title+' · '+song.genre:'Alle Titel in zufälliger Reihenfolge'):song.description
     $('#trackDescription').textContent=state==='loading'?'Musik wird geladen …':state==='error'?'Musik konnte nicht geladen werden.':info
   }
   describe()
@@ -47,24 +58,25 @@ window.createBrawl=function({keys,send,editName,active}){
   })
   function volume(save=false){
     audio.mute(!settings.effects)
-    mixButton.hidden=track.value==='jazz'
-    mixButton.setAttribute('aria-pressed',String(jazzMix))
-    audio.setTrack(track.value,jazzMix)
+    audio.setTrack(track.value)
     audio.setMusic(settings.music)
     musicButton.setAttribute('aria-pressed',String(settings.music))
     sound.setAttribute('aria-pressed',String(settings.effects))
     const silent=!settings.effects&&!settings.music
     menu.classList.toggle('silent',silent)
     menu.querySelector('use').setAttribute('href',silent?'#quiet':'#speaker')
+    window.dispatchEvent(new Event('lancadeaudiochange'))
     if(save){
-      try{localStorage.setItem('lancade.audio.v1',JSON.stringify({...settings,track:track.value,jazzMix}))}catch{}
+      saveSettings()
       unlock()
     }
+  }
+  function saveSettings(){
+    try{localStorage.setItem('lancade.audio.v1',JSON.stringify({...settings,track:track.value}))}catch{}
   }
   volume()
   menu.onclick=()=>$('#audioSettings').showModal()
   track.onchange=()=>{describe();volume(true)}
-  mixButton.onclick=()=>{jazzMix=!jazzMix;volume(true)}
   musicButton.onclick=()=>{settings.music=!settings.music;volume(true)}
   sound.onclick=()=>{
     settings.effects=!settings.effects
@@ -86,9 +98,9 @@ window.createBrawl=function({keys,send,editName,active}){
     node.querySelector('small').textContent=mine?'Du':user.host?'Host':'Lobby'
     node.title=user.name+(mine?' · Profil ändern':'')
     node.querySelector('.pose').prepend(avatarFor(user))
-    node.style.setProperty('--coat',user.profileColor||swatches[user.avatar][1])
+    node.style.setProperty('--coat',user.profileColor||swatches[user.avatar][0])
     node.style.setProperty('--offset',-(actors.size%9)*.26+'s')
-    node.style.setProperty('--shade',user.profileColor?'color-mix(in srgb,var(--coat) 60%,black)':swatches[user.avatar][2])
+    node.style.setProperty('--shade',user.profileColor?'color-mix(in srgb,var(--coat) 60%,black)':swatches[user.avatar][1])
     if(mine)node.onclick=editName
     node.hidden=true
     people.append(node)

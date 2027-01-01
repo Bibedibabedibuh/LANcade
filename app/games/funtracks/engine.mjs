@@ -1,5 +1,7 @@
+import {raceAtlas} from './atlas.mjs'
 import {validBotLevel} from '../../public/bot-levels.js'
 import {alpineRace} from './alpine.mjs'
+import {motionStride} from './alpine-contact.mjs'
 import {draftStep} from './draft.mjs'
 import {nitroField,roadBottles} from './nitro.mjs'
 import {spawn} from 'node:child_process'
@@ -16,58 +18,56 @@ const executable='windows-x64/fun_tracks_recomp.exe'
 const native=handheld&&process.env.LANCADE_NATIVE_DIR
 const portable=native?join(native,'libturborally.so'):process.platform==='darwin'?join(local,'macos/engine/fun_tracks_recomp'):null
 const testWorker=handheld&&process.env.LANCADE_TEST_RALLY
+const packRoot=!handheld&&process.platform==='darwin'
+  ?fileURLToPath(new URL('../../../resources/turbo-rally/',import.meta.url)):local
 export const available=isSea()?getAssetKeys().includes('funtracks/data.json'):
   (portable||testWorker||process.platform==='win32')&&existsSync(portable||testWorker||join(local,executable))&&
-  ['data.json','previews/retro-0.jpg','previews/ignition-0.jpg','music/2.ogg'].every(name=>existsSync(join(local,name)))
-const load=key=>isSea()?Buffer.from(getAsset('funtracks/'+key)):readFileSync(join(local,key))
-const sounds=['CARS/COOPER/SOUND/00_A','CARS/PORSCHE/SOUND/00_A','CARS/MUSTANG/SOUND/00_A',
-  'CARS/VW/SOUND/00_A','CARS/DODGE/SOUND/00_A','CARS/NASCAR/SOUND/00_A','GENERAL/SOUND/BOOST/00_BOOST','GENERAL/SOUND/COLL/04_EXPLO',
-  'GENERAL/SOUND/COLL/06_MOS','GENERAL/SOUND/COLL/07_OMOS']
-const models=['COOPER','PORSCHE','JEEP','COP','MUSTANG','SCHOOL','VAN','VW','TRUCK','DODGE','NASCAR']
-// Numeric keys only. Keep the CD directory listing and all filenames local.
-const groups=['ROLL','SKID','COLL','BOOST','DIV']
-const regions=['CANADA','USA','CARIB','BRAZIL','AUSTRIA','ICELAND','JAPAN']
-let soundFiles
-function soundSample(id){
-  if(!soundFiles){
-    soundFiles=new Map()
-    for(const name of JSON.parse(load('data.json'))){
-      const m=/^(?:GENERAL\/SOUND\/([A-Z]+)|LEVELS\/([A-Z]+)\/SOUND)\/(\d\d)_[A-Z0-9_]+\.(?:WAV|PAT|XI)$/.exec(name)
-      if(!m)continue
-      const group=m[1]?groups.indexOf(m[1]):5+regions.indexOf(m[2])
-      if(group<0||(!m[1]&&group<5)||Number(m[3])>=16)continue
-      soundFiles.set(group*16+Number(m[3]),name)
+  ['previews/retro-0.jpg'].every(name=>existsSync(join(local,name)))&&
+  ['data.json','sfx.json','music/2.ogg','art/0.trb','motors.json'].every(name=>existsSync(join(packRoot,name)))
+const load=key=>isSea()?Buffer.from(getAsset('funtracks/'+key)):
+  readFileSync(join(key===executable?local:packRoot,key))
+// Legacy preview slots use the same masters as the in-race mixer.
+const sounds=['motor-0-0','motor-1-0','motor-4-0','motor-7-0','motor-9-0','motor-10-0','fx-48','fx-36','fx-38','fx-39']
+let motors
+// Four piecewise linear controls for the two engine voices. Preserve every
+// pitch and gain sample, including the neutral points of the original mixer.
+function motorTable(id){
+  motors??=JSON.parse(load('motors.json'))
+  const table=Buffer.alloc(800)
+  motors[id].forEach((line,k)=>{
+    for(let j=2;j<line.length;j+=2){
+      const x=line[j-2],a=line[j-1],end=line[j],b=line[j+1]
+      for(let i=x;i<=end;i++)table.writeInt8(Math.round(a+(b-a)*(i-x)/(end-x)),200*k+i)
     }
-  }
-  if(!soundFiles.has(id))throw Error('Missing race sound')
-  return load('data/'+soundFiles.get(id))
+  })
+  return table
+}
+let soundFiles
+function effectFile(key){
+  soundFiles??=new Map(Object.entries(JSON.parse(load('sfx.json'))))
+  if(!soundFiles.has(key))throw Error('Missing race sound')
+  return load(soundFiles.get(key))
 }
 function engineBank(id){
-  const base='data/CARS/'+models[id]+'/SOUND/'
-  const ext=[2,3,5,6,8].includes(id)?'.PAT':'.WAV'
-  const first=load(base+'00_A'+ext),size=Buffer.alloc(4)
+  const first=effectFile('motor-'+id+'-0'),size=Buffer.alloc(4)
   size.writeUInt32LE(first.length)
-  return Buffer.concat([size,load(base+'ENGINE.INF'),first,load(base+'01_A'+ext)])
+  const curve=motorTable(id)
+  return Buffer.concat([size,curve,first,effectFile('motor-'+id+'-1')])
 }
-function cover(id){
-  const style=id===1?'ignition':'retro'
-  const name='previews/'+style+'-cover.jpg'
-  const exists=isSea()?getAssetKeys().includes('funtracks/'+name):existsSync(join(local,name))
-  return load(exists?name:'previews/'+style+'-2.jpg')
-}
-export const raceAsset=(kind,track)=>kind==='fx'?soundSample(track):kind==='cover'?cover(track):kind==='engine'?engineBank(track):
-  kind==='car'?load('previews/car-'+track+'.png'):kind==='sound'?load('data/'+sounds[track]+'.WAV'):(kind==='ignition'||kind==='retro')?load('previews/'+kind+'-'+track+'.jpg'):kind==='preview'?load('previews/retro-'+track+'.jpg'):load('music/'+[2,3,4,5,6,6,7,5][track]+'.ogg')
+export const raceAsset=(kind,track)=>kind==='fx'?effectFile('fx-'+track):kind==='cover'?load('previews/retro-cover.jpg'):kind==='engine'?engineBank(track):
+  kind==='car'?load('previews/car-'+track+'.png'):kind==='sound'?effectFile(sounds[track]):(kind==='retro'||kind==='preview')?load('previews/retro-'+track+'.jpg'):load('music/'+[2,3,4,5,6,6,7,5][track]+'.ogg')
 // The harness provides a fixed 28 ms simulation clock only. The native adapter
 // enters the race loader directly without playing intro or pressing menu keys.
 const script='50000 end\n'
 const seats=12, statusBytes=(2+7*seats)*4, cameraBytes=seats*32
-const fixed=statusBytes+cameraBytes+768
+const fixed=statusBytes+cameraBytes
 
 export function launch({models,total,track,difficulty=1,botLevels=Array(total-models.length).fill(difficulty),obstacles,lapCount=3,slipstream=true,boostMode='classic'},frame,fail,interval=28) {
   if(!Array.isArray(botLevels)||botLevels.length!==total-models.length||!Array.from(botLevels).every(validBotLevel))
     throw new RangeError('Turbo Rally requires one skill per bot')
   const expanded=boostMode==='expanded'
   const alpine=track===7
+  const atlas=raceAtlas(load('art/'+track+'.trb'))
   const folder=mkdtempSync(join(tmpdir(),'LANcade-FT-'))
   let child,closed=false,timer,watchdog,stopPass,receive
   function cleanup(){
@@ -87,7 +87,9 @@ export function launch({models,total,track,difficulty=1,botLevels=Array(total-mo
     fail(error)
   }
   try {
+    const region=['CANADA','USA','CARIB','BRAZIL','AUSTRIA','ICELAND','JAPAN','CARIB'][track]
     for(const name of JSON.parse(load('data.json'))){
+      if(!name.startsWith('CARS/')&&!name.startsWith('LEVELS/'+region+'/'))continue
       if(!/^[A-Z0-9_./-]+$/.test(name)||name.includes('..')||name.startsWith('/'))throw Error('Invalid resource '+name)
       const path=join(folder,name)
       mkdirSync(dirname(path),{recursive:true})
@@ -117,11 +119,13 @@ export function launch({models,total,track,difficulty=1,botLevels=Array(total-mo
   child.stdout.on('error',abort)
   child.on('close',code=>{abort(Error('Turbo Rally exit '+code));cleanup()})
   const wake=Buffer.alloc(seats)
-  // After loading the grid, Alpine sends 14 doubles plus five barrier segments
-  // and receives 10 (bridge.c, alpine_loop). Only one tick is in flight.
-  const motion=alpine?Buffer.alloc(total*10*8):null
-  function advance(input,done){
+  // The native integrator interleaves terrain queries (1) with completed
+  // frames (2). Both are grid-wide, with one outstanding request at a time.
+  const motion=alpine?Buffer.alloc((1+total*motionStride)*8):null
+  let probe
+  function advance(input,sample,done){
     if(closed)return
+    probe=sample
     receive=done
     watchdog=setTimeout(()=>abort(Error('Alpine simulation stalled')),8000)
     child.stdin.write(Buffer.from(input.buffer))
@@ -134,12 +138,22 @@ export function launch({models,total,track,difficulty=1,botLevels=Array(total-mo
     if(stopPass){
       if(!receive||offset+data.length>motion.byteLength)return abort(Error('Invalid Alpine motion packet'))
       offset+=data.copy(motion,offset)
-      if(offset!==motion.byteLength)return
+      if(offset<8)return
+      const kind=motion.readDoubleLE(0)
+      const length=kind===1?(1+4*total)*8:kind===2?motion.byteLength:0
+      if(offset>length)return abort(Error('Invalid Alpine packet type or length'))
+      if(offset<length)return
+      offset=0
+      const values=new Float64Array(motion.buffer,motion.byteOffset+8,length/8-1)
+      if(kind===1){
+        try{child.stdin.write(Buffer.from(probe(values).buffer))}
+        catch(error){abort(error)}
+        return
+      }
       clearTimeout(watchdog)
       const done=receive
       receive=null
-      offset=0
-      done(new Float64Array(motion.buffer))
+      done(values)
       return
     }
     if(!buffer){
@@ -159,7 +173,7 @@ export function launch({models,total,track,difficulty=1,botLevels=Array(total-mo
     offset=0
     buffer=null
     clearTimeout(watchdog)
-    const pageBytes=header.readUInt32LE(4)*(65536+1024),meshBytes=header.readUInt32LE(8)*4,objects=header.readUInt32LE(12)
+    const pageBytes=header.readUInt32LE(4)*4,meshBytes=header.readUInt32LE(8)*4,objects=header.readUInt32LE(12)
     const end=fixed+pageBytes+meshBytes+objects*32,extra=packet.length-end
     const stride=alpine?64:expanded?40:16
     if(extra<0||extra>1500*stride||extra%stride)return abort(Error('Invalid scene layout'))
@@ -184,7 +198,7 @@ export function launch({models,total,track,difficulty=1,botLevels=Array(total-mo
             throw Error('Invalid Alpine vehicle probes')
           car.corners=corners
         }
-        const grid={cars,poses,meshes,palette:packet.subarray(fixed-768,fixed),pages:packet.subarray(fixed,fixed+pageBytes)}
+        const grid={cars,poses,meshes,atlas,palette:atlas.palette,pages:packet.subarray(fixed,fixed+pageBytes)}
         stopPass=alpineRace(grid,{models,total,botLevels,lapCount,obstacles,slipstream,boostMode},frame,abort,interval,advance)
       }catch(error){abort(error)}
       return
@@ -193,9 +207,14 @@ export function launch({models,total,track,difficulty=1,botLevels=Array(total-mo
       if(!extra)return abort(Error('Missing road edges for Expanded mode'))
       nitro=nitroField(roadBottles(packet.subarray(routeEnd),meshes,poses,total))
     }
+    let pages=packet.subarray(fixed,fixed+pageBytes)
+    if(pageBytes){
+      try{pages=atlas.pack(pages,false)}
+      catch(error){return abort(error)}
+    }
     const reply=frame({elapsed,route:extra?packet.subarray(end,routeEnd):null,start:words[1],cars,
       cameras:packet.subarray(statusBytes,statusBytes+total*32),
-      palette:packet.subarray(fixed-768,fixed),pages:packet.subarray(fixed,fixed+pageBytes),
+      palette:atlas.palette,pages,
       meshes,poses:nitro?nitro.tick(cars,poses,elapsed,green,previousKeys):poses})
     if(closed)return
     watchdog=setTimeout(()=>abort(Error('Engine stalled')),8000)

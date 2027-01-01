@@ -1,10 +1,10 @@
 # IronGRP 0.6.0 unter Windows
 
-IronGRP ist ein Konsolenprogramm für Sprite-Dateien. Der Doppelklick auf die EXE öffnet keinen Dateidialog. Ich habe die Befehle mit der [lokalen Anleitung](<file:///C:/Temp/irongrp-v0.6.0-windows-x86_64/README.md>) und dem [Änderungsprotokoll](<file:///C:/Temp/irongrp-v0.6.0-windows-x86_64/CHANGELOG.md>) abgeglichen. Der Export wurde hier nicht ausgeführt.
+IronGRP ist ein Konsolenprogramm für Sprite-Dateien. Der Doppelklick auf die EXE öffnet keinen Dateidialog. Ich habe die Befehle mit der [lokalen Anleitung](<../Privatarchiv/Quellen/cmd/README.md>) und dem [Änderungsprotokoll](<../Privatarchiv/Quellen/cmd/CHANGELOG.md>) abgeglichen. Der Export wurde hier nicht ausgeführt.
 
 ## 1. Archiv und Bildformate auseinanderhalten
 
-In deiner Installation liegt `C:\Temp\WarCraft 2\War2Dat.mpq`. Das ist ein Archiv. IronGRP kann nur eine **GRP** als Sprite-Eingabe verarbeiten. Für Farbe braucht es zusätzlich eine passende **PAL** mit 256 Farben. In deinem Installationsordner waren beide Formate nicht als lose Dateien vorhanden.
+In deiner Installation liegt `Privatarchiv\Quellen\WarCraft 2\War2Dat.mpq`. Das ist ein Archiv. IronGRP kann nur eine **GRP** als Sprite-Eingabe verarbeiten. Für Farbe braucht es zusätzlich eine passende **PAL** mit 256 Farben. In deinem Installationsordner waren beide Formate nicht als lose Dateien vorhanden.
 
 Für ein Archiv, dessen Inhalte du verwenden darfst, kannst du [Ladiks MPQ Editor](https://zezula.net/en/mpq/download.html) verwenden. Arbeite an einer Kopie, öffne sie über **Open MPQ** und lasse sie möglichst schreibgeschützt. Wähle die benötigten GRP- und PAL-Dateien aus und verwende **Extract** in einen eigenen Ordner, beispielsweise `C:\Temp\GRP-Arbeit\Quelle`. Erhalte die Unterordner, um Dateien gleichen Namens auseinanderzuhalten. Erscheinen nur anonyme Einträge, fehlt unter Umständen eine passende Dateiliste. Ein Umbenennen der MPQ in GRP funktioniert nicht.
 
@@ -12,10 +12,10 @@ Das ist kein universeller Export für Landschaftskacheln, Menüs, Karten, Filme 
 
 ## 2. PowerShell öffnen
 
-Drücke **Win + R**, gib `powershell` ein und drücke die Eingabetaste. Führe die folgenden Blöcke im selben Fenster aus.
+Drücke **Win + R**, gib `powershell` ein und drücke die Eingabetaste. Wechsle ins LANcade-Projektverzeichnis und führe die folgenden Blöcke im selben Fenster aus.
 
 ```powershell
-$iron = 'C:\Temp\irongrp-v0.6.0-windows-x86_64\irongrp.exe'
+$iron = '.\Privatarchiv\Quellen\cmd\irongrp.exe'
 & $iron --version
 & $iron grp-to-png --help
 $quelle = 'C:\Temp\GRP-Arbeit\Quelle'

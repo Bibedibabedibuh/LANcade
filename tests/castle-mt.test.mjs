@@ -23,10 +23,11 @@ test('Felsenpass besitzt pro Partei dieselbe Ausrichtung und getrennte Laufmaske
  }
 })
 
-test('Gold und EP gehen vollständig an die Lebenden, auch bei ungeradem Rest',()=>{
+test('Gold und volle Kampf-EP gehen an die Lebenden, auch bei ungeradem Rest',()=>{
  const b=start({},[0,1,2]),t=b.teams[0],[a,c,d]=t.heroes
  b.strike(t,{},Object.assign(d,{guard:0,level:30}),1000)
  assert.equal(d.dead,60)
+ a.combatTicks=c.combatTicks=80
  for(let i=0;i<2;i++)b.reward(t,{bounty:9,experience:13})
  for(const h of [a,c])assert.deepEqual([h.gold,h.xp],[469,13])
  assert.deepEqual([d.gold,d.xp],[460,0])
@@ -41,6 +42,7 @@ test('Gold und EP gehen vollständig an die Lebenden, auch bei ungeradem Rest',(
 test('Alle Klassen erreichen Stufe 30 und können sämtliche verdienten Punkte investieren',()=>{
  for(const k of heroes.keys()){
   const b=start({},[k]),t=b.teams[0],h=t.heroes[0]
+  h.combatTicks=80
   b.reward(t,{experience:150000})
   assert.equal(h.level,2)
   for(let l=3;l<=30;l++){

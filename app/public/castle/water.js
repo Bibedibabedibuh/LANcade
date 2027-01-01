@@ -1,3 +1,4 @@
+import {artillery} from './artillery.js'
 import {terrainFor} from './terrain.js'
 import {art,structure,playerTile} from './art.js'
 import {unitSize,flightHeight} from './units.js'
@@ -77,7 +78,10 @@ export function waterSurface(map,{crop=false}={}){
    g.save();g.translate(b.x,b.y);g.scale(1,-.77)
    const w=b.spriteWidth??67+b.level*2,color=colors.get(b.owner)
    if(b.sheet)g.drawImage(playerTile(b.sheet,0,b.time?96:0,96,96,color),-w/2,-w*.8,w,w)
-   else structure(g,art.structures,v.theme,b.k,0,0,w,!!b.time,false,color)
+   else if(v.motion?.tracks&&!b.time&&(b.k===1||b.k===6)&&v.motion.tracks.get(b.id)?.tower){
+    g.translate(-b.x,-b.y)
+    artillery(g,art.structures,b,w,v.motion.tracks.get(b.id),Infinity,v.theme,color,v)
+   }else structure(g,art.structures,v.theme,b.k,0,0,w,!!b.time,false,color)
    g.restore()
   }
   for(const [kind,list] of [t.heroes,t.mobs,t.pets].entries())for(const a of list){

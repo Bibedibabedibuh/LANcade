@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Board,STEP,GRACE,hint,matches,moves} from '../app/games/panic/board.mjs'
-import {dangerMusic,createMusic} from '../app/public/panic/music.js'
+import {dangerMusic,createMusic,playlist} from '../app/public/panic/music.js'
+import {remixes} from '../app/public/panic/remixes.js'
+import {remixScore} from '../app/public/panic/soundtrack.js'
 import {MAX_START,points,stopBonus,attackDelay,popAt,popTiming,SWAP,hoverMs,riseMs,speedAt,chainRows,comboBars} from '../app/public/panic/rules.js'
 import {createGame,ranking,finishStats} from '../app/games/panic/index.mjs'
 import {createGamepad,direction} from '../app/public/panic/gamepad.js'
@@ -1065,18 +1067,18 @@ test('The session waits for shared reveals, rejects spectators and duplicate cli
   results[0].presentationDone.then(()=>done=true)
   const next=(c,step)=>c.command('nextAward',{round,step})
   host.command('skipReport',{round})
-  next(host,0)
+  next(guest,0)
   assert.equal(host.state.report.step,0)
   const spectator=join({id:'extra',name:'Extra',avatar:0})
   next(spectator,0)
   assert.equal(host.state.report.step,0)
-  advance(Math.ceil(Math.max(0,-host.state.report.elapsed))+550)
-  next(guest,0);next(host,0);next(host,awards.length)
+  advance(Math.ceil(Math.max(0,-host.state.report.elapsed))+host.state.report.unlock+50)
+  next(guest,0);next(host,0);next(guest,awards.length)
   assert.equal(host.state.report.step,awards.length)
   guest.emit('close')
   const back=join(users[1])
   assert.equal(back.state.report.step,awards.length)
-  advance(650)
+  advance(back.state.report.unlock-back.state.report.elapsed+50)
   await Promise.resolve()
   assert.equal(done,false)
   next(back,awards.length)
@@ -1303,6 +1305,38 @@ test('Attack warnings scale and the lower layer reveals exactly one colour per b
   assert.equal(m.revealed,b.cells.slice(60,63).reverse().join(''))
   assert.equal(b.blocks.length,0)
 })
+test('Seven personal MIDI tracks rotate without repeats across rounds, pauses and lobby visits',()=>{
+  for(const random of [()=>0,()=>.999]){
+    const list=playlist(random)
+    let last
+    for(let i=0;i<5;i++){
+      const titles=new Set()
+      for(let j=0;j<7;j++){
+        const preview=list.prepare(),round=7*i+j+1
+        assert.equal(list.prepare(),preview)
+        const song=list.start(round)
+        assert.equal(song,preview)
+        assert.notEqual(song,last)
+        assert.equal(list.start(round),song)
+        last=song;titles.add(song.id)
+      }
+      assert.equal(titles.size,7)
+    }
+    list.select('lakitu-s-stage')
+    for(const i of [36,37])assert.equal(list.start(i).id,'lakitu-s-stage')
+    list.select('random')
+    assert.notEqual(list.start(38).id,'lakitu-s-stage')
+  }
+})
+function roomNodes(){
+  const param=()=>({setTargetAtTime(){},linearRampToValueAtTime(){}})
+  return {
+    createBiquadFilter:()=>({connect(){},frequency:param(),Q:{}}),
+    createConvolver:()=>({connect(){}}),
+    createDelay:()=>({connect(){},delayTime:param()}),
+    createStereoPanner:()=>({connect(){},pan:{setValueAtTime(){},linearRampToValueAtTime(){}}})
+  }
+}
 test('Music uses headroom hysteresis, ignores flying blocks and stops during pause',()=>{
   const b=board([])
   b.cells[6]=6
@@ -1315,33 +1349,37 @@ test('Music uses headroom hysteresis, ignores flying blocks and stops during pau
   assert.equal(dangerMusic(b.view(),false),false)
   const starts=[]
   let muted=false
-  const ctx={sampleRate:100,currentTime:0,createBuffer:()=>({getChannelData:()=>new Float32Array(100)}),
-    createGain:()=>({connect(){},gain:{setTargetAtTime(){muted=true},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}}),
-    createBufferSource:()=>({connect(){},playbackRate:{},start(t){starts.push(t)},stop(){}})}
+  const ctx={...roomNodes(),sampleRate:100,currentTime:0,createBuffer:()=>({getChannelData:()=>new Float32Array(100)}),
+    createGain:()=>({connect(){},gain:{cancelScheduledValues(){},setTargetAtTime(v){if(v===0)muted=true},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}}),
+    createBufferSource:()=>({connect(){},playbackRate:{setValueAtTime(){},exponentialRampToValueAtTime(){}},start(t){starts.push(t)},stop(){}})}
   const music=createMusic(ctx)
   music(b.view())
-  ctx.currentTime=.23;music(b.view())
+  ctx.currentTime=.25;music(b.view())
   b.cells[6]=1
-  ctx.currentTime=.5;music(b.view())
-  ctx.currentTime=.69;music(b.view())
-  const times=[...new Set(starts)]
-  assert.ok(times[3]-times[2]<times[1]-times[0])
+  ctx.currentTime=.58;music(b.view())
+  assert.ok(starts.length>3)
+  // The actual MIDI can have rests. Check the beat interval directly.
+  const score=remixScore(ctx,remixes[0])
+  const normal=score.step(0)
+  assert.ok(score.step(normal,{urgent:true})<normal)
   music(null)
   assert.equal(muted,true)
 })
 test('Music layers respond to tempo, chains, a duel and a single rescue cue per escape',()=>{
   const b=board([]).view(),notes=[]
-  const ctx={sampleRate:100,currentTime:0,createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+  const ctx={...roomNodes(),sampleRate:100,currentTime:0,createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
     createGain:()=>({connect(){},gain:{setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}}),
-    createBufferSource:()=>({connect(){},playbackRate:{},start(t){notes.push([this.playbackRate.value,t])},stop(){}})}
+    createBufferSource:()=>({connect(){},playbackRate:{setValueAtTime(){},exponentialRampToValueAtTime(){}},start(t){notes.push([this.playbackRate.value,t])},stop(){}})}
   const phrase=(changes,finale=false)=>{
     notes.length=0
-    createMusic(ctx)({...b,...changes},finale)
+    createMusic(ctx,remixes.find(s=>s.id==='lunge-fish-s-stage'))({...b,...changes},finale)
     return notes.slice()
   }
   const base=phrase({})
   assert.equal(phrase({level:35}).length,base.length+2)
-  assert.equal(phrase({chain:5}).length,base.length+1)
+  const chain=phrase({chain:2})
+  assert.ok(chain.length>base.length)
+  assert.ok(phrase({chain:5}).length>chain.length)
   assert.notDeepEqual(phrase({},true),phrase({level:35}))
   const music=createMusic(ctx)
   notes.length=0

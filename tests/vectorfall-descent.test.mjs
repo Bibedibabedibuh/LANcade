@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {course,flight,step,move,pilot} from '../app/public/vectorfall/rules.js'
+import {sectors,course,flight,step,move,pilot} from '../app/public/vectorfall/rules.js'
 import {descent,crashHold} from '../app/public/vectorfall/descent.js'
 import {wreckEffects} from '../app/public/vectorfall/wreck.js'
 import {synthesize,detonations} from '../app/public/vectorfall/sfx.js'
 
 function incident(sector,change={}){
-  const r={tempo:100,sector:(sector+1)%3,mode:'standard',protect:15,events:false}
+  const r={tempo:100,sector:(sector+sectors.length-5)%sectors.length,mode:'standard',protect:15,events:false}
   const b=course(31415,r)(22),g=b.gates[0]
   const p=pilot({id:'one',ship:3},6,r)
   for(let i=0;i<=32;i++){

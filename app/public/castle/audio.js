@@ -30,7 +30,7 @@ export function castleAudio(ctx){
   again.set(id,ctx.currentTime+gap)
   return true
  }
- function play(id,volume=.42,pos,field,delay=0,gap=.14,profile){
+ function play(id,volume=.42,pos,field,delay=0,gap=.14,profile,weather){
   if(muted||!id||ctx.state==='closed')return
   let pan=0
   if(pos&&field?.w){
@@ -39,17 +39,17 @@ export function castleAudio(ctx){
    if(d>=1.35)return
    volume*=Math.min(1,(1.35-d)*2)
   }
-  if(!allowed(id,gap))return
+  if(!allowed(weather?'weather':id,gap))return
   // Share the cooldown across alternate clips. Only roll for audible deaths.
   const death=profile&&pickDeath(profile,pos.boss)
   if(death)id=death.id
   const token=generation,at=ctx.currentTime+delay/1000
   if(id==='sword')id+='123'[Math.floor(Math.random()*3)]
   load(id).then(buffer=>{
-   if(generation!==token||ctx.currentTime-at>.55||active.size>=(pos?9:13))return
+   if(generation!==token||ctx.currentTime-at>.55||!weather&&active.size>=(pos?9:13))return
    const source=ctx.createBufferSource(),gain=ctx.createGain()
    source.buffer=buffer
-   if(death)source.playbackRate.value=death.rate
+   if(death||weather)source.playbackRate.value=(death||weather).rate
    gain.gain.value=volume*.55
    source.connect(gain)
    if(pan&&ctx.createStereoPanner){
@@ -69,7 +69,7 @@ export function castleAudio(ctx){
   for(const s of active)s.stop()
   active.clear();again.clear()
  }
- function frame(old,state,hero,field,watch){
+ function frame(old,state,hero,field,watch,rescued=false){
   if(muted)return
   // Waves are shared across views. Compare local events only within one perspective.
   const prev=old?.view===state.view?old?.team:null
@@ -82,7 +82,9 @@ export function castleAudio(ctx){
    return
   }
   if(prev&&t.signals?.some(p=>p.slot!==hero.slot&&!prev.signals?.some(q=>q.slot===p.slot&&q.tick===p.tick)))play('rank',.3,undefined,undefined,0,.6)
-  if(last?.dead&&!hero.dead)play('heal',.38)
+  // Both participants hear one fanfare. Ordinary respawns keep the healing cue.
+  if(rescued)play('orescue',.34)
+  else if(last?.dead&&!hero.dead)play('heal',.38)
   if(!old||old.wave!==state.wave)play(state.wave?'ocapture':'hcapture',.44)
   if(prev?.hp&&!t.hp)play('bldexpl1')
   else if(!watch){
@@ -112,6 +114,7 @@ export function castleAudio(ctx){
     if(f.action==='level')play('hrescue',.34,f,field,0,2)
     else if(allowed('work',2))voices.announce('hwrkdone')
    }else if(f.type==='ring'){
+    if(rescued&&f.action==='revive')continue
     const sounds={revive:'heal',item:'spell',counter:'runes',summon:'raise-dead',blast:'explode',breach:'explode'}
     play(sounds[f.action],.36,f,field)
    }
@@ -119,6 +122,7 @@ export function castleAudio(ctx){
  }
  return {
   play,frame,stop,
+  thunder(cue){play('thunder',.53,null,null,cue.delay,.85,null,cue)},
   announce(clip){if(!muted)voices.announce(clip)},
   select(kind,k){play(kind==='castle'?'hchant':selection[k],.38,undefined,undefined,0,.65)},
   say(k,action){if(!muted)voices.say(k,action)},

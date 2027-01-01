@@ -138,8 +138,8 @@ export function groundShadows(material){
               +vec3(.036,.37,.59)*vfIon.w*footprint*(1.-vfIon.z);
           }
           if(vfContact.w>.05 && p.y<-.9 && p.y> -5.8 && abs(p.x)<2.5){
-            float boost=max(0.,vfShape.w),brake=max(0.,-vfShape.w);
-            vec3 tint=mix(vec3(1.,.136,.012),vec3(.018,1.,.4),boost);
+            float boost=clamp(vfShape.w,0.,1.),brake=max(0.,-vfShape.w);
+            vec3 tint=mix(vec3(1.,.136,.012),vfShape.w>1.5?vec3(.085,.51,1.):vec3(.018,1.,.4),boost);
             tint=mix(tint,vec3(1.,.006,.014),brake);
             vec2 uv=vec2((abs(p.x)-.38)*1.13,(p.y+2.63+.36*boost)*(.84-.15*boost+.4*brake));
             float heat=exp2(-2.2*dot(uv,uv))*vfContact.w*max(0.,1.-vfContact.z);

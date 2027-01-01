@@ -1,8 +1,11 @@
-import {attacks,aimed,radius,spellStrength,mana,recovery,activeSkills,skillLevels,castRange,inside,distance,heroAttack,attackInterval,attackRange,equipped} from '../../public/castle/rules.js'
+import {combatXpTicks,attacks,aimed,radius,spellStrength,mana,recovery,activeSkills,skillLevels,castRange,inside,distance,heroAttack,attackInterval,attackRange,equipped} from '../../public/castle/rules.js'
 
 const point=({x,y})=>({x,y})
 const near=(a,b,r)=>distance(a,b)<=r
 const live=a=>a.hp>0&&!a.dead
+export function engage(h){
+ if(live(h))h.combatTicks=combatXpTicks
+}
 const second=v=>Math.max(0,Math.round((v-.1)*100)/100)
 const tickDown=(o,keys)=>{for(const key of keys)if(o[key])o[key]=second(o[key])}
 const dir=(a,b)=>{
@@ -35,8 +38,8 @@ export function spellError(h,i){
 }
 export function heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore}){
  const targets=(t,p,r)=>t.mobs.filter(m=>near(p,m,r)&&visible(t,m))
- function effect(t,h,shape,from,to,r=0){
-  fx(t,'class',from,r,attacks[h.k][3],to,h,{shape})
+ function effect(t,h,shape,from,to,r=0,artSkill){
+  fx(t,'class',from,r,attacks[h.k][3],to,h,{shape,artSkill})
  }
  function blossom(t,h,p){
   if(!h.skills[3]||!live(h))return
@@ -220,11 +223,11 @@ export function heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore})
   const record=()=>{h.record.burst=Math.max(h.record.burst,h.record.kills-before)}
   const zone=(kind,time,value,extra)=>field(t,h,p,kind,r,time,value,extra)
   const friends=t.heroes.filter(a=>live(a)&&near(h,a,r))
-  const event=(shape,from=h,to=p)=>effect(t,h,shape,from,to,r)
+  const event=(shape,from=h,to=p)=>effect(t,h,shape,from,to,r,i)
   const group=targets(t,p,r)
   const boost=master&&q!=null?1.25:1
   const far=along(h,d,castRange(h)*1.5)
-  const area=(center=p,size=r)=>fx(t,'ring',center,size,color,null,null)
+  const area=(center=p,size=r)=>fx(t,'ring',center,size,color,null,null,{artSkill:i,school:h.k})
   if(k===0){
    if(!i){
     const start=point(h),heading=dir(h,charge)
@@ -258,7 +261,7 @@ export function heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore})
    }else if(i===1){
     for(const a of group)if(a.resist!=='Eis'){
      a.frost=(2+.14*level)*(a.boss?.35:1)
-     a.stun=Math.max(a.stun,a.frost);stop(t,a)
+     a.stun=Math.max(a.stun,a.frost);stop(t,a);engage(h)
     }
     event('ice',p)
    }else{
@@ -290,7 +293,7 @@ export function heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore})
     for(const a of targets(t,h,q===0?110:q===1?221:r)){
      if(a.k===4)continue
      a.lure=Math.max(a.lure||0,((q===0?5:q===1?2:3)+.2*level)*boost*echo*(a.boss?.35:1))
-     a.taunt=h.id;a.weaken=true;stop(t,a)
+     a.taunt=h.id;a.weaken=true;stop(t,a);engage(h)
     }
     area(h,q===0?110:q===1?221:r)
    }else if(i===1){
@@ -319,7 +322,7 @@ export function heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore})
   if(k===5){
    if(!i){
     for(const a of group)if(a.k!==4){
-     a.root=Math.max(a.root||0,(3+.2*level)*echo*(a.boss?.35:1));a.rootBy=h.id
+     a.root=Math.max(a.root||0,(3+.2*level)*echo*(a.boss?.35:1));a.rootBy=h.id;engage(h)
      a.thorns=q===0?36*power*boost:0
     }
     h.cycle=true
@@ -465,7 +468,9 @@ export function heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore})
    if(kind==='meteor'&&!f.time){
     detonate(t,h,f,r,power,f.refund);fx(t,'impact',f,r,'#ff912a',null,h,{projectile:'meteor',action:'blast'})
    }
-   if(kind==='shards')for(const a of targets(t,f,r))if(a.k!==4)a.slow=Math.max(a.slow||0,.6)
+   if(kind==='shards')for(const a of targets(t,f,r))if(a.k!==4){
+    a.slow=Math.max(a.slow||0,.6);engage(h)
+   }
    if(kind==='fuse'&&!f.time){
     if(f.q===0)field(t,h,f,'shards',r,4*f.boost,0)
     for(const m of targets(t,f,f.q===1?72:r)){
@@ -480,7 +485,9 @@ export function heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore})
    if(kind==='poison')for(const a of targets(t,f,r))if(a.k!==4){
     a.slow=1;hurt(a,power*.1,h)
    }
-   if(kind==='silence')for(const a of targets(t,f,r))a.muted=.2
+   if(kind==='silence')for(const a of targets(t,f,r)){
+    a.muted=.2;engage(h)
+   }
    if(kind==='tree'){
     for(const a of [...t.heroes,...t.pets])if(live(a)&&near(f,a,r)){
      if(age%10===0)heal(a,power,h)
@@ -499,7 +506,7 @@ export function heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore})
    if(kind==='gust'){
     if(ult!==0){f.x+=d.x*17;f.y+=d.y*17}
     for(const a of targets(t,f,r)){
-     if(ult===0||a.k===4)a.slow=1
+     if(ult===0||a.k===4){a.slow=1;engage(h)}
      if(f.hit.includes(a.id))continue
      f.hit.push(a.id);magic(a,power,h)
      push(t,a,d,70)

@@ -1,5 +1,5 @@
 import {coast} from './inertia.js'
-import {action,lateral,clamp,smooth,mix} from './rules.js'
+import {sectorKit,action,lateral,clamp,smooth,mix} from './rules.js'
 
 // Mass here is relative to the pilot. Negative longitudinal velocity
 // denotes oncoming traffic. These values never feed back into race physics.
@@ -35,7 +35,7 @@ export function recordContact(p,h,x,y,t,sector,guard,protectedHit,near=false){
   const zone=high?'visor':low?'keel':type==='drone'?'engine':
     edge>.26?'wing':type==='traffic'||type==='block'?'nose':'tail'
   const seed=mix(h.tick,p.slot)
-  p.contact={at:t,type,k:h.k,sector,material,zone,side,x,y,lane,guard,level,seed,
+  p.contact={at:t,type,k:h.k,sector:sectorKit(sector),material,zone,side,x,y,lane,guard,level,seed,
     centre:type==='collapse'?Math.floor(h.d/8)*8+4:undefined,
     pan:clamp(along+.29*steer,-1,1),strength,steer,high,low,speed,
     family:((h.i||0)*3+(h.j||0)+Math.floor(lane+.5))&3}

@@ -5,6 +5,8 @@ const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const base = pathToFileURL(path.resolve(path.dirname(process.execPath), '.lancade/') + path.sep).href;
 const keys = new Set(sea.getAssetKeys());
+const codecs = JSON.parse(sea.getAsset('codecs.json','utf8'));
+const {brotliDecompressSync} = require('node:zlib');
 const relative = url => decodeURIComponent(url.slice(base.length));
 mod.registerHooks({
   resolve(spec, ctx, next) {
@@ -22,7 +24,12 @@ mod.registerHooks({
   },
   load(url, ctx, next) {
     if (!url.startsWith(base)) return next(url, ctx);
-    return {format:ctx.format, source:sea.getAsset(relative(url), 'utf8'),shortCircuit:true};
+    const key=relative(url);
+    // Shared game modules are also loaded by Node before the HTTP server starts.
+    const source=key.startsWith('public/') && codecs[key.slice(7)]==='br'
+      ? brotliDecompressSync(Buffer.from(sea.getAsset(key))).toString('utf8')
+      : sea.getAsset(key,'utf8');
+    return {format:ctx.format,source,shortCircuit:true};
   }
 });
 mod.createRequire(base + 'bootstrap.cjs')('./server.mjs');

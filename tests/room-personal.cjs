@@ -74,11 +74,33 @@ async function run(){
   if(editable){
     const initial=await h.locator('body').evaluate(()=>({...window.lcPersonal}))
     assert.ok(Object.keys(initial).length,id+' no values')
+    if(id==='bugbusters'){
+      const track=h.locator('#track')
+      assert.equal(await track.inputValue(),'random')
+      await track.selectOption('chill')
+      assert.equal(await h.locator('#nowPlaying').textContent(),'Chill')
+      assert.equal(await g.locator('#track').inputValue(),'random')
+      await g.locator('#track').selectOption('fever')
+      assert.equal(await g.locator('#nowPlaying').textContent(),'Fever')
+      assert.equal(await track.inputValue(),'chill')
+      await h.locator('.personal-reset').click()
+      assert.equal(await track.inputValue(),'random')
+      assert.equal(await g.locator('#track').inputValue(),'fever')
+      await track.selectOption('chill')
+    }
     if(id==='brickstorm'){
+      const fx=h.locator('[data-personal=fxMode]')
+      assert.deepEqual(await fx.locator('option').allTextContents(),['Normal','Overdrive'])
+      assert.equal(initial.fxMode,0)
+      const preview=h.locator('canvas.personal-preview')
+      const normal=await preview.evaluate(c=>c.toDataURL())
+      await fx.selectOption('1')
+      assert.notEqual(await preview.evaluate(c=>c.toDataURL()),normal,'preview reflects the selected effects')
+      assert.equal(await h.locator('body').evaluate(()=>window.lcPersonal.fxMode),1)
+      assert.equal(await g.locator('[data-personal=fxMode]').inputValue(),'0')
       const designs=h.locator('[data-personal=blockStyle]')
       assert.deepEqual(await designs.locator('option').allTextContents(),['Classic','Prisma','Patchwork','Kobolde','Fruchtgummi','Pop-Art'])
       assert.equal(initial.blockStyle,0)
-      const preview=h.locator('canvas.personal-preview')
       const previews=new Set()
       for(let style=0;style<6;style++){
         await designs.selectOption(String(style))
@@ -86,9 +108,20 @@ async function run(){
       }
       assert.equal(previews.size,6,'BRICKSTORM shows each design in its preview')
       await h.locator('.personal-reset').click()
+      assert.equal(await fx.inputValue(),'0')
       assert.equal(await designs.inputValue(),'0')
     }
     if(id==='panic'){
+      const track=h.locator('#track')
+      assert.equal(await track.inputValue(),'random')
+      await track.selectOption('gargantua-blargg-s-stage')
+      assert.equal(await h.locator('#nowPlaying').textContent(),"Gargantua Blargg's Stage")
+      assert.equal(await g.locator('#track').inputValue(),'random')
+      await g.locator('#track').selectOption('yoshi-s-stage')
+      assert.equal(await track.inputValue(),'gargantua-blargg-s-stage')
+      await h.locator('.personal-reset').click()
+      assert.equal(await track.inputValue(),'random')
+      assert.equal(await g.locator('#track').inputValue(),'yoshi-s-stage')
       for(const frame of [h,g])assert.equal(await frame.locator('[data-personal=symbols]').count(),0)
       const preview=h.locator('canvas.personal-preview')
       const pixels=()=>preview.evaluate(c=>c.toDataURL())
@@ -119,6 +152,7 @@ async function run(){
         await h.locator('.personal-reset').click()
         assert.ok(await pixels()===baseline,'Preview reset after '+key)
       }
+      await track.selectOption('raphael-the-raven')
     }
     const gallery=h.locator('.personal-gallery')
     if(await gallery.count())await gallery.locator(':scope > summary').click()
@@ -203,13 +237,21 @@ async function run(){
     if(checks.length)errors.push([id,checks])
     const original=await g.locator('body').evaluate(()=>({...window.lcPersonal}))
     assert.deepEqual(original,initial,id+' guest values')
-    if(!process.env.LC_TEST_PLAY&&['galopp','kickring','hoehenrausch','brickstorm','panic'].includes(id)){
+    if(!process.env.LC_TEST_PLAY&&['galopp','kickring','hoehenrausch','brickstorm','bugbusters','panic'].includes(id)){
       const saved=await h.locator('body').evaluate(()=>({...window.lcPersonal}))
       await host.click('#back')
       if(await host.isVisible('#accept'))await host.click('#accept')
       await host.waitForSelector('#home:visible')
       h=await enter(host,id)
       assert.deepEqual(await h.locator('body').evaluate(()=>window.lcPersonal),saved,id+' after reopening')
+      if(id==='panic'){
+        assert.equal(await h.locator('#track').inputValue(),'raphael-the-raven')
+        assert.equal(await h.locator('#nowPlaying').textContent(),'Raphael the Raven')
+      }
+      if(id==='bugbusters'){
+        assert.equal(await h.locator('#track').inputValue(),'chill')
+        assert.equal(await h.locator('#nowPlaying').textContent(),'Chill')
+      }
     }
     if(!process.env.LC_TEST_PLAY)await h.locator('.personal-reset').click()
     if(!process.env.LC_TEST_PLAY)assert.deepEqual(await h.locator('body').evaluate(()=>window.lcPersonal),initial,id+' reset')

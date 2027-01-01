@@ -1,3 +1,4 @@
+import {inflateSync} from 'node:zlib'
 import {paintShade} from '../../app/public/funtracks/paint.js'
 import {launch} from '../../app/games/funtracks/engine.mjs'
 import {writeFileSync} from 'node:fs'
@@ -22,7 +23,12 @@ function run(model){
       if(start&&tick-start===35){
         stop()
         console.log('Model, 0-60 ms, speed after 36 ticks:',model,accel,speed)
-        const data=Buffer.concat(chunks),atlas=Buffer.concat(pages),meshes=[]
+        const data=Buffer.concat(chunks),encoded=Buffer.concat(pages),atlas=[],meshes=[]
+        for(let i=0;i<encoded.length;){
+          const n=encoded.readUInt32LE(i+8)
+          atlas.push(inflateSync(encoded.subarray(i+12,i+12+n)))
+          i+=12+Math.ceil(n/4)*4
+        }
         for(let i=0;i<data.length;){
           const n=data.readInt32LE(i)
           meshes.push(new Int32Array(data.buffer,data.byteOffset+i+4,n))
@@ -40,7 +46,7 @@ function run(model){
                 const v=2+d[i+1+k]*3
                 return [d[v],-d[v+1],d[v+2],d[i+4+k*2]/256,d[i+5+k*2]/256]
               })
-              tris.push({points,page:d[i+10]*66560,part,surface:d[i]>>>16})
+              tris.push({points,page:d[i+10],part,surface:d[i]>>>16})
             }
             i+=len
           }
@@ -77,14 +83,14 @@ function rasterize(tris,atlas,model){
         const at=k=>a[k]+s*(c[k]-a[k])+q*(d[k]-a[k])
         const k=y*width+x,z=at(2)
         if(z<depth[k])continue
-        const index=atlas[tri.page+1024+(at(3)&255)+(at(4)&255)*256]
-        const color=tri.page+index*4
-        if(atlas[color+3]<32)continue
+        const image=atlas[tri.page]
+        const color=4*((at(3)&255)+(at(4)&255)*256)
+        if(image[color+3]<32)continue
         depth[k]=z
-        for(let j=0;j<3;j++)rgba[4*k+j]=Math.min(255,atlas[color+j]*(.82+sun*.51)+spec+6+j*2)
+        for(let j=0;j<3;j++)rgba[4*k+j]=Math.min(255,image[color+j]*(.82+sun*.51)+spec+6+j*2)
         rgba[4*k+3]=255
         // Store a transparent greyscale paint layer below the unpainted view.
-        const shade=tri.part||tri.surface===37||tri.surface===17&&model!==6?0:paintShade(model,atlas[color],atlas[color+1],atlas[color+2],at(3)&255,at(4)&255)
+        const shade=tri.part||tri.surface===37||tri.surface===17&&model!==6?0:paintShade(model,image[color],image[color+1],image[color+2],at(3)&255,at(4)&255)
         const offset=4*(width*height+k)
         rgba[offset]=Math.min(255,255*shade*(.82+sun*.51))
         rgba[offset+1]=Math.min(255,spec+6)

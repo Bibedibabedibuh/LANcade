@@ -1,5 +1,35 @@
 import {main,position,sectors,hazardNodes,traffic,slideStart,springStart,mobileCount} from './alpine.js'
 import {trapOffset,trapMesh,boards,crossings} from './alpine-traps.js'
+import {master,effectsMix} from './sfx.js'
+
+// The PCM16 masters have a trailing lcFX chunk. Its clock and loop markers
+// use simulation ticks, independent of the higher sample rate on disk.
+function authored(ctx,data){
+  const v=new DataView(data),p=data.byteLength-20
+  if(p<44||v.getUint32(0)!==0x52494646||v.getUint32(p)!==0x6c634658)return null
+  const length=v.getUint32(40,true)/2,hz=v.getUint32(24,true),rate=v.getUint32(p+8,true)
+  const from=v.getUint32(p+12,true)/rate,to=v.getUint32(p+16,true)/rate
+  if(v.getUint32(8)!==0x57415645||v.getUint16(20,true)!==1||v.getUint16(22,true)!==1||
+     v.getUint16(34,true)!==16||v.getUint32(36)!==0x64617461||v.getUint32(p+4,true)!==12||
+     !length||!Number.isInteger(length)||44+length*2!==p||!rate||!hz||from>to||to>length/hz)
+    throw Error('Invalid Turbo Rally master')
+  const clip=ctx.createBuffer(1,length,hz),out=clip.getChannelData(0)
+  for(let i=0;i<length;i++)out[i]=v.getInt16(44+2*i,true)/32768
+  return {clip,rate,from,to}
+}
+
+// Keep the disc's mono PCM clock. This avoids inflating 11 kHz scenery to
+// the device rate in the cache. Other RIFF layouts use the browser decoder.
+function pcm(ctx,data){
+  const v=new DataView(data)
+  if(v.getUint16(20,true)!==1||v.getUint16(22,true)!==1||v.getUint16(34,true)!==8||
+     v.getUint32(36)!==0x64617461)return ctx.decodeAudioData(data)
+  const bytes=new Uint8Array(data,44,v.getUint32(40,true))
+  const clip=ctx.createBuffer(1,bytes.length,v.getUint32(24,true))
+  const x=clip.getChannelData(0)
+  for(let i=0;i<x.length;i++)x[i]=(bytes[i]-128)/128
+  return clip
+}
 
 // Overlap the two ends of the original engine cycle. The last sample then
 // leads directly into the first unblended sample, at every playback rate.
@@ -19,7 +49,9 @@ export function engineCycle(ctx,clip){
 
 // The disc mixes RIFF samples and signed Gravis patches. Preserve the source
 // playback clock even when Web Audio resamples WAV to the output device rate.
-export async function decodeVoice(ctx,data){
+export async function decodeVoice(ctx,data,part=0,model=0){
+  const prepared=authored(ctx,data)
+  if(prepared)return voiceLevel(prepared.clip,prepared.rate)
   const view=new DataView(data)
   let clip,rate
   if(view.getUint32(0)===0x47463150){
@@ -37,9 +69,12 @@ export async function decodeVoice(ctx,data){
     }
   }else{
     rate=view.getUint32(24,true)
-    clip=await ctx.decodeAudioData(data)
+    clip=await pcm(ctx,data)
   }
-  const cycle=engineCycle(ctx,clip),samples=cycle.getChannelData(0)
+  return voiceLevel(master(engineCycle(ctx,clip),-1-part,0,0,model),rate)
+}
+function voiceLevel(cycle,rate){
+  const samples=cycle.getChannelData(0)
   let sum=0
   for(const sample of samples)sum+=sample*sample
   return {cycle,rate,level:Math.min(.32,.021/Math.max(.001,Math.sqrt(sum/samples.length)))}
@@ -52,9 +87,16 @@ export function voiceCurve(table,index,part){
 
 // The race banks contain standalone samples, delta-coded FastTracker
 // instruments and Gravis patches. Effects also need the non-looped attack.
-export async function decodeEffect(ctx,data){
+export async function decodeEffect(ctx,data,id){
+  const prepared=authored(ctx,data)
+  if(prepared)return prepared
+  const fx=await decodeSample(ctx,data)
+  if(id!=null)master(fx.clip,id,fx.from,fx.to)
+  return fx
+}
+async function decodeSample(ctx,data){
   const v=new DataView(data),format=v.getUint32(0)
-  if(format===0x52494646)return {rate:v.getUint32(24,true),clip:await ctx.decodeAudioData(data)}
+  if(format===0x52494646)return {rate:v.getUint32(24,true),clip:await pcm(ctx,data)}
   const xi=format===0x45787465
   if(!xi&&format!==0x47463150)throw Error('Unknown race sample')
   const start=xi?338:335,mode=v.getUint8(xi?312:294)
@@ -109,12 +151,13 @@ export function turboStarts(){
 }
 
 export function raceAudio(){
-  let bottleDriver,bottles=0
+  let bottleDriver,bottles=0,reserve=0,buses
   const bank=new Map(),oneShots=new Set()
   let ctx,score,engine=[],model=-1,track=-1,loading,closed=false,table,rpm=1,muted=false,followed
   const report=e=>{if(!closed&&e.name!=='AbortError')console.warn('Turbo Rally audio',e)}
   function ensure(){
     ctx??=new AudioContext()
+    buses??=effectsMix(ctx)
     if(ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(report)
   }
   async function load(path,options){
@@ -123,11 +166,14 @@ export function raceAudio(){
     return r.arrayBuffer()
   }
   function stop(voice){
-    if(!voice)return
+    if(!voice||voice.stopped)return
+    voice.stopped=true
+    oneShots.delete(voice)
+    voice.gain.gain.cancelScheduledValues(ctx.currentTime)
     voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.009)
     voice.src.stop(ctx.currentTime+.05)
   }
-  function play(clip,loop,volume,fx){
+  function play(clip,loop,volume,fx,bus='engine'){
     const src=ctx.createBufferSource(),gain=ctx.createGain()
     src.lcEffect=!!fx
     src.buffer=clip
@@ -135,11 +181,11 @@ export function raceAudio(){
     if(fx)src.playbackRate.value=fx.speed
     src.loop=loop
     gain.gain.value=0
-    gain.gain.setTargetAtTime(volume,ctx.currentTime,.012)
+    gain.gain.setTargetAtTime(volume,ctx.currentTime,loop?.012:.003)
     src.connect(gain)
     const pan=fx&&ctx.createStereoPanner()
-    if(pan){pan.pan.value=fx.pan;gain.connect(pan);pan.connect(ctx.destination)}
-    else gain.connect(ctx.destination)
+    if(pan){pan.pan.value=fx.pan;gain.connect(pan);pan.connect(buses[bus])}
+    else gain.connect(bus===null?ctx.destination:buses[bus])
     const voice={src,gain,pan}
     src.onended=()=>{src.disconnect();gain.disconnect();pan?.disconnect();oneShots.delete(voice)}
     src.start(0,fx?.offset??0)
@@ -155,19 +201,19 @@ export function raceAudio(){
     try{
       const data=await load('music/'+next,{signal:request.signal})
       if(request.signal.aborted)return
-      // Decode the local CD track once. Both music and effects now use the
+      // Decode the packaged loop once. Both music and effects use the
       // same unlocked output, without a second HTML media autoplay gate.
       const music=await ctx.decodeAudioData(data)
-      if(!closed&&!request.signal.aborted)score=play(music,true,.59)
+      if(!closed&&!request.signal.aborted)score=play(music,true,.59,undefined,null)
     }catch(e){if(request===loading)track=-1;report(e)}
   }
   function buffer(path){
     if(!bank.has(path))bank.set(path,load(path).then(async data=>{
-      if(path.startsWith('fx/'))return decodeEffect(ctx,data)
-      if(!path.startsWith('engine/'))return ctx.decodeAudioData(data)
+      if(path.startsWith('fx/'))return decodeEffect(ctx,data,Number(path.slice(3)))
       const cut=804+new DataView(data).getUint32(0,true)
       const info=new Int8Array(data,4,800)
-      const parts=await Promise.all([data.slice(804,cut),data.slice(cut)].map(b=>decodeVoice(ctx,b)))
+      const modelId=Number(path.slice(7))
+      const parts=await Promise.all([data.slice(804,cut),data.slice(cut)].map((b,i)=>decodeVoice(ctx,b,i,modelId)))
       return {info,parts}
     }).catch(e=>{bank.delete(path);throw e}))
     return bank.get(path)
@@ -186,12 +232,33 @@ export function raceAudio(){
   const ignition=[]
   function resetEffects(){
     weatherLevel=0;weatherTime=undefined
-    generation++;serial=0;signal=undefined;followed=undefined;starts=turboStarts();ignition.length=0
+    generation++;signal=undefined;followed=undefined;starts=turboStarts();ignition.length=0
+    bottleDriver=null
     oneShots.forEach(stop)
     for(const entry of loops.values())stop(entry.voice)
     loops.clear()
   }
-  function sample(id,volume,pan=0,hz=0){
+  // Keep the most audible simultaneous hits. Four ignition channels
+  // are separately reserved. Local confirmations always take precedence.
+  function admit(id,volume,priority){
+    let weakest,same=0,quiet
+    for(const v of oneShots){
+      if(v.priority===undefined)continue
+      if(v.id===id){
+        same++
+        if(!quiet||quiet.volume>v.volume)quiet=v
+      }
+      if(!weakest||v.priority<weakest.priority||
+        v.priority===weakest.priority&&v.volume<weakest.volume)weakest=v
+    }
+    const victim=same>=(id===35?3:id===40?2:5)?quiet:oneShots.size>=16?weakest:null
+    if(!victim)return true
+    if(victim.priority>priority||victim.priority===priority&&victim.volume>volume)return false
+    stop(victim)
+    return true
+  }
+  let variation=0
+  function sample(id,volume,pan=0,hz=0,local=false){
     const stamp=generation
     // Keep the dry attack for wood and snow impacts. The scenery samples
     // run for several seconds and would mask the next warning at race speed.
@@ -199,10 +266,14 @@ export function raceAudio(){
     const tail=plank?(hz<11000?.18:.39):course===7&&id===69?.48:0
     buffer('fx/'+id).then(fx=>{
       if(closed||stamp!==generation||model<0)return
-      const speed=hz?Math.max(.35,Math.min(3,hz/fx.rate)):1
+      const priority=local||id===64||id===65?3:[36,37,38,39,67,69,165].includes(id)?2:id===40?0:1
+      if(!admit(id,volume,priority))return
+      const shift=[32,33,35,40,41].includes(id)?[1,.983,1.012,.994,1.019][variation++%5]:1
+      const speed=(hz?Math.max(.35,Math.min(3,hz/fx.rate)):1)*shift
       // The first distinct knock starts about 4,500 samples into KLUNK.
       const offset=plank?4160/fx.rate:0
-      const voice=play(fx.clip,false,plank?volume*1.5:volume,{...fx,pan,speed,offset})
+      const voice=play(fx.clip,false,plank?volume*1.5:volume,{...fx,pan,speed,offset},priority===3?'feedback':'hits')
+      Object.assign(voice,{id,volume,priority})
       if(tail){
         voice.gain.gain.setTargetAtTime(0,ctx.currentTime+tail,.042)
         voice.src.stop(ctx.currentTime+tail+.22)
@@ -229,11 +300,17 @@ export function raceAudio(){
         const end=part.to||clip.duration,from=part.from||0
         const at=elapsed*initial
         const offset=at>=end?from+(at-from)%(end-from):at
-        entry.voice=play(clip,true,0,{...part,pan:entry.pan,speed:initial,offset})
+        const bus=motor?'rivals':['road','bog','skid'].includes(key)?'road':'scene'
+        entry.voice=play(clip,true,0,{...part,pan:entry.pan,speed:initial,offset},bus)
+        // A newly decoded loop must not wait for the next network packet.
+        tuneLoop(entry)
       }).catch(e=>{if(loops.get(key)===entry)loops.delete(key);report(e)})
     }
-    Object.assign(entry,{pan,active:true})
-    if(!entry.voice)return
+    Object.assign(entry,{pan,volume,speed,hz,active:true})
+    if(entry.voice)tuneLoop(entry)
+  }
+  function tuneLoop(entry){
+    let {pan,volume,speed,hz}=entry
     const {gain,src,pan:stereo}=entry.voice
     if(entry.motor){
       const curve=voiceCurve(entry.motor.info,speed,0)
@@ -250,7 +327,7 @@ export function raceAudio(){
     const request=ignition[channel]={}
     buffer(path).then(data=>{
       if(closed||model<0||request!==ignition[channel])return
-      request.voice=play(data.clip??data,false,volume,{pan,speed:1})
+      request.voice=play(data.clip,false,volume,{pan,speed:1},channel<2?'feedback':'rivals')
       oneShots.add(request.voice)
     }).catch(report)
   }
@@ -330,14 +407,11 @@ export function raceAudio(){
     }
     for(const {i,d,dx,dz,channel} of starts(poses,n/40,players.length,elapsed)){
       if(channel===0){
-        if(course===7)ignite(0,'sound/6',.28)
-        else{
-          ignite(0,'fx/48',.145*.625)
-          ignite(1,'fx/'+(52+(poses[i*40+7]>>>26)),.145)
-        }
+        ignite(0,'fx/48',.28)
+        if(course!==7)ignite(1,'fx/'+(52+(poses[i*40+7]>>>26)),.145)
       }else{
         const pan=(front*dz-left*dx)/Math.max(128,d)*stereo
-        ignite(channel,course===7?'sound/6':'fx/48',.4*(course===7?.28:.145*.625)*(1-d/1875),pan)
+        ignite(channel,'fx/48',.4*(course===7?.28:.145*.625)*(1-d/1875),pan)
       }
     }
     const nearest=[],previous=serial
@@ -400,30 +474,37 @@ export function raceAudio(){
     mirrored=mirror
     if(closed)return
     if(next>=0||p)ensure()
-    if(course!==stage||round!==session||(!p&&model>=0)){
+    const changed=course!==stage||round!==session
+    if(changed||(!p&&model>=0)){
+      if(changed)serial=0
       resetEffects()
       course=stage;round=session
     }
     song(next)
     const id=p?.model??-1
-    if(model!==id){
+    if(model!==id||changed){
       model=id
       engine.forEach(stop);engine=[]
       rpm=1;muted=false
       if(id>=0){
         followed=undefined
-        buffer(stage===7?'sound/6':'fx/'+(52+id)).catch(report)
-        for(const sound of [...(stage===7?[2,18,69,144,151,165]:stage===4?[144]:stage===0?[80,81,82]:stage===1?[98,104]:[]),32,33,35,36,37,38,39,40,41,48,64,65,67])buffer('fx/'+sound).catch(report)
         buffer('engine/'+id).then(({parts,info})=>{
           if(closed||model!==id||engine.length)return
           table=info
           engine=parts.map(({cycle,rate,level})=>({...play(cycle,true,0),rate,level}))
           tune()
         }).catch(e=>{if(model===id)model=-1;report(e)})
+        if(stage!==7)buffer('fx/'+(52+id)).catch(report)
+        const regional=stage===7?[2,18,69,144,151,165]:stage===4?[144]:stage===0?[80,81,82]:stage===1?[98,104]:[]
+        for(const sound of [64,65,48,50,32,33,35,36,37,38,39,40,41,67,...regional])buffer('fx/'+sound).catch(report)
       }else oneShots.forEach(stop)
     }
     const driver=p&&own?session+'-'+p.slot:null
-    if(driver&&driver===bottleDriver&&p.nitro>bottles)sample(50,.38,0,29000)
+    if(driver&&driver===bottleDriver){
+      if(p.nitro>bottles)sample(50,.38,0,29000,true)
+      else if(reserve>0&&p.nitroReserve===0)sample(50,.20,0,21800,true)
+    }
+    reserve=p?.nitroReserve??0
     bottleDriver=driver
     bottles=p?.nitro??0
   }

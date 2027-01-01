@@ -95,10 +95,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
       return beforeStart?beforeStart(ws,run):run()
     }
     if(msg.type==='lobby'&&msg.round===round&&game?.done&&!session){
-      game=null
-      show.stop()
-      trim()
-      publish()
+      return returnToLobby()
     }
     if(msg.type!=='bot'||game)return
     const i=bots.findIndex(b=>b.id===msg.id)
@@ -191,7 +188,13 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
     for(const c of clients.values()){clearTimeout(c.timeout);c.ws?.close(4001)}
     clients.clear()
   }
-  return {
+  function returnToLobby(){
+    game=null
+    show.stop()
+    trim()
+    publish()
+  }
+  return {returnToLobby,
     debugState:()=>game,
     status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
 }

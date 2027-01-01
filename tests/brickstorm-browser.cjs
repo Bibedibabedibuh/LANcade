@@ -20,6 +20,7 @@ async function checkRendering(page,player){
   await page.evaluate(async player=>{
     const {draw,queue,drawPreview}=await import('./render.js')
     const {spritesFor}=await import('./art.js')
+    const {drawWeather}=await import('./weather.js')
     const {CORE}=await import('./pieces.js')
     const check=(ok,message)=>{if(!ok)throw Error(message)}
     check(getComputedStyle(document.querySelector('#sky')).objectFit==='cover','arena keeps its aspect ratio')
@@ -41,6 +42,26 @@ async function checkRendering(page,player){
     check(plain!==preview.toDataURL(),'settings preview shows landing position')
     drawPreview(preview,{ghost:false,symbols:true})
     check(plain!==preview.toDataURL(),'settings preview shows symbols')
+    for(const width of [120,240,360]){
+      const surface=document.createElement('canvas'),ctx=surface.getContext('2d')
+      surface.width=width;surface.height=2*width
+      const weather=(effects,motion=true)=>{
+        ctx.clearRect(0,0,width,width*2)
+        drawWeather(ctx,effects,motion)
+        check(ctx.getTransform().isIdentity&&ctx.globalAlpha===1,'weather restores canvas state')
+        return surface.toDataURL()
+      }
+      const alpha=(x,y)=>ctx.getImageData(x*width,y*width,1,1).data[3]
+      const fog=weather({Nebel:3000})
+      check(alpha(.5,1.3)>220&&!alpha(.5,.4)&&!alpha(.5,1.85),'fog obscures the middle and keeps the base clear')
+      check(fog!==weather({Nebel:1200}),'drifting mist')
+      const ice=weather({Frost:900})
+      check(alpha(.5,0)>alpha(.5,1)&&alpha(.5,1)<80,'ice concentrates at the edges')
+      check(ice!==weather({Frost:80}),'ice thaws')
+      const both=weather({Frost:900,Nebel:3000})
+      check(both!==fog&&both!==ice,'weather layers compose')
+      check(weather({Frost:1250,Nebel:5500},false)===weather({Frost:70,Nebel:200},false),'static weather with reduced motion')
+    }
     const c=document.createElement('canvas'),g=c.getContext('2d')
     c.width=120;c.height=240
     let stamps=0,clears=0
@@ -121,6 +142,264 @@ async function checkRendering(page,player){
     }finally{window.lcPersonal=old}
   },{...player,type:1,x:3,y:1,rotation:0,ghost:12})
 }
+async function checkPowers(page){
+  const {Match,defaults}=await import('../app/games/brickstorm/match.mjs')
+  const {powers,selfPowers,COUNTER_MS}=await import('../app/public/brickstorm/pieces.js')
+  const frames=Object.keys(powers).map(name=>{
+    const game=new Match([{id:'a',name:'Ada'},{id:'b',name:'Bo'}],defaults)
+    const [a,b]=game.players
+    game.elapsed=3000
+    a.board.inventory[0]=name
+    game.input(a,'slot1',null,4)
+    assert.equal(a.board.activation?.item,name)
+    game.receive(b,COUNTER_MS)
+    for(let i=0;i<3;i++)game.step(40)
+    const target=selfPowers.includes(name)?0:1
+    return [name,game.view().players[target]]
+  })
+  await page.evaluate(async frames=>{
+    const {draw,queue}=await import('./render.js')
+    const c=document.createElement('canvas'),next=document.createElement('canvas')
+    for(const width of [120,360]){
+      c.width=width;c.height=width*2
+      for(const [name,p] of frames){
+        const plain={...p,anim:{},effects:{},blast:null,beam:null,rise:null,virusCell:null,
+          blackout:false,anchor:false,reflect:false,core:-1}
+        draw(c,plain,width===360)
+        const original=c.toDataURL()
+        draw(c,{...p,core:-1},width===360)
+        if(original===c.toDataURL())throw Error('Missing power visual '+name+' at '+width)
+        draw(c,plain,width===360)
+        if(original!==c.toDataURL())throw Error('Persistent power pixels '+name)
+        if(['Brocken','Mutation','Stromausfall'].includes(name)){
+          for(const sideways of [false,true]){
+            queue(next,p.next,1,-1,sideways)
+            const before=next.toDataURL()
+            queue(next,p.next,1,-1,sideways,p)
+            if(before===next.toDataURL())throw Error('Missing queue effect '+name)
+            queue(next,p.next,1,-1,sideways)
+            if(before!==next.toDataURL())throw Error('Queue effect not cleared '+name)
+          }
+        }
+      }
+    }
+  },frames)
+  console.log('BRICKSTORM all power effects on main and rival boards, both queue orientations OK')
+}
+async function checkChaos(page){
+  await page.evaluate(async()=>{
+    const {drawChaos,eventDisplay}=await import('./chaos-vfx.js')
+    const {chaosOptions,eventDuration}=await import('./chaos-options.js')
+    const bar=document.createElement('div'),icon=document.createElement('canvas')
+    const c=document.createElement('canvas'),g=c.getContext('2d')
+    icon.width=icon.height=56
+    const icons=new Set()
+    function render(e,motion=true,duelLines=2){
+      g.clearRect(0,0,c.width,c.height)
+      drawChaos(g,{chaos:e,duelLines,effects:{}},motion)
+      if(!g.getTransform().isIdentity||g.globalAlpha!==1)throw Error('Leaked event canvas state')
+      return c.toDataURL()
+    }
+    for(const width of [120,360]){
+      c.width=width;c.height=width*2
+      const empty=c.toDataURL(),active=new Set(),warnings=new Set()
+      for(const {name} of chaosOptions){
+        const event={name,ms:eventDuration(name)-440,warning:false}
+        const warning={name,ms:3500,warning:true}
+        eventDisplay(bar,icon,warning)
+        icons.add(icon.toDataURL())
+        warnings.add(render(warning))
+        const art=render(event)
+        active.add(art)
+        const later={...event,ms:event.ms-370}
+        if(art===render(later)||render(event,false)!==render(later,false))throw Error('Motion preference '+name)
+        if(render(event)!==art)throw Error('Desynchronised '+name)
+      }
+      if(icons.size!==8||warnings.size!==8||active.size!==8||active.has(empty)||warnings.has(empty))
+        throw Error('Expected eight distinct event badges, warnings and overlays at '+width)
+      const duel={name:'Blitzduell',ms:2200,result:'Ada'}
+      if(render(duel,true,4)===render(duel,true,3))throw Error('Missing local duel result')
+      eventDisplay(bar,icon,null)
+      if(!icon.hidden)throw Error('Event icon not reset')
+    }
+  })
+  console.log('BRICKSTORM all eight chaos events, warnings, badges, motion and duel result OK')
+}
+async function checkPhases(page,player){
+  await page.evaluate(async player=>{
+    const {draw}=await import('./render.js')
+    const {drawOpening,drawFinish,LAUNCH_MS}=await import('./phase-vfx.js')
+    const c=document.createElement('canvas'),g=c.getContext('2d')
+    const overlay=document.querySelector('#roundFinish').cloneNode(true)
+    const old=window.lcPersonal
+    try{
+      for(const width of [120,240,360]){
+        c.width=width;c.height=2*width
+        const opening=(ms,full,motion=true)=>{
+          g.clearRect(0,0,width,width*2)
+          drawOpening(g,ms,true,motion,full)
+          if(!g.getTransform().isIdentity||g.globalAlpha!==1)throw Error('Countdown changed canvas state')
+          return c.toDataURL()
+        }
+        const empty=opening(LAUNCH_MS,false)
+        const stages=new Set([empty])
+        for(const full of [false,true]){
+          for(const ms of [-2800,-1800,-800,120]){
+            const frame=opening(ms,full)
+            stages.add(frame)
+            if(frame===opening(ms+260,full)||frame!==opening(ms,full))throw Error('Countdown clock')
+            if(opening(ms,full,false)!==opening(ms+260,full,false))throw Error('Reduced motion countdown')
+          }
+          if(opening(LAUNCH_MS,full)!==empty)throw Error('Launch left residue')
+          opening(120,full)
+          if(g.getImageData(width*.3,0,width*.4,width*2).data.some(v=>v))throw Error('Launch covers middle')
+        }
+        if(stages.size!==9)throw Error('Expected distinct countdown and start phases for both modes')
+      }
+      const finish=(ms,full,motion=true)=>{
+        drawFinish(overlay,ms,motion,full)
+        return overlay.querySelector('canvas').toDataURL()
+      }
+      if(finish(710,false)===finish(710,true)||finish(250,true)===finish(960,true)||
+         finish(220,true,false)!==finish(1200,true,false))throw Error('Outro intensity or motion')
+      const board=(mode,state)=>{
+        window.lcPersonal={fxMode:mode}
+        draw(c,{...player,...state},true)
+        return c.toDataURL()
+      }
+      for(const state of [{opening:-1400,showCount:true},{opening:200},{fever:6000},
+          {effects:{Schild:4000}},{chaos:{name:'Goldrausch',ms:9000}},{out:true,loss:.4}]){
+        if(board(0,state)===board(1,state))throw Error('Personal effect mode missing '+JSON.stringify(state))
+      }
+    }finally{window.lcPersonal=old}
+  },player)
+  console.log('BRICKSTORM countdown, launch, finish, Normal and Overdrive OK')
+}
+async function checkPieceEffects(page,player){
+  for(const reduced of [true,false]){
+    await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+    await page.waitForFunction(value=>window.LANcadeMotion.matches===value,reduced)
+    await page.evaluate(async({player,reduced})=>{
+      const {draw}=await import('./render.js')
+      const {TRAIL_MS,LAND_MS}=await import('./pieces.js')
+      const grid=new Uint8Array(200),cells=[183,184,185,194]
+      for(const i of cells)grid[i]=3
+      const p={...player,grid:btoa(String.fromCharCode(...grid)),type:2,x:0,y:0,ghost:18,core:-1}
+      const trail={type:3,x:3,y:2,rotation:0,end:18}
+      const landed={type:3,cells}
+      const c=document.createElement('canvas'),g=c.getContext('2d')
+      for(const width of [120,240,360]){
+        c.width=width;c.height=2*width
+        const s=width/10
+        function paint(extra){
+          draw(c,{...p,...extra},width===360)
+          if(!g.getTransform().isIdentity||g.globalAlpha!==1||c.style.transform)throw Error('Piece effect changed canvas geometry')
+          return c.toDataURL()
+        }
+        const strip=y=>g.getImageData(3*s,y*s,3*s,3*s).data.join()
+        const plain=paint({}),upper=strip(4),lower=strip(14)
+        paint({trail,anim:{drop:TRAIL_MS}})
+        if((strip(4)===upper)!==reduced)throw Error('Initial trail')
+        paint({trail,anim:{drop:TRAIL_MS/2}})
+        if(strip(4)!==upper||(strip(14)===lower)!==reduced)throw Error('Trail must disappear from the top')
+        if(paint({trail,anim:{drop:0}})!==plain)throw Error('Trail residue')
+        const land=paint({landed,anim:{land:LAND_MS}})
+        const later=paint({landed,anim:{land:LAND_MS/2}})
+        if(plain===land||(land===later)!==reduced)throw Error('Placement or motion preference')
+        const eliminated=loss=>paint({out:true,loss,trail,landed,anim:{land:LAND_MS,drop:TRAIL_MS}})
+        const a=eliminated(.15),b=eliminated(.5),end=eliminated(1)
+        if((new Set([a,b,end])).size!==(reduced?1:3)||end===plain||a!==eliminated(.15))
+          throw Error('Elimination stages or replay consistency')
+        if(eliminated(.5)!==paint({out:true,loss:.5,anim:{}}))throw Error('Stale trail on loss')
+      }
+    },{player,reduced})
+  }
+  console.log('BRICKSTORM hard drop, lock, elimination, replay and reduced effects OK')
+}
+async function checkClearEffects(page){
+  await page.evaluate(async()=>{
+    const {drawClearRewards}=await import('./clear-vfx.js')
+    const {drawClear}=await import('./row-clear.js')
+    const {COMBO_FX_MS,PERFECT_FX_MS,COUNTER_FX_MS}=await import('./pieces.js')
+    const c=document.createElement('canvas'),g=c.getContext('2d')
+    for(const width of [120,240,360]){
+      c.width=width;c.height=width*2
+      function render(state,age=260,motion=true){
+        g.clearRect(0,0,width,width*2)
+        const anim={}
+        if(state.combo)anim.streak=COMBO_FX_MS-age
+        if(state.perfect)anim.perfect=PERFECT_FX_MS-age
+        if(state.counter)anim.counter=COUNTER_FX_MS-age
+        drawClearRewards(g,{effects:{},floor:2,anim,...state},motion)
+        if(!g.getTransform().isIdentity||g.globalAlpha!==1)throw Error('Clear rewards leaked canvas state')
+        return c.toDataURL()
+      }
+      const art=new Set([render({})])
+      for(const state of [{combo:2},{combo:4},{perfect:true},{counter:true},{counter:true,partialCounter:true}]){
+        const initial=render(state)
+        if(initial===render(state,480)||initial!==render(state))throw Error('Clear reward clock')
+        if(render(state,220,false)!==render(state,480,false))throw Error('Clear reward reduced motion')
+        art.add(initial)
+      }
+      if(art.size!==6)throw Error('Missing or duplicate clear rewards at '+width)
+      render({combo:5,perfect:true,counter:true,fever:1800,chaos:{name:'Blitzduell'}})
+      const center=g.getImageData(.33*width,0,.34*width,1.7*width)
+      if(center.data.some((v,i)=>i%4===3&&v))throw Error('Reward obscures the middle')
+      const pulses=new Set()
+      for(let total=1;total<=4;total++){
+        g.clearRect(0,0,width,width*2)
+        g.save()
+        const flash={rows:[12],total,tiles:btoa(String.fromCharCode(3).repeat(10))}
+        drawClear(g,width/10,flash,110,true,width>=240,{})
+        g.restore()
+        pulses.add(c.toDataURL())
+      }
+      if(pulses.size!==4)throw Error('Missing line-count colours')
+    }
+  })
+  console.log('BRICKSTORM row sweeps, combos, perfect clear, partial and full counters OK')
+}
+async function checkRoundEffects(page){
+  await page.evaluate(async()=>{
+    const {drawRoundEffects}=await import('./round-vfx.js')
+    const c=document.createElement('canvas'),g=c.getContext('2d')
+    const stages=[
+      ms=>({fever:8600-ms}),
+      ms=>({chance:{ms:4200-ms,rows:2}}),
+      ms=>({anim:{comeback:1300-ms}}),
+      ms=>({finalTime:25500+ms}),
+      ms=>({riseIn:2600-ms,floor:2})
+    ]
+    for(const width of [120,240,360]){
+      c.width=width;c.height=2*width
+      function render(state,motion=true,rise=0){
+        g.clearRect(0,0,width,width*2)
+        drawRoundEffects(g,{floor:0,anim:{},effects:{},...state},motion,rise)
+        if(!g.getTransform().isIdentity||g.globalAlpha!==1)throw Error('Round effects leaked canvas state')
+        return c.toDataURL()
+      }
+      const unique=new Set([render({})])
+      for(const stage of stages){
+        const art=render(stage(0))
+        unique.add(art)
+        if(art===render(stage(340))||art!==render(stage(0)))throw Error('Round animation clock')
+        if(render(stage(0),false)!==render(stage(340),false))throw Error('Round animation reduced motion')
+      }
+      if(unique.size!==stages.length+1)throw Error('Round art missing at '+width)
+      const overlap={...stages[0](0),...stages[1](0),...stages[3](0),...stages[4](0),effects:{Schild:400},chaos:{name:'Blitzduell'}}
+      render(overlap)
+      const middle=g.getImageData(width*.3,width*.35,width*.4,width).data
+      if(middle.some((v,i)=>i%4===3&&v))throw Error('Centre obscured by round effects')
+      // The scarlet line belongs to the moving floor, never to ordinary garbage.
+      for(const solid of [true,false]){
+        render({floor:2,riseIn:2840,rise:{time:170,solid}},true,.25)
+        const y=Math.round(width*(1.8+(solid ? .025 : 0)))
+        if(!g.getImageData(width/2,y,1,1).data[3])throw Error('Floor indicator detached')
+      }
+    }
+  })
+  console.log('BRICKSTORM Fever, Comeback, Finale and Sudden Death incl. overlap and rising floor OK')
+}
 // Replay real simulation frames at a fixed moment to check the otherwise random attacks.
 async function preview(url){
   const {Match,defaults}=await import('../app/games/brickstorm/match.mjs')
@@ -173,6 +452,12 @@ async function preview(url){
   const greenFrame='rgb(69, 237, 148)',redFrame='rgb(255, 83, 105)'
   assert.deepEqual(await framesOfSlots(),[greenFrame,greenFrame,redFrame])
   await checkRendering(page,m.view().players[0])
+  await checkPowers(page)
+  await checkChaos(page)
+  await checkRoundEffects(page)
+  await checkClearEffects(page)
+  await checkPieceEffects(page,m.view().players[0])
+  await checkPhases(page,m.view().players[0])
   await page.locator('nav .sound').click()
   assert.equal(await page.locator('#track').inputValue(),'-4')
   await page.locator('#audio form button').click()
@@ -184,6 +469,8 @@ async function preview(url){
     send()
     send()
     await page.waitForFunction(n=>window.fxNotes===n,time===0?16:(4+time/1000)*2)
+    if(time<0)await page.locator('#banner.counting').filter({hasText:String(-time/1000)}).waitFor()
+    else await page.locator('#callout[data-kind=launch]').filter({hasText:'LOS!'}).waitFor()
   }
   m.elapsed=3000
   await page.evaluate(()=>window.fxNotes=0)
@@ -313,8 +600,9 @@ async function preview(url){
   assert.deepEqual(await measure(),fieldBefore)
   await page.locator('nav .sound').click()
   await page.locator('#nowPlaying').filter({hasText:/Tetris [ABC]/}).waitFor()
-  await page.locator('#genre').selectOption('modern')
-  await page.locator('#nowPlaying').filter({hasText:'Alarmstufe Rot'}).waitFor()
+  assert.equal(await page.locator('#genre').count(),0)
+  await page.locator('#track').selectOption('12')
+  await page.locator('#nowPlaying').filter({hasText:'Tetris C'}).waitFor()
   await page.locator('#audio form button').click()
   const board=a.board
   a.message=''
@@ -344,6 +632,7 @@ async function preview(url){
   send()
   await pickupFlight
   await page.locator('#callout').filter({hasText:'COMBO ×2'}).waitFor()
+  await page.locator('#combo.linked').waitFor()
   await page.locator('#notice').filter({hasText:'2 Extras'}).waitFor()
   assert.equal(await page.locator('#slots .charged').count(),2)
   await page.waitForFunction(()=>{
@@ -408,6 +697,7 @@ async function preview(url){
   m.step(40)
   send()
   await page.locator('#arena.finale').waitFor()
+  await page.locator('#round.crowned').waitFor()
   await page.locator('#fever.hot').waitFor()
   await page.locator('#preview.blackout').waitFor()
   await page.locator('#chance').filter({hasText:'Letzte Chance'}).waitFor()
@@ -451,6 +741,8 @@ async function preview(url){
     game.step(40)
     send(game)
     await page.locator('#counter').filter({hasText:'Störreihen ×1'}).waitFor()
+    await page.locator('#counter.partial').waitFor()
+    await page.locator('#callout[data-kind=partial]').filter({hasText:'KONTER −1'}).waitFor()
     await page.locator('#notice').filter({hasText:'Test 1 blockt!'}).waitFor()
     assert.equal(await page.locator('#sendEdge').isVisible(),false)
     assert.equal(await page.locator('#outcome').isVisible(),false)
@@ -535,12 +827,21 @@ async function preview(url){
   await page.locator('.rival.out').waitFor()
   assert.deepEqual(await page.locator('#field').boundingBox(),originalField)
   assert.equal(await page.locator('.rival.out').evaluate(b=>getComputedStyle(b).transitionProperty),'opacity')
+  await page.setViewportSize({width:320,height:640})
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  send(liveGame)
+  await page.locator('#playingRanks').waitFor()
+  const narrowField=await page.locator('#field').boundingBox()
   eliminate('p0')
   await page.locator('#watch').waitFor()
+  await page.locator('#banner.eliminated').waitFor()
+  assert.deepEqual(await page.locator('#field').boundingBox(),narrowField,'Live button must not shift the field')
   await page.waitForTimeout(1100)
   send(liveGame)
   const pair=page.locator('#pair canvas')
   await pair.nth(1).waitFor()
+  await page.setViewportSize({width:1280,height:760})
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
   const survivor=await pair.nth(1).elementHandle()
   eliminate(await pair.first().getAttribute('data-id'))
   await page.locator('#duel h2').filter({hasText:'Finale'}).waitFor()
@@ -634,7 +935,7 @@ async function run(){
     })
   })
   await preview(url)
-  // Saved cycle settings should become random picks within the original genre.
+  // Both legacy cycle settings must now select a random remix.
   for(const [p,track] of [[host,-3],[guest,-1]])await p.addInitScript(track=>{
     if(!localStorage.getItem('brickstorm.audio.v1'))localStorage.setItem('brickstorm.audio.v1',JSON.stringify({track}))
   },track)
@@ -718,12 +1019,13 @@ async function run(){
   const h=host.frameLocator('iframe'),g=guest.frameLocator('iframe')
   async function ceremony(frame,skip){
     await frame.locator('#results').waitFor()
-    if(skip)await frame.locator('#skipReport').click()
     assert.ok(state.awards.length>=1)
-    for(let i=0;i<=state.awards.length;i++){
-      await frame.locator('#nextAward:enabled').click()
-      if(i===0)await frame.locator('#medals span').first().waitFor()
-    }
+    // The shared ceremony now reveals all scoring bonuses together.
+    await frame.locator(skip?'#skipReport':'#nextAward:enabled').click()
+    await frame.locator('.lc-featured-bonuses .lc-medal').first().waitFor()
+    await frame.locator(skip?'#finishReport':'#nextAward:enabled').click()
+    await frame.locator('.champ').waitFor()
+    assert.equal(await frame.locator('#medals .lc-medal').count(),state.awards.length)
   }
   await host.click('[data-game=brickstorm] .enter')
   await h.locator('#start:disabled').waitFor()
@@ -789,11 +1091,10 @@ async function run(){
     await control.check()
   }
   await h.locator('.room-tab').nth(2).click()
-  await h.locator('[data-topic=extra]>summary').click()
-  await h.locator('#menu .help').click()
-  await h.locator('#titleGuide summary').click()
+  await h.locator('[data-topic=options]>summary').click()
+  await h.locator('[data-chapter=awards]>summary').click()
   assert.equal(await h.locator('#titleList p').count(),23)
-  await h.locator('#close').click()
+  await h.locator('[data-topic=options]>summary').click()
   await tab(h,1)
   await snap(host,'menu')
   const tips=h.locator('#setup .choices button,#settings select,#options input[data-tip]:not(#powerChoices input)')
@@ -814,24 +1115,18 @@ async function run(){
   await host.keyboard.press('Escape')
   await tip.waitFor({state:'hidden'})
   await h.locator('.room-tabs .room-sound').click()
-  assert.equal(await h.locator('.room-choice #genre').inputValue(),'tetris')
-  assert.equal(await h.locator('#track option').count(),4)
+  assert.equal(await h.locator('#genre').count(),0)
+  assert.deepEqual(await h.locator('#track option').allTextContents(),['Zufällig','Tetris A','Tetris B','Tetris C'])
   assert.equal(await h.locator('#track').inputValue(),'-4')
   assert.equal(await h.locator('#speaker,#voiceVolume,#testVoice').count(),0)
   await h.locator('.room-tabs .room-sound[aria-pressed=false]').waitFor()
   await h.locator('.room-tabs .room-sound').click()
-  const soundtrack=h.locator('.room-choice #track'),genre=h.locator('.room-choice #genre')
+  const soundtrack=h.locator('.room-choice #track')
   await soundtrack.selectOption({label:'Zufällig'})
   await h.locator('#nowPlaying').filter({hasText:/Tetris [ABC]/}).waitFor({state:'attached'})
-  await genre.selectOption('modern')
-  assert.equal(await h.locator('#track option').count(),10)
-  await soundtrack.selectOption({label:'Zufällig'})
-  assert.doesNotMatch(await h.locator('#nowPlaying').textContent(),/Tetris/)
-  await genre.selectOption('tetris')
-  assert.equal(await soundtrack.inputValue(),'-4')
-  await genre.selectOption('modern')
-  assert.equal(await soundtrack.inputValue(),'-5')
-  await soundtrack.selectOption('-2')
+  assert.deepEqual(await soundtrack.locator('option').evaluateAll(options=>options.map(o=>o.value)),['-4','10','11','12'])
+  await soundtrack.selectOption('11')
+  await h.locator('#nowPlaying').filter({hasText:/^Tetris B$/}).waitFor({state:'attached'})
   await snap(host,'audio')
   const pad=async (button,pressed=true)=>h.locator('#field').evaluate((_,[i,value])=>{
     window.pad.buttons[i].pressed=value
@@ -925,8 +1220,8 @@ async function run(){
   await g.getByText('Mika · du').waitFor()
   await tab(g,1)
   assert.equal(await g.locator('#powerChoices input:disabled').count(),24)
-  assert.equal(await g.locator('#genre').inputValue(),'modern')
-  assert.equal(await g.locator('#track').inputValue(),'-5')
+  assert.equal(await g.locator('#genre').count(),0)
+  assert.equal(await g.locator('#track').inputValue(),'-4')
   await g.locator('#powerRules summary').click()
   await g.locator('#powerChoices label').first().locator('b').hover()
   await g.locator('#lc-hint').filter({hasText:'Radius 3'}).waitFor()
@@ -945,7 +1240,7 @@ async function run(){
   await snap(host,'arenas')
   await h.locator('#scenes button').filter({hasText:'Frozen Peak'}).click()
   await g.locator('#scenes button[aria-pressed=true]').filter({hasText:'Frozen Peak'}).waitFor()
-  await h.locator('#nowPlaying').filter({hasText:'Wolkenhafen'}).waitFor({state:'attached'})
+  await h.locator('#nowPlaying').filter({hasText:'Tetris B'}).waitFor({state:'attached'})
   assert.equal(await g.locator('#scenes button:disabled').count(),8)
   await snap(guest,'arenas-mobile')
   await tab(h,2)
@@ -957,15 +1252,14 @@ async function run(){
   await g.locator('#start').waitFor({state:'hidden'})
   await snap(guest,'phone-menu')
   await g.locator('.room-tab').nth(2).click()
-  await g.locator('[data-topic=extra]>summary').click()
-  await g.locator('#settingTips').click()
-  await g.locator('#settingGuide').waitFor()
-  assert.equal(await g.locator('#settingGuide dd').count(),27)
-  await g.locator('#settingGuide dd').filter({hasText:'Bei Gleichstand bekommen alle Schnellsten'}).waitFor()
-  for(const [,,hint] of rules)await g.locator('#settingGuide dd').filter({hasText:hint}).first().waitFor()
-  await g.locator('#settingGuide dt').filter({hasText:'Sudden Death'}).scrollIntoViewIfNeeded()
+  const reference=g.locator('#room-page-help .room-reference')
+  await g.locator('[data-topic=options]>summary').click()
+  for(const entry of await reference.locator('[data-group]>summary').all())await entry.click()
+  await reference.locator('dt').filter({hasText:'Goldrausch'}).waitFor()
+  assert.equal(await reference.locator('dt').filter({hasText:'Blitzduell'}).count(),0)
+  for(const [,name] of rules)assert.equal(await reference.getByText(name,{exact:true}).count(),0)
   await snap(guest,'phone-tips')
-  await g.locator('#settingGuide button').click()
+  await g.locator('[data-topic=options]>summary').click()
   await h.locator('[value=team]').click()
   await tab(h,1)
   await h.locator('#auto').check()
@@ -1001,7 +1295,7 @@ async function run(){
   await snap(guest,'phone-rank')
   await g.locator('#showRanks').click()
   await h.locator('nav .sound').click()
-  await h.getByText('Wolkenhafen',{exact:true}).waitFor()
+  await h.locator('#nowPlaying').filter({hasText:'Tetris B'}).waitFor()
   await h.locator('#audio form button').click()
   await h.locator('#banner').waitFor({state:'hidden'})
   assert.equal(state.players[0].type,state.players[1].type)
@@ -1145,7 +1439,7 @@ async function run(){
   await h.locator('.champ').filter({hasText:'Mika'}).waitFor()
   await snap(host,'results')
   await h.locator('#details').click()
-  await h.locator('#statistics table').waitFor()
+  await h.locator('#statistics table').filter({hasText:'Panikspieler'}).waitFor()
   for(const title of ['Messi','Abrissbirne','Panikspieler','Phönix','Pazifist','Dauerbrenner','Fotofinish','Eiskalt','Architekt','Underdog','Nerven aus Stahl','Doppelagent','Serientäter']){
     assert.equal(await h.locator('#statTable tbody th').filter({hasText:title}).count(),1)
   }
@@ -1168,7 +1462,7 @@ async function run(){
   await h.locator('#field').waitFor()
   await h.locator('#banner').waitFor({state:'hidden'})
   await h.locator('nav .sound').click()
-  await h.getByText('Finale · Gewitterfront').waitFor()
+  await h.locator('#nowPlaying').filter({hasText:'Tetris B'}).waitFor()
   await h.locator('#audio form button').click()
   for(let i=0;i<20;i++)await host.keyboard.press('ArrowUp')
   await h.locator('#spectator').waitFor()
@@ -1181,22 +1475,23 @@ async function run(){
     for(let i=0;i<20;i++)await guest.keyboard.press('ArrowUp')
   }
   await Promise.all([h,g].map(frame=>frame.locator('#roundFinish').waitFor()))
+  for(const frame of [h,g])await frame.locator('#finishPlate canvas').waitFor()
   await host.waitForTimeout(500)
   await snap(host,'round-finish')
-  await h.locator('#skipReport').click()
   const {standings}=await import('../app/public/brickstorm/standings.js')
   const leaderAt=paid=>standings(state.players,'score',state.awards,paid)[0].id
   const leaderName=paid=>state.players.find(p=>p.id===leaderAt(paid)).name
   await h.locator('#ranks>div:nth-child(2)').filter({hasText:leaderName(0)}).waitFor()
-  await h.locator('#nextAward:enabled').click()
+  await h.locator('#skipReport').click()
+  const paid=state.awards.length
   for(const frame of [h,g]){
-    await frame.locator('#ranks>div:nth-child(2)').filter({hasText:leaderName(1)}).waitFor()
-    if(leaderAt(0)!==leaderAt(1))await frame.locator('#ranks .up').waitFor()
+    await frame.locator('.lc-featured-bonuses .lc-medal').first().waitFor()
+    await frame.locator('#ranks>div:nth-child(2)').filter({hasText:leaderName(paid)}).waitFor()
+    if(leaderAt(0)!==leaderAt(paid))await frame.locator('#ranks .up').waitFor()
   }
   await host.waitForTimeout(500)
   await snap(host,'overtake')
-  for(let i=0;i<state.awards.length;i++)await g.locator('#nextAward:enabled').click()
-  // Later awards (e.g. Architect) can reverse the first overtake.
+  await g.locator('#nextAward:enabled').click()
   const totals=state.players.map(p=>({p,points:p.score+state.awards.filter(a=>a.id===p.id).reduce((s,a)=>s+a.points,0)}))
   const winner=totals.sort((a,b)=>b.points-a.points)[0].p
   await h.locator('.champ').waitFor()
@@ -1228,7 +1523,8 @@ async function run(){
   for(let i=0;i<20;i++)await host.keyboard.press('ArrowUp')
   await ceremony(g,false)
   await g.locator('.champ').filter({hasText:'Mika'}).waitFor()
-  await host.locator('#seriesStart').waitFor({timeout:10000})
+  const {sessionFinalMs}=await import('../app/public/reveal.js')
+  await host.locator('#seriesStart').waitFor({timeout:sessionFinalMs+3000})
   const ranks=await host.locator('#series .rankRow').allTextContents()
   assert.match(ranks[0],/Mika.*10/)
   await host.click('#seriesStart')

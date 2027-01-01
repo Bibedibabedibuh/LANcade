@@ -6,7 +6,7 @@ import {machine,bootPad} from '../app/public/jumpprix/machine.js'
 import {startZone,zoneStep} from '../app/public/jumpprix/zones.js'
 import {areaFor,travel} from '../app/public/jumpprix/territories.js'
 const dir='out/jumpprix/wasm/'
-const rom=file(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
+const rom=file(process.env.LANCADE_SMW_ROM||new URL('../Privatarchiv/Quellen/Super Mario World (USA).sfc',import.meta.url))
 const hash=d=>createHash('sha256').update(d).digest()
 const [old,mod]=await Promise.all(['world-reference','world'].map(name=>WebAssembly.compile(file(dir+name+'.wasm'))))
 const ref=machine(old,{rom,hash}),game=machine(mod,{rom,hash}),area=areaFor('all')

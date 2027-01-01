@@ -34,7 +34,7 @@
     rohrkrepierer:{left:['Fahren links','KeyA'],right:['Fahren rechts','KeyD'],aimL:['Rohr gegen Uhrzeigersinn','ArrowLeft'],aimR:['Rohr im Uhrzeigersinn','ArrowRight'],
       more:['Mehr Kraft','KeyW','ArrowUp'],less:['Weniger Kraft','KeyS','ArrowDown'],fire:['Laden und feuern','Mouse0','KeyJ'],shield:['Druckschild','Mouse2','KeyK'],
       prev:['Vorige Waffe','KeyQ'],next:['Nächste Waffe','KeyE'],mode:['Zünder / Anflug / Auslösen','KeyR'],ranks:['Rangliste','Tab'],
-      home:['Panzer zentrieren','KeyC'],fit:['Ansicht wechseln','KeyF'],tanks:['Alle Panzer zeigen','Mouse1'],
+      home:['Panzer zentrieren','KeyC'],fit:['Ansicht wechseln','KeyF'],tanks:['Alle Panzer zeigen','Mouse1'],pass:['Zug beenden','KeyP'],
       ...Object.fromEntries(['Kesselbolzen','Maulwurf','Drilling','Pfuschfix','Zusatzwaffe'].map((name,i)=>['w'+i,[name,'Digit'+(i+1)]]))},
     rohrkrepiererMenu:{start:['Starten / Weiter','KeyS'],add:['Bot hinzufügen','KeyB'],stats:['Statistik','KeyX'],again:['Revanche','KeyR']},
     rohrkrepiererWatch:{left:directions.left,right:directions.right,ranks:['Rangliste','Tab'],home:['Panzer zentrieren','KeyC'],fit:['Ansicht wechseln','KeyF'],tanks:['Alle Panzer zeigen','Mouse1']},
@@ -122,7 +122,7 @@
     funtracks:{gas:['Gas','Pad7','Pad0'],brake:['Bremse','Pad6','Pad2'],left:['Links','Pad14','Pad32'],right:['Rechts','Pad15','Pad33'],turbo:['Turbo','Pad1'],rear:['Rückblick','Pad4'],ranks:['Rangliste','Pad3']},
     funtracksMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     funtracksReport:{next:['Weiter','Pad0'],stats:['Statistik','Pad2'],again:['Revanche','Pad9'],back:['Zurück','Pad1'],skip:['Plätze überspringen','Pad4'],end:['Endstand','Pad5']},
-    motocross:{gas:['Gas','Pad7','Pad0'],brake:['Bremse','Pad6','Pad2'],back:['Zurücklehnen','Pad14','Pad32'],forward:['Vorlehnen','Pad15','Pad33'],nitro:['Nitro','Pad1'],ranks:['Rangliste','Pad3']},
+    motocross:{gas:['Gas','Pad7','Pad0'],brake:['Bremse','Pad6','Pad2'],back:['Zurücklehnen','Pad14','Pad32'],forward:['Vorlehnen','Pad15','Pad33'],nitro:['Nitro','Pad1','Pad5'],ranks:['Rangliste','Pad3']},
     jetpackjumble:{thrust:['Schub halten','Pad0','Pad7'],ranks:['Rangliste','Pad3']},
     motocrossMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     jetpackjumbleMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
@@ -134,7 +134,7 @@
       aimL:['Rohr nach links','Pad36'],aimR:['Rohr nach rechts','Pad37'],aimU:['Rohr nach oben','Pad38'],aimD:['Rohr nach unten','Pad39'],
       raise:['Rohr anheben','Pad12'],lower:['Rohr senken','Pad13'],
       more:['Mehr Kraft','Pad34'],less:['Weniger Kraft','Pad35'],fire:['Laden und feuern','Pad7'],shield:['Druckschild','Pad2'],
-      home:['Panzer zentrieren','Pad1'],fit:['Ansicht wechseln','Pad3'],
+      home:['Panzer zentrieren','Pad1'],fit:['Ansicht wechseln','Pad3'],pass:['Zug beenden','Pad9'],
       prev:['Vorige Waffe','Pad4'],next:['Nächste Waffe','Pad5'],mode:['Zünder / Anflug / Auslösen','Pad0'],ranks:['Rangliste','Pad8']},
     rohrkrepiererMenu:{...menuNavigation,add:['Bot hinzufügen','Pad3']},
     rohrkrepiererWatch:{left:padDirections.left,right:padDirections.right,ranks:['Rangliste','Pad8'],home:['Panzer zentrieren','Pad1'],fit:['Ansicht wechseln','Pad3']},
@@ -446,6 +446,9 @@
       padBindings.panicWatch=restore('panicWatch',{fast,pause,back},padGames)
     }
     // Older profiles saved the defaults even when only another game was edited.
+    const mx=padBindings.motocross
+    if(!saved?.motocrossRB&&mx.nitro[0]==='Pad1'&&mx.nitro[1]===null&&!Object.values(mx).flat().includes('Pad5'))
+      mx.nitro[1]='Pad5'
     const kart=padBindings.kart95
     if(!saved?.kart95ShouldersV2&&kart.drift[0]==='Pad4'&&kart.drift[1]==='Pad5'&&
         kart.fire[0]==='Pad1'&&kart.fire[1]===null){
@@ -476,7 +479,7 @@
     notify()
   }
   function save(message){
-    const data={bindings,padBindings,glyphs,brickstormDropV2:true,brickstormHoldV2:true,panicSwapV2:true,kart95ShouldersV2:true}
+    const data={bindings,padBindings,glyphs,brickstormDropV2:true,brickstormHoldV2:true,panicSwapV2:true,kart95ShouldersV2:true,motocrossRB:true}
     profiles.set(storageKey(),data)
     try{localStorage.setItem(storageKey(),JSON.stringify(data))}
     catch{message+=' Nur für diese Sitzung gespeichert.'}

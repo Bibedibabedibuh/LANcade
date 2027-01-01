@@ -157,6 +157,7 @@ async function run(){
    if(trace&&f.endsWith('/scene.js'))body=body.replace('const frustum=viewVolume(cam,stage)','window.eye=d-cam.position.z;const frustum=viewVolume(cam,stage)')
    return route.fulfill({contentType:'text/javascript',body})
  })
+ await require('./vectorfall-artwork.cjs')(p)
  await p.goto('http://localhost:4417/')
  const cases=momentum?[0,3,4,8,22,27,31]:[0,1,2,4,5,7,33]
  const rows=stress||!perf&&!momentum?list:cases.map(i=>list[i])

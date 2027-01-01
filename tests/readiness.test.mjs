@@ -11,7 +11,7 @@ const games=readdirSync(new URL('../app/games/',import.meta.url),{withFileTypes:
   .filter(entry=>entry.isDirectory()).map(entry=>entry.name)
 
 test('every game waits for all human players, including the host',async t=>{
-  const {join,until,blocked}=await partyClients(t)
+  const {join,until,blocked}=await partyClients(t,{exe:process.env.LC_RUNTIME})
   const [host,guest]=await Promise.all([join('Host',0),join('Lena',1)])
   const h=host.party
   for(const game of games)await t.test(game,async sub=>{
@@ -51,7 +51,32 @@ test('every game waits for all human players, including the host',async t=>{
     launch()
     await until(()=>room().phase==='running')
     assert.equal(room().ready,null)
+    const back={type:'backToRoom',game,key:room().returnKey}
+    assert.ok(back.key,game)
+    for(const [client,msg] of [[guest.party,back],[h,{...back,key:'stale'}]]){
+      delete client.pong
+      client.send(msg)
+      client.send({type:'ping'})
+      await until(()=>client.pong)
+      assert.equal(room().phase,'running')
+    }
+    h.send(back)
+    await until(()=>room()?.ready?.players.length===2)
+    assert.equal(room().returnKey,undefined)
+    assert.equal(room().leaderId,h.me.id)
+    assert.notEqual(room().ready.key,key)
+    assert.ok(room().ready.players.every(p=>!p.ready))
     if(game==='jetoni'){
+      h.send({type:'readyAll',game,key:room().ready.key})
+      await until(()=>room().ready.all)
+      launch()
+      await until(()=>room().phase==='running')
+      assert.notEqual(room().returnKey,back.key)
+      h.send(back)
+      delete h.pong
+      h.send({type:'ping'})
+      await until(()=>h.pong)
+      assert.equal(room().phase,'running')
       owner.send({cmd:'restart'})
       await until(()=>room().ready?.players.length===2)
       assert.notEqual(room().ready.key,key)

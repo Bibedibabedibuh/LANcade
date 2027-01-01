@@ -88,6 +88,7 @@ async function measure({photos,movie,stress}){
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  p.on('console',e=>{if(e.type()==='error')errors.push(e.text())})
+ await require('./vectorfall-artwork.cjs')(p)
  await p.goto('http://localhost:4417/')
  const {images,results}=await p.evaluate(measure,{photos,movie,stress})
  if(errors.length)throw Error(errors.join(' '))

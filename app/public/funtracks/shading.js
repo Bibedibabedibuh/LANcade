@@ -628,15 +628,34 @@ const shading=`
     vec3 contribution=response*glow;
     rgb+=contribution/(vec3(1.)+contribution*.95);
   }
+  vec3 fireLight=vec3(.0);
   for(int j=0;j<8;j++){
     vec4 source=u[72+2*j];
     if(source.w<.5){break;}
+    vec4 energy=u[73+2*j];
     vec3 incoming=source.xyz-world;
     float d2=dot(incoming,incoming);
+    if(energy.w>.0){
+      // Closest point on the visible ray, clipped to the surface and camera.
+      // A soft glow around the fireball without a full-screen flash.
+      float along=clamp(dot(incoming,V),.0,length(u[0].xyz-world));
+      vec3 offset=incoming-V*along;
+      float halo=max(.0,1.0-dot(offset,offset)/(energy.w*energy.w));
+      fireLight+=energy.rgb*halo*halo*(.05+.09*night);
+    }
+    if(d2>=source.w*source.w){continue;}
     float fall=max(.0,1.0-d2/(source.w*source.w));
-    float incidence=max(.0,dot(n,incoming)*inverseRoot(max(1.,d2)));
-    rgb+=response*u[73+2*j].rgb*fall*fall*(.18+.82*incidence);
+    vec3 direction=incoming*inverseRoot(max(1.,d2));
+    float incidence=max(.0,dot(n,direction));
+    if(energy.w>.0){
+      float shine=pow(max(.0,dot(R,direction)),mix(32.,5.,rough));
+      fireLight+=energy.rgb*fall*fall*(response*(.24+.76*incidence)+vec3(shine*spec*.68));
+    }else{
+      rgb+=response*energy.rgb*fall*fall*(.18+.82*incidence);
+    }
   }
+  // Keep the road texture visible when multiple cars explode together.
+  rgb+=fireLight/(vec3(1.)+fireLight*.74);
   if(role!=3.0){
     for(int j=0;j<6;j++){
       if(float(j)>=u[6].w){break;}

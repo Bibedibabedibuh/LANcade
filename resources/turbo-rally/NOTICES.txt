@@ -1,5 +1,9 @@
 Turbo Rally · Ignition / Bleifuss Fun
 
+Turbo Rally score · LANcade, created with OpenAI Sound. Instrumental music, edited and mastered for the game.
+
+Turbo Rally effects · LANcade, generated with ElevenLabs Sound Effects v3, edited for gameplay.
+
 Simulation adapted for LANcade from https://github.com/Karlos-fr/fun-tracks-recomp/tree/c8aa96a3d15e2e424f6b630b67929f3e05d8de40
 
 SDL3

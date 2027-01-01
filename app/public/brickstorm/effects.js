@@ -1,4 +1,5 @@
 import {W} from './pieces.js'
+import {draw} from './render.js'
 const canvas=document.getElementById('trails'),g=canvas.getContext('2d')
 const reduced=globalThis.LANcadeMotion
 const viewAnimations=new Set()
@@ -23,7 +24,7 @@ export function fadeIn(el,delay=0){
 
 // Read geometry once, just before a layout change. Keep the actual game
 // canvases live, including their pointer hit areas, throughout the move.
-export function prepareViewChange(moving,outgoing){
+export function prepareViewChange(moving,outgoing,player){
   if(reduced.matches)return
   const positions=moving.map(el=>[el,el.getBoundingClientRect()])
   const exits=outgoing.map(c=>[c,c.getBoundingClientRect(),getComputedStyle(c.parentElement).opacity])
@@ -43,15 +44,20 @@ export function prepareViewChange(moving,outgoing){
         objectFit:'contain',pointerEvents:'none',opacity:'0'})
       c.setAttribute('aria-hidden','true')
       document.getElementById('play').append(c)
-      animate(c,[{opacity},{opacity:0}],210,0,()=>c.remove())
+      // Only a player actually knocked out gets a fracture, never a live
+      // spectator target that just left the featured pair.
+      const p=player(c.dataset.id)
+      const removed=p?.out&&p.loss<1
+      if(removed)draw(c,{...p,lossMs:300})
+      animate(c,[{opacity},{opacity:0}],removed?300:210,0,()=>c.remove())
     }
   }
 }
 
-export function prepareDuel(portrait){
+export function prepareDuel(portrait,player){
   const moving=portrait?['center']:['center','stats','preview','playingRanks']
   const change=prepareViewChange(moving.map(id=>document.getElementById(id)),
-    [...document.querySelectorAll('#arena .rival canvas')])
+    [...document.querySelectorAll('#arena .rival canvas')],player)
   if(!change)return
   return ()=>{
     change()

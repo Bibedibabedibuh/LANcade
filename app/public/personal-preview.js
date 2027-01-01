@@ -50,10 +50,9 @@ export function personalPreview(id,p,node,local,party){
     details.append(node('summary','',local('Grafikvorschau|Graphics preview')),element)
     details.open=innerHeight>=1050
     return {element:details,draw(){
-      const classic=p.graphicsSet===1
-      const src='/funtracks/cover/'+Number(classic)
+      const src='/funtracks/cover/0'
       if(image.getAttribute('src')!==src)image.src=src
-      title.textContent=classic?'Ignition':'Retro Mix'
+      title.textContent='Retro Mix'
     }}
   }
   if(['kickring','galopp','tauziehen','jetpackjumble','hoehenrausch'].includes(id)){

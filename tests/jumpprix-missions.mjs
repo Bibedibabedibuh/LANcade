@@ -16,7 +16,7 @@ if(isMainThread){
   const skill=Number(process.env.SKILL??2)
   assert.ok([0,1,2].includes(skill),'SKILL must be 0, 1 or 2')
   const mod=await WebAssembly.compile(readFileSync('out/jumpprix/wasm/world.wasm'))
-  const rom=readFileSync(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
+  const rom=readFileSync(process.env.LANCADE_SMW_ROM||new URL('../Privatarchiv/Quellen/Super Mario World (USA).sfc',import.meta.url))
   const g=machine(mod,{rom,hash:d=>createHash('sha256').update(d).digest()})
   for(let i=1;i<=1990;i++)g.step(bootPad(i))
   const snapshot=g.memory()

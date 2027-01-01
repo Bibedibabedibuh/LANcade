@@ -2,25 +2,10 @@ import {W,H,upgrades,upgradeLimit,upgradeValue,salvageSeconds,fullUpgradePoints}
 
 export const available=(p,slot)=>slot>=0&&upgradeValue(p,slot)<upgradeLimit(slot)
 
-function choose(p){
-  for(let n=1;n<=upgrades.length;n++){
-    const slot=(p.cursor+n)%upgrades.length
-    if(available(p,slot))return slot
-  }
-  return -1
-}
-
-// Keep a pending choice usable if a pickup, theft or recovery fills its slot.
-function refresh(p){
-  if(p.cursor<0||available(p,p.cursor))return
-  p.cursor=choose(p)
-  p.hint=p.cursor<0?null:{slot:p.cursor,t:0}
-}
-
 export function advanceUpgrade(p,cell=false){
-  p.cursor=choose(p)
-  if(p.cursor<0){
-    if(!cell)return
+  // Each capsule moves exactly one slot. Only activation requires a free level.
+  p.cursor=(p.cursor+1)%upgrades.length
+  if(cell&&upgrades.every((_,slot)=>!available(p,slot))){
     p.score+=fullUpgradePoints
     p.hint={points:fullUpgradePoints,t:0}
   }else{
@@ -36,7 +21,6 @@ export function gainUpgrade(p,slot,recovered=false){
   const level=upgradeValue(p,slot)
   p.fx.push({type:'installed',id:++p.uid,t:0,slot,level})
   if(slot===1&&level===upgradeLimit(slot))p.fx.push({type:'maximum',id:++p.uid,t:0})
-  refresh(p)
   if(recovered)p.hint={slot,recovered:true,t:0}
   return true
 }

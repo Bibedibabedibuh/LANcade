@@ -1,12 +1,20 @@
-# LANcade 1.33.0 · 25 Spiele für eure LAN-Party
+# LANcade 1.34.0 · 25 Spiele für eure LAN-Party
 
-**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.33.0?](docs/releases/1.33.0.md) · [So startet ihr](#so-startet-ihr) · [Allein spielen](#allein-spielen)
+**[Für Windows herunterladen](https://github.com/Bibedibabedibuh/LANcade/releases/latest)** · [Was ist neu in 1.34.0?](docs/releases/1.34.0.md) · [So startet ihr](#so-startet-ihr) · [Allein spielen](#allein-spielen)
 
 **Android ab 9 (ARM64)** · Im gemeinsamen Release findet ihr die signierte Android-APK neben dem Windows-ZIP. Die App prüft beim Start GitHub und lädt erforderliche Updates selbst. Bestätigt die Installation in Android. [Installation, Testversionen und Offline-Modus](android/README.md)
 
 Ein Windows-PC oder ein Android-Handheld kann die Lobby hosten. Bis zu zwölf Leute spielen im selben Netzwerk mit. Gäste öffnen den Einladungslink auf einem PC oder Laptop im Browser. Bei erkannten Smartphones erscheint ein Hinweis zum Wechsel an den PC. Für ein lokales Gastspiel braucht ihr kein Konto.
 
 Spielt eine schnelle Einzelrunde oder stellt eine **Party-Session** aus mehreren Spielen zusammen. Ihr dürft ein Spiel mehrmals auswählen. Jeder wählt seine eigene Prio-Runde, in der die Punkte für die ersten drei Plätze doppelt zählen.
+
+## Neu in 1.34.0
+
+- **Castle Carnage HD** · Überarbeitete Einheiten, Gebäude und Landschaften. Spielkennung und Wertung bleiben erhalten.
+- **Party-Lobby** · Elf Titel aus „Neon Nights“ bringen Synthwave und Vaporwave in die Lobby. Neue Gastbilder ergänzen die Profilwahl.
+- **Spiele und Siegerehrung** · Die Spielräume bieten eine einheitlichere Navigation und Hilfe. Die Siegerehrung erhält eigene Klangeffekte.
+- **Turbo Rally** · Überarbeitete Streckengrafik, Motorengeräusche und sechs neue Musikstücke.
+- **VECTOR FALL** · Eigene Musik für die Lobby und die acht Sektoren. Bei Warnungen und Treffern wird die Musik leiser.
 
 ## Neu in 1.33.0
 
@@ -88,7 +96,7 @@ Klicke beim gewünschten Spiel auf **Spiel öffnen**. Wähle die Einstellungen, 
 
 Jedes Spiel öffnet direkt sein vollständiges Hauptmenü mit den jeweiligen Einstellungen. Über das Tastatursymbol oder **F2** änderst du deine Tastenbelegung.
 
-Die Spiele zeigen der Raumleitung und den Gästen dieselben drei Bereiche. Genre, Titel, Spielerzahl und Kurzbeschreibung stehen auf breiten Bildschirmen unten links und sind rechtsbündig ausgerichtet. Das Seitenmenü schließt oben direkt an die erste Spalte an. Links stehen **Einstellungen**, **Regeln** und **Hilfe**. Unter **Hilfe** findest du das Ziel, zwei Schritte zum Spielen und die Wertung. Weitere Tipps, Regeln und Erklärungen kannst du aufklappen. Jede Spiellobby hat ihre eigene Musik. Der Lounge-Jazz läuft ausschließlich in der Party-Lobby. Unter den Tabs öffnest du die Tastenbelegung oder schaltest mit dem Lautsprecher die Lobbymusik für dieses Spiel ein und aus. Die Auswahl wird auf deinem Gerät gespeichert. Soundeffekte bleiben beim Umschalten hörbar. In der Mitte bearbeitest du deine persönlichen Einstellungen. Rechts siehst du die Spieler und ihre Bereitschaft. Die Raumleitung verwaltet hier auch die Bots und startet die Runde.
+Die Spiele zeigen der Raumleitung und den Gästen dieselben drei Bereiche. Genre, Titel, Spielerzahl und Kurzbeschreibung stehen auf breiten Bildschirmen unten links und sind rechtsbündig ausgerichtet. Das Seitenmenü schließt oben direkt an die erste Spalte an. Links stehen **Einstellungen**, **Regeln** und **Hilfe**. Unter **Hilfe** findest du das Ziel, zwei Schritte zum Spielen und die Wertung. Weitere Tipps, Regeln und Erklärungen kannst du aufklappen. Jede Spiellobby hat ihre eigene Musik. Die Sammlung **Neon Nights** läuft ausschließlich in der Party-Lobby. Unter den Tabs öffnest du die Tastenbelegung oder schaltest mit dem Lautsprecher die Lobbymusik für dieses Spiel ein und aus. Die Auswahl wird auf deinem Gerät gespeichert. Soundeffekte bleiben beim Umschalten hörbar. In der Mitte bearbeitest du deine persönlichen Einstellungen. Rechts siehst du die Spieler und ihre Bereitschaft. Die Raumleitung verwaltet hier auch die Bots und startet die Runde.
 
 Nur der Host verwaltet Bots. **+ Bot** fügt einen Bot hinzu, **− Bot** nimmt den letzten heraus und **Auffüllen** besetzt freie Plätze. Alle können selbst **Bereit** drücken. Mit **Alle bereitstellen** und **Runde starten** kann der Host sofort loslegen.
 
@@ -114,7 +122,7 @@ Fliege durch Metroplex, Foundry und Meltdown. Wechsle mit A/D die Spur, springe 
 
 **Zweiter Spieler am selben Windows-PC** · Klicke als Host unten auf **Gastfenster**. Wähle im zweiten Fenster einen eigenen Namen oder ein anderes Profil und tritt demselben Spiel bei. Dafür reicht **LAN** oder **LAN + Internet**. Du brauchst keine IP-Adresse einzugeben. Ein weiterer Klick aktiviert das vorhandene Gastfenster. Tastatureingaben gehen an das aktive Fenster. Du kannst den Gast separat schließen. Beim Beenden des Hauptfensters endet die Party für beide.
 
-1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** das Vollpaket `Windows-LANcade-1.33.0-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
+1. Öffne auf dem **Party-PC mit Windows 10 oder 11 (64 Bit)** das [aktuelle Release](https://github.com/Bibedibabedibuh/LANcade/releases/latest). Lade unter **Assets** das Vollpaket `Windows-LANcade-1.34.0-Desktop.zip` herunter. Wähle per Rechtsklick **Alle extrahieren** und starte im entpackten Ordner `LANcade.exe` per Doppelklick. Du brauchst kein GitHub-Konto.
 2. Klicke in der Lobby auf **Einladen**. Gäste im selben privaten Netzwerk öffnen die **Gästeadresse** samt Port im Browser. Du kannst die Adresse unten im LANcade-Fenster per Klick kopieren.
 3. Jeder Gast wählt einen Namen und eine Figur und klickt auf **Als Gast spielen**. Im freien Spiel kann jeder mit **Spiel öffnen** einen Raum leiten. Weitere Spieler wählen **Beitreten** oder **Zuschauen**.
 4. Direkt über dem Startknopf bestätigt ihr einzeln mit **Bereit** oder die Raumleitung wählt **Alle bereitstellen**. Jeder kann seine Zusage vor dem Start zurücknehmen. Neue und wiederverbundene Spieler brauchen eine neue Bestätigung. Bots und Zuschauer stimmen nicht ab. Sobald alle bereit sind und die Mindestbesetzung stimmt, kann die Raumleitung starten.
@@ -260,7 +268,7 @@ Zum Starten aus dem Quellordner Node.js 24 oder 26 mit dem enthaltenen Modul ws 
     .\jetoni\Compile.ps1
     node app/server.mjs --no-browser
 
-Für die eigenständige Windows-Datei wurde Node.js 26.15.1 x64 mit integriertem --build-sea und der C#-Compiler des Windows .NET Framework verwendet. In PowerShell im entpackten Ordner ausführen.
+Für die eigenständige Windows-Datei wurde Node.js 26.15.1 x64 mit integriertem --build-sea und der C#-Compiler des Windows .NET Framework verwendet. Beim ersten Windows-Build installiert npm das Werkzeug Sharp aus der Lockdatei im Ordner build. Dafür ist eine Internetverbindung erforderlich. Die EXE speichert große PNG-Grafiken bei Platzgewinn als verlustfreies WebP und komprimiert Text, Schriften und WAV-Dateien mit Brotli. In PowerShell im entpackten Ordner ausführen.
 
     .\Build.ps1
 
@@ -270,7 +278,7 @@ Bei einem anderen Node-Installationspfad lässt sich -NodeExe mit dem Pfad zu no
 
 Im freien Spiel kann pro Spiel ein Raum geöffnet sein. Verschiedene Gruppen können parallel spielen. Wer den Raum öffnet, verwaltet Regeln, Bots und Rundenstart. Verlässt diese Person den Raum, übernimmt die am längsten anwesende verbundene Person mit Spielplatz. Bei einem Verbindungsabbruch wartet LANcade dafür fünf Sekunden. Zuschauer übernehmen nie die Leitung. Ein leerer Raum bleibt eine Minute für die Rückkehr offen. Die Party-Session und Servereinstellungen steuert weiterhin nur der Server-Host.
 
-Die Spielkarten bleiben alphabetisch sortiert. Mint zeigt offene Räume, Gold laufende Runden, Rot volle Räume, Blau den eigenen Raum und Violett Einladungen. Die ersten drei Avatare zeigen Mitspieler, die Raumleitung steht vorne. Auf schmalen Karten öffnet das Auge die Zuschaueransicht. Nach der ersten Eingabe spielt die Lobby Jazz mit E-Piano, Vibrafon, Bass und Schlagzeug. Unter **Audio** oben rechts schaltest du Musik und Soundeffekte für die Party-Lobby und alle Spiele unabhängig voneinander ein oder aus. Unter **Musik der Party-Lobby** stehen Jazz Lounge und zehn bearbeitete Aufnahmen zur Wahl. Bei Einzeltiteln siehst du die Herkunft und die Länge der Schleife. Nach dem Intro wiederholt sich der Titel automatisch. **Zufallswiedergabe** spielt alle elf Stücke einmal und mischt sie dann neu. Die Zeile darunter zeigt den aktuellen Titel. Mit **Jazzfassungen** spielt ein virtuelles Ensemble die zehn Titel mit Klavier, E-Piano, Gitarre, Vibrafon, Holzbläsern, Bass und Schlagzeug. Grundlage sind die aus den Aufnahmen erkannten Noten. Jazz Lounge bleibt unverändert. Beim Spielwechsel pausiert die Wiedergabe. Der Browser speichert deine Auswahl. Die persönlichen Einstellungen der einzelnen Spiele bleiben erhalten. In Jump Prix liegen Musik und Effekte als gemeinsame Tonspur vor. Sie läuft nur, wenn beide Schalter an sind. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
+Die Spielkarten bleiben alphabetisch sortiert. Mint zeigt offene Räume, Gold laufende Runden, Rot volle Räume, Blau den eigenen Raum und Violett Einladungen. Die ersten drei Avatare zeigen Mitspieler, die Raumleitung steht vorne. Auf schmalen Karten öffnet das Auge die Zuschaueransicht. Nach der ersten Eingabe startet in der Party-Lobby **Neon Nights** mit sieben Synthwave- und vier Vaporwave-Titeln. Unter **Audio** oben rechts schaltest du Musik und Soundeffekte für die Party-Lobby und alle Spiele unabhängig voneinander ein oder aus. Die voreingestellte **Zufallswiedergabe** spielt alle elf Stücke einmal und mischt sie dann neu. Darunter siehst du Titel und Musikrichtung. Wählst du einen einzelnen Titel, wiederholt er sich automatisch. Der Browser speichert deine Auswahl. Die persönlichen Einstellungen der einzelnen Spiele bleiben erhalten. In Jump Prix liegen Musik und Effekte als gemeinsame Tonspur vor. Sie läuft nur, wenn beide Schalter an sind. Im Spiel und bei ausgeblendeter Lobby pausiert die Musik.
 
 **Zuschauen** funktioniert in allen Spielen. Als Gast ohne eigenen Platz kannst du neben „Beitreten“ auch „Zuschauen“ wählen. Ist der Raum voll oder die Runde schon gestartet, öffnet die Spielkarte direkt die Zuschaueransicht. Einen reservierten Platz erhältst du über „Zum Spiel“ zurück. In einer laufenden Party-Session findest du „Zuschauen“ im Spielplan, wenn du nicht teilnimmst.
 
@@ -568,7 +576,7 @@ Räume die Reihe mit dem Kern ab oder zerstöre das markierte Quadrat mit einem 
 
 ### Arenen, Rangliste und Ton
 
-Unter **Einstellungen → Arenen** wählt der Host eine der acht Bildkarten für die ganze Runde. Ein Häkchen zeigt allen die Auswahl. Die Arena bestimmt die Kulisse und beim Soundtrack „Passend zur Arena“ auch die Musik. Darunter folgen Spielmodus, Spielziel und Parameter wie Starttempo und Rundendauer.
+Unter **Einstellungen → Arenen** wählt der Host eine der acht Kulissen für die ganze Runde. Ein Häkchen zeigt allen die Auswahl. Darunter folgen Spielmodus, Spielziel und Parameter wie Starttempo und Rundendauer.
 
 Die Taste mit deinem Platz oder Teamrang zeigt während des Spiels die Rangliste mit Punkten, Reihen und erfolgreichen Angriffen. Auf breiten Bildschirmen ist sie automatisch geöffnet. Die Steuerung bleibt aktiv.
 
@@ -576,9 +584,9 @@ Nach dem Ausscheiden oder beim späten Einstieg siehst du Punkte, Reihen und erf
 
 Unter „Audio“ regelst du Musik und Effekte getrennt. Jedes Extra hat einen eigenen Klang.
 
-Unter **Deine Einstellungen** wählst du zuerst das Genre und darunter den Soundtrack. „Tetris“ enthält die drei Remixe A, B und C, „Modern“ die acht Arenastücke und „Passend zur Arena“. In beiden Genres kannst du einen Titel oder „Zufällig“ wählen. Beim ersten Start ist „Tetris“ mit „Zufällig“ ausgewählt. Deine Wahl bleibt auf diesem Gerät gespeichert.
+Unter **Deine Einstellungen → Soundtrack** wählst du einen der drei Tetris-Remixe A, B oder C. Die Standardeinstellung „Zufällig“ wählt in jeder Runde einen der drei Titel aus. Deine Wahl bleibt auf diesem Gerät gespeichert.
 
-Mit „Zufällig“ wird pro Runde ein Stück aus dem gewählten Genre gezogen. Es bleibt auch im Finale und bei Sudden Death aktiv. Bei den übrigen Einstellungen haben diese Phasen eigene Stücke. Bei Combos kommen zusätzliche Instrumente dazu. Mit steigender Stapelhöhe nimmt das Tempo fließend zu. Vor einem gefährlichen Treffer im Duell setzt die Musik kurz aus. Sieg und Niederlage haben eigene Melodien.
+Das Stück bleibt auch im Finale und bei Sudden Death aktiv. Bei Combos kommen zusätzliche Instrumente dazu. Mit steigender Stapelhöhe nimmt das Tempo fließend zu. Vor einem gefährlichen Treffer im Duell setzt die Musik kurz aus. Sieg und Niederlage haben eigene Melodien.
 
 ### Auszeichnungen und Platzwechsel
 
@@ -805,31 +813,53 @@ Der Host kann freie Plätze mit drei Bot-Stufen besetzen und die Strecke für di
 
 ## Tank Tantrum · Kesselcup
 
-Zwei bis zwölf Panzer spielen gleichzeitig auf Funkstille, Eisbruch oder Glutstrom. Der Host wählt zwei bis fünf Minuten, die Windstärke und bei Bedarf Bots in drei Stufen. Die Standardrunde dauert drei Minuten. Abschüsse zählen drei Punkte, Vorlagen einen, Selbstunfälle kosten einen. Gleiche Punkte teilen den Rang. Bots belegen Plätze und erhalten keine Session-Punkte.
+Zwei bis zwölf Panzer spielen auf Funkstille, Eisbruch oder Glutstrom. Unter **Kampfablauf** wählt der Host für jeden Spielmodus Echtzeit (Standard) oder Rundenbasiert. Bots stehen in drei Stufen zur Verfügung. Abschüsse zählen drei Punkte, Vorlagen einen, Selbstunfälle kosten einen. Gleiche Punkte teilen den Rang. Bots belegen Plätze und erhalten keine Session-Punkte.
 
 | Spielmodus | Ablauf und Wertung |
 | --- | --- |
 | Classic | Die höchste Punktzahl gewinnt. |
 | Last Tank Standing | Jeder startet mit drei Leben. Nach dem dritten Verlust schaust du zu. Der letzte Panzer gewinnt. Am Zeitlimit entscheiden die übrigen Leben und dann die Punkte. Ausgeschiedene werden nach Überlebenszeit platziert. |
 | Team Tantrum | Die Sitzreihenfolge verteilt die Panzer möglichst gleichmäßig auf zwei bis vier Teams. Teamfarbe und T-Nummer markieren Verbündete. Eigenbeschuss bleibt für dich gefährlich, Verbündete sind vor direktem Schaden geschützt. Gelände bleibt zerstörbar. Die Teammitglieder teilen sich den Rang ihrer Punktesumme, auch in der Party-Session. |
-| Weapon Roulette | Alle erhalten alle 15 Sekunden dieselbe Waffe. Die wertvollste seit dem Wechsel eingesammelte Kiste bestimmt die nächste Waffe für alle. Bei gleicher Stufe zählt die letzte Kiste. Ohne Kiste entscheidet der Zufall. Der Teleport bleibt separat verfügbar. |
+| Weapon Roulette | Alle erhalten in Echtzeit alle 15 Sekunden und im Zugmodus zu jeder neuen Runde dieselbe Waffe. Die wertvollste seit dem Wechsel eingesammelte Kiste bestimmt die nächste Waffe für alle. Bei gleicher Stufe zählt die letzte Kiste. Ohne Kiste entscheidet der Zufall. Der Teleport bleibt separat verfügbar. |
+
+### Rundenbasierter Kampf
+
+| Voreinstellung | Zugzeit | Schüsse | Fahrstrecke in Panzerlängen | Rückzug | Pakete | Wind | Flut ab Runde |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tactical | 20 s | 1 | 5 | 3 s | Normal | Konstant | 10 |
+| Chaos | 20 s | 2 | Unbegrenzt | 3 s | Sehr viele | Je Runde | 7 |
+| Blitz | 10 s | 1 | 2 | 1 s | Viele | Aus | 5 |
+
+Eine Runde ist vorbei, wenn jeder verbliebene Panzer einmal am Zug war. In Team Tantrum wechseln sich die Mannschaften ab. Nach standardmäßig zwölf Runden entscheidet die Punktzahl. Der Host kann fünf bis zwanzig Runden einstellen. Last Tank Standing läuft bis zum letzten Panzer. Wer bei der Flut am Rundenende im Wasser steht, verliert 35 HP.
+
+Die Zugleiste zeigt die Reihenfolge, die verbleibende Zeit, Schüsse und Fahrstrecke. Nach 1,5 Sekunden Wechselzeit kannst du fahren und feuern. Während des Angriffs pausiert die Uhr, bis auch Folgeschüsse und Explosionen abgeklungen sind. In Chaos teilen sich beide Schüsse die Zugzeit. Nach dem letzten Schuss kannst du dich noch eine Panzerlänge zurückziehen. **P**, die Menütaste am Gamepad oder **Zug beenden** überspringt die Restzeit. Bei Zeitablauf verfallen ungenutzte Schüsse.
+
+Mit **Vorzielen** bereitest du während fremder Züge Winkel, Stärke, Waffe und Teleportziel privat vor. **Zuschauen** folgt wieder dem aktiven Panzer. Ein Teleport pro Zug kostet keinen Schuss. Der Schild fängt bis zum nächsten eigenen Zug 25 Schaden ab. Napalm brennt ebenso lange und verursacht je Brandfläche bis zu 32 Schaden pro Panzer. Bodentruppen kämpfen höchstens fünf Sekunden. Pakete kommen pro Runde, ab Runde vier häufiger und ab Runde sieben mit einer goldenen Kiste.
+
+Alle Vorgaben lassen sich einzeln anpassen. Bei automatischer Zugzeit haben zwei bis drei aktive Panzer je 25 Sekunden, vier bis fünf je 20, sechs bis acht je 15 und neun bis zwölf je zehn. Zugvorbereitung und Trefferzeitlupe lassen sich separat abschalten.
+
+### Echtzeit
+
+Der Host wählt zwei bis fünf Minuten und die Windstärke. Die Standardpartie dauert drei Minuten.
 
 30 Sekunden vor dem Ende kommen die letzte goldene Kiste, intensivere Musik und die Anzeige des Abstands zum nächsten Rang. In den letzten zehn Sekunden warnt ein Countdown. Es gibt keine neuen Abwürfe. Bei LAST SHOT! endet das Feuern. Bereits fliegende Geschosse zählen bis zum Einschlag, laufende Effekte bis zu vier Sekunden nach dem letzten Flug.
 
 Der Host kann Sudden Death aktivieren. Liegen mehrere Panzer oder Teams gemeinsam vorn, kämpfen nur sie bis zu 30 Sekunden mit 40 HP und Standardkanonen ohne Wiedereinstieg. Alle übrigen schauen zu. Das Stechen entscheidet die Platzierung ohne weitere Punkte. Überlebende teilen nach Ablauf der Zeit den Sieg.
 
+### Steuerung und Waffen
+
 - Mit A und D fahren, mit Maus oder Pfeiltasten zielen. Linke Maustaste oder J zum Laden halten und zum Feuern loslassen. Kurzes Tippen wiederholt die Stärke. W und S korrigieren sie. Rechtsklick oder K aktiviert den Schild.
 - Am Gamepad fährst du mit dem linken Stick nach links und rechts. Hoch und runter ändert am **Steuerkreuz den Rohrwinkel**, am linken Stick die Stärke. Der rechte Stick zielt direkt. Mit LB/RB wechselst du die Waffe, mit RT feuerst du.
 - Mit dem Mausrad zoomen. Ein Klick aufs Rad zeigt alle aktiven Panzer, ein weiterer kehrt zum eigenen Panzer zurück. Auf der Minikarte ziehen oder mit Umschalttaste und Maus die Landschaft verschieben. F, Y am Gamepad oder ⇔ wechseln von der Normalansicht zur ganzen Karte, dann zum Ausschnitt mit allen aktiven Panzern und zurück. C aktiviert die automatische Schussverfolgung mit Standardzoom. Das gelbe Kreuz markiert den Einschlag für zehn Sekunden. Reduzierte Effekte schalten Schussverfolgung und Hintergrundbewegung aus.
 - Q und E wechseln zwischen allen Waffen. Überfahrene Kisten liefern automatisch eine Einmalwaffe. Die Reserve zeigt jede gesammelte Sorte mit Stückzahl. Klicke oder tippe darauf, um direkt zu wählen, oder schalte mit 5 durch die Superwaffen. Getroffene Kisten explodieren auch in der Luft.
-- Nach dem Schuss kannst du sofort wieder feuern oder aufladen. Das Herz über jedem Panzer zeigt seine verbleibenden Lebenspunkte. ↻ markiert die Stärke für einen Wiederholungsschuss. … zeigt an, dass die Bestätigung noch aussteht.
-- Der Schild fängt in 1,5 Sekunden bis zu 50 Schaden ab und ist 9,5 Sekunden nach Aktivierung wieder bereit. Nur der verteidigende Spieler sieht die abgefangene Menge. Der Schütze sieht ein Schildsymbol. Die rote Zahl am eigenen Panzer zeigt den tatsächlichen Verlust an Lebenspunkten.
+- In Echtzeit kannst du sofort wieder feuern oder aufladen. Das Herz über jedem Panzer zeigt seine verbleibenden Lebenspunkte. ↻ markiert die Stärke für einen Wiederholungsschuss. … zeigt an, dass die Bestätigung noch aussteht.
+- In Echtzeit fängt der Schild in 1,5 Sekunden bis zu 50 Schaden ab und ist 9,5 Sekunden nach Aktivierung wieder bereit. Nur der verteidigende Spieler sieht die abgefangene Menge. Der Schütze sieht ein Schildsymbol. Die rote Zahl am eigenen Panzer zeigt den tatsächlichen Verlust an Lebenspunkten.
 - Eine helle Kontur markiert für einen kurzen Moment den Panzer, der Lebenspunkte verloren hat. Ein vollständig abgewehrter Treffer zeigt nur das Schildsignal.
-- Der Wind wird zu Rundenbeginn bis zur gewählten Stärke ausgelost und bleibt konstant. Der Windsack zeigt die Richtung. Jeder Panzer startet mit einem Teleport. In Last Tank Standing bekommst du beim Wiedereinstieg ins letzte Leben einen Teleport zurück, falls du keinen mehr hast. In der Reserve markiert ihn kurz ein +1.
+- In Echtzeit wird der Wind zu Rundenbeginn bis zur gewählten Stärke ausgelost und bleibt konstant. Der Windsack zeigt die Richtung. Jeder Panzer startet mit einem Teleport. In Last Tank Standing bekommst du beim Wiedereinstieg ins letzte Leben einen Teleport zurück, falls du keinen mehr hast. In der Reserve markiert ihn kurz ein +1.
 - Wähle Teleport und verschiebe das Fadenkreuz mit dem rechten Stick, den Pfeiltasten ←/→ oder der Maus. Es folgt dem Boden. RT, J oder ein Klick bestätigt den Landeplatz ohne Aufladen. Bei einem roten Kreuz bleibt der Teleport in der Reserve. Ein Waffenwechsel bricht die Auswahl ab.
-- Reguläre Pakete sind grün (Common, 55 % für Hangroller, Kaskade, Suchfunke oder Hüpfgranate), violett (Epic, 35 % für Napalm, Kesselknall, Sprengschaf, Bananenbombe oder Bodentruppen) oder gold (Legendary, 8 % Luftangriff und 2 % Atombombe). Zusätzlich kommt nach 45 Sekunden und dann alle 65 Sekunden eine angekündigte goldene Kiste zwischen aktiven Panzern, sofern noch mindestens 18 Sekunden verbleiben. Die Minikarte markiert sie.
+- Reguläre Pakete sind grün (Common, 55 % für Hangroller, Kaskade, Suchfunke oder Hüpfgranate), violett (Epic, 35 % für Napalm, Kesselknall, Sprengschaf, Bananenbombe oder Bodentruppen) oder gold (Legendary, 8 % Luftangriff und 2 % Atombombe). In Echtzeit kommt zusätzlich nach 45 Sekunden und dann alle 65 Sekunden eine angekündigte goldene Kiste zwischen aktiven Panzern, sofern noch mindestens 18 Sekunden verbleiben. Die Minikarte markiert sie.
 - Drücke im Flug erneut die Feuertaste, um das Schaf zu zünden, die Banane in fünf Mini-Bananen zu teilen oder die Lenkung des Suchfunkens zu aktivieren. Das Schaf explodiert auch bei Kontakt oder fünf Sekunden nach der Landung. Die Banane teilt sich auch nach einem Sprung. Mit R, A am Pad oder der eingeblendeten Taste wählst du vor dem Schuss den Granatzünder (2 bis 5 Sekunden ab Abschuss) oder die Anflugrichtung für fünf Bomben. Ein direkter Treffer zündet die Hüpfgranate sofort.
-- Napalm breitet sich vier Sekunden lang mit dem Wind und bergab aus. Die Atombombe warnt drei Sekunden lang mit Sirene und Radius. Fünf Soldaten greifen gemeinsam den nächsten Gegner an. Jeder hat drei Schüsse. Explosionen können Soldaten ausschalten. Nach spätestens 18 Sekunden endet der Einsatz.
+- In Echtzeit breitet Napalm sich vier Sekunden lang mit dem Wind und bergab aus. Die Atombombe warnt drei Sekunden lang mit Sirene und Radius. Fünf Soldaten greifen gemeinsam den nächsten Gegner an. Jeder hat drei Schüsse. Explosionen können Soldaten ausschalten. Nach spätestens 18 Sekunden endet der Einsatz.
 - Trefferauszeichnungen bringen keine Bonuspunkte. DIRECT HIT! gilt für direkte Treffer mit Schaden, LONG SHOT! ab einem Drittel der Kartenbreite, MOVING TARGET! für fahrende Ziele, BANK SHOT! nach einem Abpraller. DOUBLE KILL! gilt für zwei Abschüsse innerhalb einer halben Sekunde, LAST STAND! für einen Abschuss mit einem verbliebenen Lebenspunkt, LANDSLIDE! für einen tödlichen Sturz nach Bodenzerstörung und TANK TANTRUM! für einen Selbstunfall.
 - Persönliche Rivalitäten gelten für eine Runde. Zwei Abschüsse gegen denselben Gegner ohne Gegenschlag machen dich zu seiner Nemesis. Nach drei bekommst du Domination. Der Gegenschlag bringt Revenge und beendet die Serie. Kingslayer gibt es für den Abschuss des alleinigen Spitzenreiters. Denied erhält, wer dem eigenen Angreifer in den letzten zwei Sekunden vor dem Tod noch Schaden zugefügt hat. Die Sprüche lassen sich unter Optionen abschalten.
 - Die Lobby-Option Kopfgeld ist standardmäßig ab drei Panzern aktiv. Der Host kann sie immer ein- oder ausschalten. Wer mindestens sechs Punkte vor dem Zweiten liegt, trägt eine Krone. Ein Abschuss dieses Panzers gibt zusätzlich zwei Punkte. Selbstunfälle lösen keine Auszahlung aus. Der Bonus steckt im Punktestand und steht separat in der Statistik.
@@ -956,18 +986,16 @@ Nach dem ersten Zieleinlauf bleiben 20 Sekunden. Wer dann noch fährt, wird nach
 
 Unter **Deine Einstellungen → Dein Rennporträt** wählst du auch die Figur im Sattel. Die zwölf neuen Reiterinnen tragen eigene Frisuren und Helmdetails in Kombination mit deiner Spielerfarbe. Für sie lassen sich die zweideutigen Filmkommentare unter „Deine Einstellungen“ abschalten. Mit „Profil“ und den historischen Porträts reitest du ohne diese Kommentare.
 
-**Rennstrecke** · Der Host legt den Kurs für alle fest. Die Markierungen zeigen die Hürden. „Standard“ wählt das Klassische Derby, „Letzte Runde“ lädt die zuletzt gespielte Strecke.
+**Rennstrecke** · Die Raumleitung wählt eine der vier Bildkarten direkt aus. Mit Tab erreichst du die Streckenauswahl, mit den Pfeiltasten wechselst du den Kurs. Alle sehen die gewählte Karte am mintfarbenen Rahmen und Haken. Darunter zeigen die Markierungen die Hürdenpositionen und ein kurzer Tipp erklärt die Besonderheit der Strecke. „Standard“ wählt das Klassische Derby, „Letzte Runde“ lädt die zuletzt gespielte Strecke.
 
 | Strecke | Distanz | BPM | Besonderheit |
 |---|---:|---:|---|
-| Klassisches Derby | 1.600 m | 120 | Acht Hürden ab 880 m |
-| Quickie | 600 m | 150 | Zwei Hürden und ein kurzer Sprint |
-| Dauerständer | 2.400 m | 100 | Lange Ausdauerstrecke |
-| Lattenparade | 1.600 m | 125 | 14 Hürden ab 470 m |
-| Nacht der Hengste | 1.400 m | 125 | Neonbahn mit elektronischer Begleitung |
-| Peitschenparty | 1.600 m | 120 | Mehr Seitenhiebe mit größerer Reichweite |
-| Rhythmus-Hölle | 1.800 m | 150 | Wechselnde Serien mit bis zu sieben Schlägen vor dem Finale |
-| Fotofinish | 800 m | 120 | 50 % stärkerer Windschattenbonus |
+| Klassisches Derby | 1.600 m | 120 | Allrounder im Neonstadion mit acht Hürden ab 880 m |
+| Quickie | 600 m | 150 | Küstensprint mit 7, 2 und 4 Schlägen zum Auftakt, zwei Hürden und 50 % mehr Windschattenbonus |
+| Lattenparade | 1.600 m | 125 | Gletscherkurs mit 14 Hürden ab 470 m im Abstand von 70 m |
+| Dauerständer | 2.400 m | 100 | Ausdauerduell im Canyon mit neun Hürden und häufigeren Seitenhieben über 30 m |
+
+„Letzte Runde“ ordnet frühere Strecken ihrer neuen Variante zu. Rhythmus-Hölle und Fotofinish führen zum Quickie, Nacht der Hengste zur Lattenparade und Peitschenparty zum Dauerständer. Die Zielzeitlupe bleibt auf allen vier Strecken verfügbar.
 
 **Zuschauen** · Klicke oder tippe in der Live-Rangliste auf einen Reiter, um ihm zu folgen. Auf kleinen Bildschirmen öffnet das Podiumsymbol die Liste. Mit R oder Y am Gamepad blendest du sie ein und aus. Mit ↑/↓, dem Steuerkreuz oder dem linken Stick nach oben und unten wechselst du nach Platzierung. Im Ziel steht die Zeit neben dem Namen. Ausgeschiedene Reiter sind mit „Aus“ markiert.
 
@@ -997,7 +1025,7 @@ Bis 95 Millisekunden vor oder nach dem Blitz zählt der Treffer, bis 40 Millisek
 
 **Hürden** · Drück bei „Spring!“ W oder ↑ oder tippe auf „Sprung“. Unter dem Hinweis wandert eine Marke von links nach rechts. Skala und Bahn zeigen das bei deinem aktuellen Tempo erwartete Sprungfenster. Gelb bringt bei erfolgreichem Sprung 8 Prozentpunkte, Mint bei perfektem Timing 15. Wer im orangefarbenen Fenster knapp abspringt, bekommt zusätzlich zu den 8 Punkten für 1,2 Sekunden 6 % mehr Tempo. Eine gerissene Hürde kostet Tempo.
 
-**Duell** · Mit A / ← oder D / → triffst du den nächsten aktiven Nachbarn auf der jeweiligen Seite innerhalb von 18 m. Du startest mit einem Seitenhieb und erhältst alle 16 Treffer in Folge einen weiteren, maximal zwei gleichzeitig. In der Peitschenparty sind es 30 m und acht Treffer. Nach der Warnung bleiben 700 ms. Drück die angezeigte Seite einmal, sobald sie grün wird. Eine Parade in den letzten 350 ms wehrt ab, in den letzten 140 ms kontert sie gegen ungeschützte Angreifer. Parieren kostet keine Ladung.
+**Duell** · Mit A / ← oder D / → triffst du den nächsten aktiven Nachbarn auf der jeweiligen Seite innerhalb von 18 m. Du startest mit einem Seitenhieb und erhältst alle 16 Treffer in Folge einen weiteren, maximal zwei gleichzeitig. Beim Dauerständer sind es 30 m und acht Treffer. Nach der Warnung bleiben 700 ms. Drück die angezeigte Seite einmal, sobald sie grün wird. Eine Parade in den letzten 350 ms wehrt ab, in den letzten 140 ms kontert sie gegen ungeschützte Angreifer. Parieren kostet keine Ladung.
 
 **Ziel** · Im Endspurt siehst du den Abstand zum nächsten Konkurrenten. Zum Abschluss kommen zehn Blitze am Stück. Bei weniger als einer halben Sekunde Abstand an der Spitze zeigt eine Zeitlupe vor der Siegerehrung die aufgezeichneten Positionen. Unter einer Millisekunde zählt der Gleichstand. Die neun möglichen Ehrentitel bringen keine weiteren Punkte.
 
@@ -1007,11 +1035,12 @@ Auf dem Patchfeld fährt jedes Kabel automatisch. Lenke mit WASD, Pfeiltasten, S
 
 Jeder Chip bringt ein Glied, die blaue Kabelrolle zwei und der Goldstecker drei. Die Glieder zählen sofort. Ein Kreuz markiert kurz die Crashstelle. Die gestrichelte Bahn zeigt deinen Wiedereinstieg nach frühestens 1,5 Sekunden (ab neun Spielern 1,8 Sekunden). Ist die Bahn blockiert, sucht das Spiel eine freie Stelle. Du bist dann 1,5 Sekunden geschützt und findest ein Sammelobjekt geradeaus. Standardmäßig bleibt ein Viertel deiner Länge abgerundet erhalten, mindestens vier Glieder. Ohne Restlänge startest du mit vier Gliedern. Die Sammelsumme bleibt erhalten. Start und Wiedereinstieg erhöhen sie nicht.
 
-Der Host wählt vor dem Start Dauer, Tempo und eine von drei Siegbedingungen.
+Der Host wählt das Tempo und eine von vier Siegbedingungen. Für Zeitrunden legt er die Dauer fest, für Last Cable Working die Leben pro Spieler.
 
 - Bei **Endlänge** gewinnt das längste Kabel bei Ablauf der Zeit. Während des Wiedereinstiegs beträgt die Länge null.
 - **Gesammelt** zählt alle in dieser Runde eingesammelten Glieder.
 - **Kombination** addiert die dreifache Endlänge und die gesammelten Glieder. Bei 12 Gliedern am Ende und 35 gesammelten Gliedern sind das 71 Punkte.
+- **Last Cable Working (LMS)** läuft ohne Zeitlimit. Alle starten mit 1, 3 oder 5 Leben, standardmäßig 3. Jeder ungeschützte Crash kostet ein Leben. Mit übrigen Leben steigst du wieder ein, sonst schaust du zu. Das letzte Kabel mit Leben gewinnt. Bei gleichzeitigem Ausscheiden teilt ihr euch den Platz. Die Rangliste zeigt die verbleibenden Leben an. Bei aktivierten Ereignissen beginnt alle 30 Sekunden ein Ereignis. System Overload bleibt den Zeitrunden vorbehalten.
 
 Wähle unter **Spieloptionen → Arena** zwischen Classic mit festen Rändern, Infinity mit zusätzlichen Randdurchgängen, Serverroom mit Serverblöcken und The Maze mit verzweigten Wegen und Sackgassen. Bei jeder Auswahl lädt das Spiel die passenden Voreinstellungen. Anschließend kann der Host die drei Optionen frei kombinieren.
 
@@ -1212,6 +1241,10 @@ Optionaler Browser-Test mit lokal verfügbarem Playwright und Chrome auf einem P
     node tests/rtminigolf-browser.cjs .\runtime\LANcade.exe --art
     node tests/galopp-browser.cjs .\LANcade.exe
     node --test tests/rohrkrepierer.test.mjs
+    node --test tests/rohrkrepierer-turns.test.mjs
+    node tests/rohrkrepierer-lan.cjs --turns
+    node tests/rohrkrepierer-browser.cjs turns
+    node tests/rohrkrepierer-browser.cjs massTurns
     node tests/rohrkrepierer-lan.cjs .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs duel .\runtime\LANcade.exe
     node tests/rohrkrepierer-browser.cjs reserve .\runtime\LANcade.exe
@@ -1259,7 +1292,7 @@ Links stehen die gemeinsamen **Spieleinstellungen** mit den Tabs **Einstellungen
 
 **Standard** setzt die gemeinsamen Regeln auf die Vorgaben des Spiels zurück. **Letzte Runde** lädt die Regeln der zuletzt gestarteten Runde aus diesem Browserprofil. Spielernamen, persönliche Steuerung, die Zahl der Bots und einzelne Teamzuweisungen gehören nicht zu einer Voreinstellung. Tauziehen hat feste Spielregeln.
 
-Im Gastprofil kannst du die Spielerfarbe wählen. Bei angemeldeten Spielern hat die Farbe aus dem LANDashboard Vorrang. Die Markierung am linken Rand zeigt unabhängig davon die Bereitschaft.
+Im Gastprofil wählst du unabhängig voneinander die Spielerfarbe und deinen Avatar. Du kannst deine Initialen verwenden oder eines der 97 mitgelieferten LANdash-Motive auswählen. Suche nach einem Namen oder filtere nach Jahrzehnt, Plattform und Kategorie. Der Würfel wählt ein zufälliges Motiv aus den Treffern. Die Auswahl funktioniert auch offline. LANcade merkt sich den bestätigten Gastnamen, den Avatar und die Spielerfarbe im lokalen Browser- oder App-Profil für diese Serveradresse. Beim nächsten Start sind die Angaben vorausgewählt. Den Beitritt bestätigst du selbst. Bei angemeldeten Spielern hat die Farbe aus dem LANDashboard Vorrang. Die Markierung am linken Rand zeigt unabhängig davon die Bereitschaft.
 
 Die Platzierung der vorhandenen Komponenten steht in `app/public/room-layout.js`. `room-menu.css` definiert die gemeinsame Fläche, Abstände und Trennlinien der drei Spalten. `room-help.js` ordnet die dynamischen Erklärungen den Hilfethemen zu. `room-tools.js` verbindet die seitlichen Tasten- und Tonbuttons mit den vorhandenen Spielsteuerungen. Die Kataloge `options-*.js` verknüpfen die Bedienelemente mit deutscher und englischer Hilfe. `room-settings.js` bindet gespeicherte Werte an die vorhandenen Bedienelemente und unterstützt zusammengesetzte Einstellungen wie die eigenen Regeln von Aim Gott. Castle Carnage, Galaxy Brawl und Super Kart ’95 verwenden denselben Menürahmen direkt mit ihrem bestätigten Raumzustand. Die Spiele liefern die verfügbaren Werte und prüfen Änderungen weiterhin serverseitig.
 
@@ -1277,7 +1310,9 @@ browser.cjs prüft Kickring und Dagestan Octagon mit Host und Gästen in Chrome.
 
 [Einbindung und Prüfschritte für neue Spiele](docs/Spielelobbys-und-Siegerehrung.md#2-siegerehrung)
 
-Die Spiele zeigen alle Grundplätze auf einmal. Wenn Titel die Wertung beeinflussen, folgt nach 1,6 Sekunden die gemeinsame Bonusphase mit sichtbaren Rangänderungen. Nach weiteren 1,9 Sekunden steht das Ergebnis fest. Spiele mit reinen Ehrentiteln zeigen direkt ihren Endstand. Unter „Deine Runde“ bleibt der eigene Platz sichtbar. „Alle Auszeichnungen“ und „Statistik“ öffnen die Details im Spielraum.
+Die Spiele zeigen alle Grundplätze auf einmal. Wenn Titel die Wertung beeinflussen, bleiben für die Grundwertung mindestens 7,6 Sekunden und für die Bonusphase mindestens 10 Sekunden. Größere Felder und viele Wertungsboni bekommen mehr Zeit. Ein Countdown zeigt den nächsten Wechsel. Rangänderungen und der Endstand erhalten kurze Lichteffekte. Die Musikthemen aus den Spielräumen begleiten die Anzeige leise, wenn ein Spiel keine eigene Finalmusik hat.
+
+Spiele mit reinen Ehrentiteln zeigen direkt ihren Endstand. Unter „Deine Runde“ bleibt der eigene Platz sichtbar. Schon in der Bonusphase lassen sich alle Wertungsboni öffnen. Im Endstand lässt sich die Grundwertung unter „Statistik“ erneut lesen. Die Raumleitung kann jede sichtbare Phase sofort weiterschalten. In einer Party-Session wechselt der Endstand nach zehn Sekunden automatisch, sofern der Host nicht vorher zur Session oder Gesamtwertung weitergeht.
 
 Die Spiele bestimmen die Rangfolge, Bonuspunkte, Ehrentitel und Statistiken nach ihren eigenen Regeln. Brickstorm zeigt bei mehreren Durchgängen auch die Zwischenstände. In Castle Carnage entscheidet die Raumleitung nach einem regulären Ende, ob die Schlacht gewertet wird.
 

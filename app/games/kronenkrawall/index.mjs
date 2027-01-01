@@ -81,7 +81,7 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
    return beforeStart?beforeStart(ws,begin):begin()
   }
   if(g){
-   if(m.type==='lobby'){g=null;show.stop();revision++;publish()}
+   if(m.type==='lobby'){return returnToLobby()}
    return
   }
   if(m.type==='settings'){
@@ -159,7 +159,10 @@ export function createGame({host,session=false,broadcastView,onChange,beforeStar
   for(const c of seats.values()){clearTimeout(c.timer);c.ws?.close(4001)}
   seats.clear()
  }
- return {
+ function returnToLobby(){
+  g=null;show.stop();revision++;publish()
+ }
+ return {returnToLobby,
    debugState:()=>g,
    status,watch,connect,leave,close,updateUser,presentationDone:show.finished}
 }

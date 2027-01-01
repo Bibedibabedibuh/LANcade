@@ -18,7 +18,16 @@ export function alpineArt(world){
     0xc3b3a5,0xfaf9e6,0xc1dbed,0x258b98,0x4cdade,0x36688b,0x8e291b,0x142032,
     0xfffc8c,0x9b4424,0xc07430,0xed9e32,0xc2a457,0x486553,0x973734,0xe95a26]
   const chips=pages.length
+  // Baking and development renders use the procedural sources. In game,
+  // consume the matching precomputed layers in their original UV order.
+  let cursor=0
+  const baked=world.local?()=>{
+    const pixels=world.local[cursor++]
+    if(!pixels)throw Error('Missing Alpine material')
+    return pixels
+  }:null
   function page(fn){
+    if(baked)return pages.push(baked())-1
     const rgba=new Uint8ClampedArray(256*256*4)
     for(let y=0;y<256;y++)for(let x=0;x<256;x++){
       const [c,v=0,alpha=255]=fn(x,y),k=(x+256*y)*4
@@ -28,6 +37,7 @@ export function alpineArt(world){
   }
   page((x,y)=>[colors[(x>>5)+(y>>6)*8]])
   function grain(c,amount,type){
+    if(baked)return page()
     const noise=Array.from({length:4096},()=>rand()-.5)
     return page((x,y)=>{
       const a=classic?0:noise[(x>>2)+64*(y>>2)]*amount
@@ -56,6 +66,7 @@ export function alpineArt(world){
   })
   // Painted route signs share the course atlas and render in both backends.
   function sign(title,text){
+    if(baked)return page()
     const c=document.createElement('canvas')
     c.width=c.height=256
     const ctx=c.getContext('2d')
@@ -69,7 +80,7 @@ export function alpineArt(world){
     return pages.push(new Uint8Array(ctx.getImageData(0,0,256,256).data.buffer))-1
   }
   const summit=sign('GIPFEL','ALPINE'),passSign=sign('ALPINE','OVERDRIVE')
-  const bake=tunnelBake(pages,out)
+  const bake=tunnelBake(pages,out,baked)
   const lamps=tunnelArt({page,quad,box,dark,bake})
   const trees=[],impostors=[]
   let first,lo,hi,roof=false,gate=false
@@ -187,7 +198,7 @@ export function alpineArt(world){
   rand=valleyRandom()
   const land=landscape(rand)
   const scenery=alpineScenery(land,{tri,quad,box,post,classic})
-  const village=alpineVillage(pages,{tri,quad,box,post,roofs,ground:scenery.ground,fir})
+  const village=alpineVillage(pages,{tri,quad,box,post,roofs,ground:scenery.ground,fir},baked)
   // Average the exposed rock fraction at shared landscape point IDs before
   // splitting the terrain into draw calls. Thin slivers get less influence.
   const exposure=[],weights=[]
@@ -244,7 +255,7 @@ export function alpineArt(world){
       quad(base[i],base[k],cap[k],cap[i],-rock,.7+rand()*.33,snow)
       tri(cap[i],cap[k],up(p,r),-rock,1,snow)
     }
-  }
+  }
   // Equal-length paint dashes around the whole loop, including the finish.
   const distance=[0]
   for(const p of main)distance.push(distance.at(-1)+p.len)
@@ -506,6 +517,7 @@ export function alpineArt(world){
     }
     finish(sectors+i,true)
   }
-  trapArt({start,finish,vertex,tri,quad,page,planks,wood,gravel,snow,frost,rand})
+  trapArt({start,finish,vertex,tri,quad,page,planks,wood,gravel,snow,frost,rand,baked})
+  if(baked&&cursor!==world.local.length)throw Error('Unexpected Alpine material count')
   return {materials:pages.length-chips,faces:out.length/36,clusters:sectors,lamps:village.lamps}
 }

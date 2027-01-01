@@ -100,20 +100,20 @@
 </section>
 <dialog id="rules"><h2>So knallt’s</h2>
 <p id="modeRules"></p>
-<p id="inputHint">Das gelbe Funksymbol an der Uhr erscheint, wenn die Bestätigung deiner Eingabe noch aussteht.</p>
+<p data-help-topic="finale" id="inputHint">Das gelbe Funksymbol an der Uhr erscheint, wenn die Bestätigung deiner Eingabe noch aussteht.</p>
 <p id="soloRules">Gewinne möglichst viele der drei Durchgänge allein. Bei Gleichstand gewinnt die kleinere Summe der Plätze. Gleichzeitige Treffer teilen sich den Rang.</p>
 <div id="bombRules">
-<p id="stockHint">Die erste Zahl neben der Bombe zeigt deinen freien Vorrat. Auf kleinen Bildschirmen leuchtet sie kurz golden auf, sobald eine Bombe frei wird.</p>
-<p>Leg eine Bombe und lauf um eine Ecke. Nach 2,4 Sekunden explodiert sie im Kreuz. Beim Verlassen sperrt sie den Rückweg. Eine Kiste hält das Feuer bis zum nächsten Spielschritt auf, eine weitere Bombe zündet sofort.</p>
-<p>Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Lauf gegen eine Bombe und stoppe sie mit der Extrataste.</p>
-<p id="revengeRules"><b>Revenge</b> · Ab drei Plätzen fährst du als Geist mit links und rechts am Rand entlang. Oben und unten ändern die Wurfweite. Wirf mit der Bombentaste nach einer Sekunde, dann alle acht Sekunden. Das Herz zeigt deine Chance auf eine Rückkehr. Ein direkter Treffer ohne aktiven Schutz kann dich einmal mit Grundausstattung zurückholen, wenn ein sicherer Platz frei ist. Auch ein verbrauchtes Schutzherz zählt. Nach erneutem Aus kannst du weiterwerfen. Der Flug dauert 1,25 Sekunden und muss vor dem Finale enden.</p>
-<p id="switchHint"><span id="sample"></span>Nur Flammen von der Punktseite biegen in Pfeilrichtung ab. Betreten dreht die Weiche um eine Vierteldrehung. Der Balken zeigt die 1,5 Sekunden Sperrzeit.</p>
-<p>Du kannst frei laufen und zwei Richtungen kombinieren. Die Bombe landet auf dem Feld unter deiner Mitte. Heb Extras auf, sobald die Flammen verschwinden. Die Extrataste stoppt zuerst gekickte Bomben, schlägt dann eine Nachbarbombe oder zündet deine älteste Funkbombe.</p>
+<p data-help-topic="bombs" id="stockHint">Die erste Zahl neben der Bombe zeigt deinen freien Vorrat. Auf kleinen Bildschirmen leuchtet sie kurz golden auf, sobald eine Bombe frei wird.</p>
+<p data-help-topic="bombs">Leg eine Bombe und lauf um eine Ecke. Nach 2,4 Sekunden explodiert sie im Kreuz. Beim Verlassen sperrt sie den Rückweg. Eine Kiste hält das Feuer bis zum nächsten Spielschritt auf, eine weitere Bombe zündet sofort.</p>
+<p data-help-topic="bombs">Erst mit dem Kickenden Schuh kannst du Bomben schubsen. Lauf gegen eine Bombe und stoppe sie mit der Extrataste.</p>
+<p data-help-topic="revenge" id="revengeRules"><b>Revenge</b> · Ab drei Plätzen fährst du als Geist mit links und rechts am Rand entlang. Oben und unten ändern die Wurfweite. Wirf mit der Bombentaste nach einer Sekunde, dann alle acht Sekunden. Das Herz zeigt deine Chance auf eine Rückkehr. Ein direkter Treffer ohne aktiven Schutz kann dich einmal mit Grundausstattung zurückholen, wenn ein sicherer Platz frei ist. Auch ein verbrauchtes Schutzherz zählt. Nach erneutem Aus kannst du weiterwerfen. Der Flug dauert 1,25 Sekunden und muss vor dem Finale enden.</p>
+<p data-help-topic="switches" id="switchHint"><span id="sample"></span>Nur Flammen von der Punktseite biegen in Pfeilrichtung ab. Betreten dreht die Weiche um eine Vierteldrehung. Der Balken zeigt die 1,5 Sekunden Sperrzeit.</p>
+<p data-help-topic="bombs">Du kannst frei laufen und zwei Richtungen kombinieren. Die Bombe landet auf dem Feld unter deiner Mitte. Heb Extras auf, sobald die Flammen verschwinden. Die Extrataste stoppt zuerst gekickte Bomben, schlägt dann eine Nachbarbombe oder zündet deine älteste Funkbombe.</p>
 </div>
-<p id="finalRules">Vor dem Finale bleiben bis zu 90 Sekunden, ab sieben Spielern zwei Minuten. Ab vier Teilnehmern beginnt bei den letzten beiden der Showdown. Die Deckung fällt und die Arena schrumpft. Spätestens 25 Sekunden später startet das zehnsekündige Finale. Verlass die gestreiften Felder rechtzeitig!</p>
+<p data-help-topic="finale" id="finalRules">Vor dem Finale bleiben bis zu 90 Sekunden, ab sieben Spielern zwei Minuten. Ab vier Teilnehmern beginnt bei den letzten beiden der Showdown. Die Deckung fällt und die Arena schrumpft. Spätestens 25 Sekunden später startet das zehnsekündige Finale. Verlass die gestreiften Felder rechtzeitig!</p>
 <form method="dialog"><button>Verstanden</button></form></dialog>
 <dialog id="catalog"><div class="bar"><h2>Die 26 Extras</h2><form method="dialog"><button>Schließen</button></form></div><div id="tiles"></div>
-<p>Lasterpunkte zählen nur in der Statistik. Im Finale schützt kein Extra vor dem schrumpfenden Spielfeld.</p></dialog>
+<p data-help-topic="items">Lasterpunkte zählen nur in der Statistik. Im Finale schützt kein Extra vor dem schrumpfenden Spielfeld.</p></dialog>
 <dialog id="preferences"><h2>Darstellung &amp; Ton</h2><div id="toggles"></div><button id="lookup">Extras ansehen</button><form method="dialog"><button>Zurück</button></form></dialog>
 <output id="notice" hidden></output>
 <script type="module" src="./client.js"></script>

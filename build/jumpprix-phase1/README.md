@@ -49,7 +49,7 @@ In PowerShell vom Projektstamm aus ausführen.
 
 ```powershell
 ./build/jumpprix-phase1/Build.ps1
-python -B tests/jumpprix-phase1/check.py 'C:\Temp\Super Mario World (USA).sfc'
+python -B tests/jumpprix-phase1/check.py 'Privatarchiv\Quellen\Super Mario World (USA).sfc'
 ```
 
 Der lokale Build nutzt den .NET-Framework-Compiler und das per SHA-256

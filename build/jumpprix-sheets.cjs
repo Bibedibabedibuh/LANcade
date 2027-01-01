@@ -156,7 +156,7 @@ function dive(p,phase){
   return {w,h,dots}
 }
 module.exports=function buildSheets({characters,poses,fire,flight,moves,walkers,ending}){
-  const folder=process.argv[5]||process.env.LANCADE_JUMPPRIX_PLAYERS||'C:/Temp/SMW/Players'
+  const folder=process.argv[5]||process.env.LANCADE_JUMPPRIX_PLAYERS||path.resolve(__dirname,'../Privatarchiv/Quellen/SMW/Players')
   const ids=new Set(),fullFlight=new Set()
   for(const name of Object.keys(sources)){
     const {rows,box}=load(folder,name)

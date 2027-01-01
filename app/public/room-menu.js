@@ -20,7 +20,7 @@ const watching='Du schaust zu.'
 
 // Reuse the game's DOM and its event handlers. A state-backed room supplies
 // its authoritative snapshot with update(); other rooms read their controls.
-export function roomMenu({root,scope=root,side,personal=root.querySelector('.room-choice'),localTools=[],game,rules,guide=[],players,footer=[],start,settings,help}){
+export function roomMenu({root,scope=root,side,personal=root.querySelector('.room-choice'),localTools=[],game,rules,guide=[],players,footer=[],start,settings}){
   const party=parent.PARTY
   const id=document.body.dataset.ui
   const english=document.documentElement.lang==='en'
@@ -131,7 +131,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
     if(!heading.isConnected)personal.prepend(heading)
   }
   side.replaceChildren(settingsPane,lobby)
-  helpView=buildRoomHelp({scope,main:panels[0],id,make,t,help,options})
+  helpView=buildRoomHelp({scope,main:panels[0],id,make,t,watching:party.watching,options})
   panels[2].replaceChildren(helpView.element)
   const initPersonal=personalSettings({id,party,t,make,personal})
   // Scroll only the contents. Leave live playfields at their native anchors.
@@ -287,6 +287,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
       visible=show
       tabs.hidden=!show
       tools.show(show)
+      helpView.show(show)
       if(show){
         initPersonal?.()
         describeOptions()
@@ -302,6 +303,7 @@ export function roomMenu({root,scope=root,side,personal=root.querySelector('.roo
       open(0)
     },
     dispose(){
+      helpView.dispose()
       initPersonal?.dispose()
       tools.dispose()
       settings?.cancel?.()

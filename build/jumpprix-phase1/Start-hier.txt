@@ -8,7 +8,7 @@ der Recompilation zeitlich anders. Bei identischen Eingaben können sich
 dadurch auch Gegnerkontakte und der Spielverlauf unterscheiden.
 
 Die US-ROM wird direkt vom Datenträger gelesen.
-Als Standardpfad dient C:\Temp\Super Mario World (USA).sfc
+Als Standardpfad dient Privatarchiv\Quellen\Super Mario World (USA).sfc
 Fehlt sie dort, öffnet sich die Dateiauswahl. Alternativ kannst du die
 Datei auf das Startsymbol ziehen. Benötigt werden 512 KiB ohne Kopierheader.
 

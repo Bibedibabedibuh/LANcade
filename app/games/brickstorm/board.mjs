@@ -1,4 +1,5 @@
-import {W,H,shapes,enabledPowers,FLOOR,CORE,PICKUP_MS,LOCK_MS,MAX_RESETS,FEVER_MS,FEVER_GOAL,TRAIL_MS,CLEAR_MS,BLAST_RADIUS,SETTLE_RADIUS} from '../../public/brickstorm/pieces.js'
+import {W,H,shapes,enabledPowers,FLOOR,CORE,PICKUP_MS,LOCK_MS,MAX_RESETS,FEVER_MS,FEVER_GOAL,TRAIL_MS,CLEAR_MS,BLAST_RADIUS,SETTLE_RADIUS,CHANCE_MS,COMEBACK_MS,RISE_MS} from '../../public/brickstorm/pieces.js'
+import {COMBO_FX_MS,PERFECT_FX_MS,COUNTER_FX_MS,LAND_MS} from '../../public/brickstorm/pieces.js'
 
 // Keep a unique identity above the wire byte, even when two players swap piles.
 let coreSerial=0
@@ -58,7 +59,7 @@ export function collapse(grid,chain,removed){
   return waves
 }
 // Flood from the open top so overhangs accessible from the side remain playable.
-export function cavities(grid,fill=false){
+export function cavities(grid,fill=false,filled){
   const first=grid.findIndex(Boolean)
   if(first<0)return 0
   const start=Math.floor(first/W)*W,open=new Uint8Array(grid.length),stack=[]
@@ -75,7 +76,7 @@ export function cavities(grid,fill=false){
   let count=0
   for(let i=start;i<grid.length;i++)if(!grid[i]&&!open[i]){
     count++
-    if(fill)grid[i]=13
+    if(fill){grid[i]=13;filled?.push(i)}
   }
   return count
 }
@@ -218,7 +219,7 @@ export class Board{
   checkChance(){
     if(this.options.comeback&&!this.chanceUsed&&!this.out&&this.critical){
       this.chanceUsed=true
-      this.chance={ms:5000,rows:2}
+      this.chance={ms:CHANCE_MS,rows:2}
     }
   }
   removeBottom(n){
@@ -244,14 +245,34 @@ export class Board{
   get shape(){return shapes[this.type][this.rotation]}
   get ghost(){return landing(this.grid,this.shape,this.x,this.y)}
   fits(dx=0,dy=0){return fits(this.grid,this.shape,this.x+dx,this.y+dy)}
-  place(){
+  place(start=this.y){
     this.pieces++
+    delete this.anim.drop
+    delete this.anim.land
+    if(start<this.y){
+      this.trail={type:this.type,rotation:this.rotation,x:this.x,y:start,end:this.y}
+      this.anim.drop=TRAIL_MS
+    }
+    const cells=[],lines=this.lines
     for(const [i,[x,y]] of this.shape.cells.entries()){
-      this.grid[(this.y+y)*W+this.x+x]=i===this.core?(++coreSerial*256)|CORE|this.type:this.type
+      const at=(this.y+y)*W+this.x+x
+      cells.push(at)
+      this.grid[at]=i===this.core?(++coreSerial*256)|CORE|this.type:this.type
     }
     this.held=false
-    if(this.effects.Schwerkraft)settle(this.grid)
+    if(this.effects.Schwerkraft){
+      // Gravity preserves the order in each column. Follow just the new cells.
+      for(let i=0;i<cells.length;i++){
+        for(let j=cells[i]+W;j<this.grid.length;j+=W)if(!this.grid[j])cells[i]+=W
+      }
+      settle(this.grid)
+    }
     this.resolve(true,undefined,!!this.effects.Schwerkraft)
+    if(this.lines===lines){
+      this.landed={type:this.type,cells}
+      this.anim.land=LAND_MS
+    }
+    this.landingGrid=Buffer.from(this.grid).toString('base64')
     this.holeSum+=cavities(this.grid)
     this.spawn()
     this.checkChance()
@@ -277,12 +298,19 @@ export class Board{
       this.destroyed+=total*W
       const perfect=placed&&!this.grid.subarray(0,this.limit*W).some(Boolean)
       const bonus=perfect?1500*this.level*this.multiplier:0
-      if(perfect){this.perfects++;this.score+=bonus}
-      if(this.incoming){
+      if(this.combo>1)this.anim.streak=COMBO_FX_MS
+      if(perfect){
+        this.perfects++
+        this.score+=bonus
+        this.anim.perfect=PERFECT_FX_MS
+      }
+      if(this.incoming?.rows){
         const n=Math.min(total,this.incoming.rows)
         this.incoming.rows-=n
         this.countered+=n
-        this.anim.counter=680
+        // The shot may already have expired when this snapshot is drawn.
+        this.partialCounter=this.incoming.rows>0
+        this.anim.counter=COUNTER_FX_MS
       }
       this.flash={rows:waves[0],waves:waves.length,time:CLEAR_MS,perfect,bonus,total,
         tiles:Buffer.from(removed).toString('base64'),chain:chain||undefined,
@@ -298,9 +326,12 @@ export class Board{
         const bottom=this.grid.subarray(Math.max(0,this.limit-2)*W,this.limit*W)
         this.destroyed+=bottom.filter(Boolean).length
         this.removeBottom(2)
-        this.anim.comeback=1500
+        this.anim.comeback=COMEBACK_MS
       }
-    }else if(placed)this.combo=this.heat=0
+    }else if(placed){
+      this.combo=this.heat=0
+      delete this.anim.streak
+    }
     if(before?.length&&(waves.length||coresBefore)){
       const released=this.collect(before)
       if(released&&waves.length)this.flash.magic=true
@@ -321,7 +352,7 @@ export class Board{
       if(solid)this.floor++
       else this.grid[end-W+hole]=0
     }
-    this.rise={count,time:340}
+    this.rise={count,time:RISE_MS,solid}
     this.refit()
   }
   infect(meteor=false){
@@ -346,14 +377,20 @@ export class Board{
       settle(grid,(i,j)=>distance(i,j)<=SETTLE_RADIUS**2)
       this.blast={x,y,time:420}
     }else if(item==='Reinigung'){
+      this.anim.sweep=640
       for(let i=0;i<grid.length;i+=W){
         const row=grid.slice(i,i+W).filter(Boolean)
         grid.fill(0,i,i+W)
         grid.set(row,i)
       }
-    }else if(item==='Magnet'||item==='Schwerkraft')settle(grid)
-    else if(item==='Lückenbüßer')cavities(grid,true)
-    else if(item==='Laser'){
+    }else if(item==='Magnet'||item==='Schwerkraft'||item==='Erdbeben'){
+      settle(grid)
+      if(item==='Magnet')this.anim.magnet=800
+    }else if(item==='Lückenbüßer'){
+      this.filled=[]
+      cavities(grid,true,this.filled)
+      this.anim.patch=720
+    }else if(item==='Laser'){
       for(let y=0;y<this.limit;y++)grid[y*W+column]=0
       this.beam={column,time:400}
     }else if(item==='Dynamit'){
@@ -384,14 +421,10 @@ export class Board{
       this.held=true
       this.spawn(old,core)
     }else if(action==='drop'){
-      const end=this.ghost
-      if(end>this.y){
-        this.trail={type:this.type,rotation:this.rotation,x:this.x,y:this.y,end}
-        this.anim.drop=TRAIL_MS
-      }
+      const start=this.y,end=this.ghost
       this.score+=2*(end-this.y)*this.multiplier
       this.y=end
-      this.place()
+      this.place(start)
     }else if(action==='down'){
       if(!this.fits(0,1))return
       this.y++;this.score+=this.multiplier;this.fall=0
@@ -463,8 +496,12 @@ export class Board{
     const grid=Buffer.from(this.grid).toString('base64')
     // A second placement, swap or incoming garbage takes visual priority.
     const clear=flash&&grid!==this.clearGrid?{...flash,tiles:undefined}:flash
+    const unchanged=grid===this.landingGrid
     return {grid,type,x,y,rotation,ghost:this.ghost,hold,held,lock:this.lock,
-      anim,trail:anim.drop?this.trail:undefined,beam,virusCell,rise,incoming,warning:this.warning,activation:this.activation,anchor,reflect,floor,critical,
+      anim,partialCounter:anim.counter?this.partialCounter:undefined,
+      trail:anim.drop&&unchanged?this.trail:undefined,landed:anim.land&&unchanged?this.landed:undefined,
+      filled:anim.patch?this.filled:undefined,
+      beam,virusCell,rise,incoming,warning:this.warning,activation:this.activation,anchor,reflect,floor,critical,
       score,lines,combo,level,out,effects,inventory,flash:clear,blast,core,holdCore,untilCore,nextCore,pickup,next,blackout,fever,heat,chance}
   }
 }

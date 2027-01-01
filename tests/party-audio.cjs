@@ -33,7 +33,7 @@ async function run(){
   const close=()=>host.click('#audioSettings .x')
   await host.click('#partyAudio')
   if(process.env.LC_INSPECT)await host.locator('#audioSettings').screenshot({path:'shots/party-audio.png'})
-  assert.equal(await host.inputValue('#partyTrack'),'jazz')
+  assert.equal(await host.inputValue('#partyTrack'),'shuffle')
   await host.click('#brawlSound')
   await host.waitForFunction(()=>roomSignal())
   await host.click('#lobbyMusic')

@@ -19,7 +19,7 @@ export const detonations=['cityCrash','forgeCrash','plasmaCrash']
 export const crashLevels={strikesteel:.57,strikealloy:.55,strikecarbon:.6,strikeglass:.42,
   strikeconcrete:.61,strikecircuit:.52,strikehydraulic:.57,strikeplasma:.55,
   hexBreak:.38,brush:.36,debrisFly:.31,passing:.25}
-export const lengths={freefall:.54,scrape:.32,cityCrash:1.88,forgeCrash:1.64,plasmaCrash:1.76,pickup:1.04,boost:1.03,brake:.81,hit:.72,blast:1.96,
+export const lengths={freefall:.54,scrape:.32,cityCrash:1.88,forgeCrash:1.64,plasmaCrash:1.76,pickup:1.04,overdrive:1.25,warp:.94,boost:1.03,brake:.81,hit:.72,blast:1.96,
   jump:.52,jumpGap:.59,land:.44,landGap:.64,landHard:.52,low:.41,up:.36,shield:1.06,activate:.63,perfect:1.23}
 for(const key of Object.keys(warningLevels))lengths[key]=1.57
 for(const key of Object.keys(crashLevels))lengths[key]=key==='passing'?.32:.69
@@ -212,6 +212,18 @@ export function synthesize(kind){
     layer('ring',.14,.42,.3,3100,660,.008,.04)
     layer('sine',.17,n/sampleRate-.18,.17,1590,1760,.006,.035,3)
     layer('sine',.17,.52,.13,1580,1728)
+  }else if(kind==='overdrive'){
+    punch(.62)
+    layer('drive',0,1.18,.39,65,278,.07,.17)
+    layer('sine',.04,.89,.16,201,1010,.09,.08)
+    layer('air',.03,1.15,.62,440,5300,.14,.12)
+    layer('ring',.14,.88,.18,1030,2450,.16,.03)
+  }else if(kind==='warp'){
+    layer('air',0,.19,.85,270,5630,.024,.04)
+    layer('ring',0,.19,.32,630,2780,.017,.024)
+    layer('drive',.115,.62,.51,186,45,.007,.08)
+    layer('air',.115,.79,.69,4320,194,.013,.11)
+    layer('sine',.12,.53,.27,490,82,.009,.12)
   }else if(kind==='boost'){
     punch(.69)
     layer('drive',.01,.71,.32,74,222,.05,.22)

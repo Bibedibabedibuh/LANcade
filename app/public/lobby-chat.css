@@ -70,6 +70,10 @@ body:has(>#chatPanel:not([inert])){--dock:var(--chat-width)}
 }
 #stage #chatToggle:hover{background:#233653}
 #stage #chatToggle span{display:none}
+/* Keep the rightmost athlete and the name above it clear, even at 6 vs 6. */
+#stage:has(iframe[src="/tauziehen/"]:not(.room-open)) #chatToggle{
+  top:clamp(94px,13dvh,136px);bottom:auto;height:36px
+}
 /* In portrait the space below the Toybox board keeps the right lane clear. */
 @media(max-aspect-ratio:3/4){
   #stage:has(iframe[src="/toyboxtnt/"]:not(.room-open)) #chatToggle{

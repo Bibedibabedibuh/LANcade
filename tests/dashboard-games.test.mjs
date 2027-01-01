@@ -6,6 +6,7 @@ import {tacticalMatch,tacticalTick} from '../app/games/triggerfriends/tactics.mj
 import {settle as raceResult} from '../app/games/funtracks/index.mjs'
 import {Dashboard} from '../app/dashboard.mjs'
 import {PartySeries} from '../app/series.mjs'
+import {createRound as cableRound,step as cableStep} from '../app/games/cableclash/simulation.mjs'
 import {result as motocrossResult} from '../app/games/motocross/index.mjs'
 import {Match} from '../app/games/bugbusters/match.mjs'
 import {createMatch as galaxyMatch,finalScores as galaxyScores,tick as galaxyTick} from '../app/games/galaxy/engine.mjs'
@@ -45,6 +46,30 @@ const schema=JSON.parse(read('docs/landashboard/session-v1.schema.json'))
 const single=schema.$defs.round.properties.gameId.enum
 const party=schema.allOf.find(rule=>rule.if?.properties?.mode?.const==='single').else.properties.rounds.items.properties.gameId.enum
 
+test('Cable Clash LMS reports eliminated humans and shared places without a Cup grant',async()=>{
+  const people=[1,2,3].map(n=>({id:randomUUID(),name:'Test '+n,dashboardProfile:{profileId:String(n).repeat(32)}}))
+  const ids=people.map(p=>p.id)
+  const game=cableRound(people,{mode:'lms',lives:1})
+  const [a,b]=game.players
+  for(const p of [a,b])Object.assign(p,{body:[0],dir:2})
+  cableStep(game,[a,b])
+  assert.ok(game.finished)
+  let body
+  const api=new Dashboard({store:{load(){},save(){}},request:async data=>{
+    body=data
+    return {sessionId:body.sessionId,storedRevision:body.revision,result:'accepted'}
+  }})
+  api.schedule=()=>{}
+  api.data.event={connectionId:'test'}
+  const report=api.begin(['cableclash'],people,null)
+  report.start(0,0,ids)
+  report.finish({participants:ids,places:game.places,dnfIds:[]})
+  await api.flush()
+  assert.equal(body.grantId,null)
+  assert.equal(body.rounds[0].gameId,'cableclash')
+  assert.deepEqual(body.rounds[0].dnfIds??[],[])
+  assert.deepEqual(body.rounds[0].awards.map(a=>a.place).sort(),[1,2,2])
+})
 test('Galaxy Survival reports elimination places once, including bot gaps, without a Cup grant',async()=>{
   const people=[1,2].map(n=>({id:randomUUID(),name:'Test '+n,dashboardProfile:{profileId:String(n).repeat(32)}}))
   const ids=people.map(p=>p.id)

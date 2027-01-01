@@ -2,7 +2,7 @@ import {Board} from './board.mjs'
 import {botStep} from './cpu.mjs'
 import {Chaos} from './chaos.mjs'
 import {chaosOptions} from '../../public/brickstorm/chaos-options.js'
-import {powers,selfPowers,W,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,RESULT_MS,arenas} from '../../public/brickstorm/pieces.js'
+import {powers,selfPowers,W,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,RESULT_MS,arenas,FINAL_MS,RISE_INTERVAL} from '../../public/brickstorm/pieces.js'
 import {awardRound,standings} from '../../public/brickstorm/standings.js'
 
 export const defaults={rules:'storm',arena:0,goal:'last',speed:2,minutes:3,wins:1,strength:1,
@@ -129,6 +129,7 @@ export class Match{
       p.streak=0
       b.effects.Schutz=COUNTER_MS
       b.reflect=false
+      b.anim.returning=600
       q.blocks++
       if(!this.hit(q,item,rows,p,true)){
         attack.returnBlocked=true
@@ -142,6 +143,7 @@ export class Match{
       p.streak=0
       b.effects.Schutz=COUNTER_MS
       delete b.effects.Schild
+      b.anim.absorb=560
       q.blocks++
       this.notice(q,'Schild blockt '+item)
       this.notice(p,q.name+' blockt!')
@@ -154,10 +156,14 @@ export class Match{
     if(item==='Tausch'){
       if(!live(p))return false
       ;[a.grid,b.grid]=[b.grid,a.grid]
+      a.anim.swap=b.anim.swap=760
       a.refit();b.refit()
       a.effects.Schutz=COUNTER_MS
-    }else if(item==='Brocken')b.queue[0]=12
-    else if(item==='Mutation'){
+    }else if(item==='Brocken'){
+      b.queue[0]=12
+      b.anim.boulder=1050
+    }else if(item==='Mutation'){
+      b.anim.mutate=1250
       const offset=Math.floor(Math.random()*4)
       for(let i=0;i<3;i++)b.queue[i]=8+(i+offset)%4
     }else{
@@ -208,6 +214,7 @@ export class Match{
       else if(item==='Rettungsanker')b.anchor=true
       else if(item==='Zeitmaschine')b.rewind()
       else if(item==='Jackpot'){
+        b.anim.jackpot=1100
         for(const [i,value] of b.inventory.entries())if(!value)b.reward(i)
       }else b.transform(item,column)
       this.notice(p,item+' aktiviert')
@@ -273,10 +280,10 @@ export class Match{
     const finalTimeout=this.finalAt!==null&&this.elapsed>=this.finalAt
     if((timeout&&sudden||finalTimeout)&&goal!=='score'&&!this.sudden){
       this.sudden=true
-      this.nextRise=this.elapsed+3000
+      this.nextRise=this.elapsed+RISE_INTERVAL
     }
     const rising=this.sudden&&this.elapsed>=this.nextRise
-    if(rising)this.nextRise+=3000
+    if(rising)this.nextRise+=RISE_INTERVAL
     this.chaos?.update(this.elapsed,this.players)
     this.targets()
     for(const p of this.players){
@@ -316,7 +323,7 @@ export class Match{
     const alive=this.players.filter(live)
     if(this.options.finale&&alive.length===2&&!this.finalists&&(goal!=='team'||alive[0].team!==alive[1].team)){
       this.finalists=alive.map(p=>p.id)
-      if(this.players.length>2&&goal!=='score'&&!this.sudden)this.finalAt=this.elapsed+45000
+      if(this.players.length>2&&goal!=='score'&&!this.sudden)this.finalAt=this.elapsed+FINAL_MS
     }
     const done=goal==='score'?!alive.length:goal==='team'?new Set(alive.map(p=>p.team)).size<2:alive.length<=1
     if(done||timeout&&!this.sudden)this.finishRound()
@@ -331,7 +338,7 @@ export class Match{
       inputRate:inputs*60000/duration,recovery,sent,comboTime,
       coldLines:p.board.coldLines,holes:pieces>=5?p.board.holeSum/pieces:null,climb:p.climb,
       nerves:p.nerves,opponents:p.targets.size,bestStreak:p.bestStreak,
-      duelLines:p.board.event==='Blitzduell'?p.board.lines-p.board.duelStart:undefined}
+      duelLines:p.board.event==='Blitzduell'?(p.board.duelFinish??p.board.lines-p.board.duelStart):undefined}
   }
   roundResult(){
     const goal=this.options.goal

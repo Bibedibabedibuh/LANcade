@@ -116,5 +116,7 @@ export function kineticBatch(batch){
     }
     previousEnd=end>first?end:0
   }
-  return {begin,capture,add,commit,finish}
+  // Up to five visible district bays can each append 24 more parts.
+  const room=n=>mesh.count+n+120<=attr.count
+  return {begin,capture,add,commit,finish,room}
 }

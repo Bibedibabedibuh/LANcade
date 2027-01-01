@@ -68,7 +68,9 @@ function timber(a,b,len,width=40){
  if(knot<11)return wood[2]
  const streak=grain(Math.floor(q/9),a)
  const lit=(v===1?2:0)+(side>24&&side<width*.82?1:0)
- const shade=(side<14?2:0)+(knot<28?1:0)
+ const wear=grain(line,Math.floor(x/74))
+ if(wear>155&&q>18&&q<43&&v===4+Math.floor(q/14))return wood[2]
+ const shade=(side<14?2:0)+(knot<28?1:0)+(wear<56?1:0)
  return wood[Math.min(9,Math.max(1,3+(grain(line,x-q)>>7)+(streak>>7)+(n>215?1:0)+lit-shade))]
 }
 
@@ -87,14 +89,15 @@ function abutment(a,b,w){
  const v=side%5,u=(a+course*8)%17
  const shade=(b>0?1:0)+course
  if(side===15||v===4||u===0)return stone[0]
+ if(grain(Math.floor(a/7),course)>163&&grain(a,b)>123)return ['#5b5934','#585633','#484528','#35351e'][course]
  if(v===0||u===1)return stone[Math.max(1,6-shade)]
  return stone[Math.max(1,4-shade+(grain(a,side)>>7))]
 }
 function deckTiles(cells,{x,y,halfWidth:w,halfLength:h},cols){
   for(let row=Math.floor((y-h)/SIZE);row<(y+h)/SIZE;row++)for(let col=Math.floor((x-w-16)/SIZE);col<(x+w+16)/SIZE;col++){
    const cv=document.createElement('canvas')
-   cv.width=cv.height=SIZE
-   const ctx=cv.getContext('2d')
+   cv.width=cv.height=SIZE*2
+   const ctx=cv.getContext('2d');ctx.scale(2,2)
    for(let j=0;j<SIZE;j++)for(let i=0;i<SIZE;i++){
     const a=row*SIZE+j-y+h,b=col*SIZE+i-x
     if(a<0||a>=2*h||b< -w-16||b>=w+16)continue
@@ -102,6 +105,7 @@ function deckTiles(cells,{x,y,halfWidth:w,halfLength:h},cols){
     if(flank&&Math.min(a,2*h-1-a)<12+Math.abs(b)-w)continue
     ctx.fillStyle=flank?abutment(a,b,w):timber(a,b,2*h,w)
     ctx.fillRect(i,j,1,1)
+      if(!flank&&a%8===1){ctx.fillStyle='#ffdb9466';ctx.fillRect(i,j,1,.5)}
    }
    cells.set(row*cols+col,ctx)
   }
@@ -134,8 +138,8 @@ function roadBridges(map,grid,cells){
     if(Math.abs(b)>39)continue
     if(!ctx){
      const cv=document.createElement('canvas')
-     cv.width=cv.height=SIZE
-     ctx=cv.getContext('2d');cells.set(key,ctx)
+     cv.width=cv.height=SIZE*2
+     ctx=cv.getContext('2d');ctx.scale(2,2);cells.set(key,ctx)
     }
     ctx.fillStyle=timber(a,b,len)
     ctx.fillRect(x,y,1,1)

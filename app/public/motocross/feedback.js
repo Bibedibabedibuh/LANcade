@@ -30,7 +30,7 @@ export function landingZoneText(p,english){
 }
 
 export function nitroHint(rider,braking,english){
-  if(rider.boost||rider.crash)return ''
+  if(rider.boost&&rider.grounded||rider.crash)return ''
   if(braking)return english?'Release brake':'Bremse lösen'
   const missing=30-Math.floor(rider.nitro)
   if(missing<=0)return ''
@@ -39,7 +39,7 @@ export function nitroHint(rider,braking,english){
 
 export function boostStarted(rider,previous){
   // Holding the button can restart the timer without a zero in between snapshots.
-  return previous?.id===rider.id&&rider.boost>previous.boost
+  return previous?.id===rider.id&&rider.boost>0&&rider.boostCount>previous.boostCount
 }
 
 export function turnBadge(rider,clock){

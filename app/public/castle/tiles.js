@@ -115,20 +115,43 @@ export class GroundBuffer{
  }
 }
 
-export function tileLayer(map,land,{vary=false}={}){
+// The two bits at each forest corner select a cluster shared by all
+// adjoining tiles. Hash world coordinates once so scrolling never rerolls it.
+function scenery(grid,sites){
+ const {cols,ids}=grid,stride=cols+1,codes=groundCodes(grid,sites)
+ const hash=i=>{const h=Math.imul(i^(i>>>16),0x45d9f3b);return (h^(h>>>16))>>>0}
+ const trees=codes.map((v,k)=>v===7?1+hash(k+23)%3:0)
+ const cells=new Int16Array(ids.length).fill(-1)
+ for(let i=0;i<ids.length;i++){
+  const k=i+Math.floor(i/cols)
+  const cluster=trees[k]|trees[k+1]<<2|trees[k+stride]<<4|trees[k+stride+1]<<6
+  if(cluster)cells[i]=cluster
+  else{
+   const kind=codes[k]
+   if(kind>=3&&kind<=6&&kind===codes[k+1]&&kind===codes[k+stride]&&kind===codes[k+stride+1])
+    cells[i]=256+(6-kind)*32+hash(i+71)%32
+  }
+ }
+ return cells
+}
+export function tileLayer(map,land,{vary=false,grove=false}={}){
  const grid=tileMap(map,land),{cols,rows,ids,types}=grid
  let ground=groundTiles(grid,[],vary),signature=''
+ let varied=grove?scenery(grid,[]):null
  const src=texture(land),bridges=bridgeTiles(map,grid)
  const elevations=map.relief&&reliefTiles(map,land)
  const cache=new Map()
  function tile(i){
   const id=ground[i],t=types[ids[i]]
-  if(!t.link)return [src,id%16*32,Math.floor(id/16)*32]
+  const detail=varied?.[i]
+  if(!t.link&&detail>=0)return [art.grove,detail%16*64,Math.floor(detail/16)*64]
+  if(!t.link)return [src,id%16*64,Math.floor(id/16)*64]
   const key=id*types.length+ids[i]
   if(!cache.has(key)){
-   const cv=document.createElement('canvas');cv.width=cv.height=SIZE
+   const cv=document.createElement('canvas');cv.width=cv.height=SIZE*2
    const c=cv.getContext('2d')
-   c.drawImage(src,id%16*32,Math.floor(id/16)*32,32,32,0,0,32,32)
+   c.drawImage(src,id%16*64,Math.floor(id/16)*64,64,64,0,0,64,64)
+   c.scale(2,2)
    for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
     const u=(x+.5)/SIZE,v=(y+.5)/SIZE
     const dist=t.road?blend(t.road,u,v):80
@@ -144,11 +167,27 @@ export function tileLayer(map,land,{vary=false}={}){
   return cache.get(key)
  }
  let cells=Array.from(ground,(_,i)=>tile(i))
- function draw(c,left,top,w,h,sites=[]){
+ // In the full Castle field the crowns are separate wind-animated sprites.
+ // Retain original tiles for overview, previews and other consumers.
+ let floor
+ function draw(c,left,top,w,h,sites=[],understory=false){
+  if(understory&&!floor){
+   floor=cells.slice()
+   const codes=groundCodes(grid),variants=terrainLookup[biome(land)].get(0x6666)
+   for(let i=0;i<ids.length;i++){
+    const k=i+Math.floor(i/cols)
+    if(codes[k]===7||codes[k+1]===7||codes[k+cols+1]===7||codes[k+cols+2]===7){
+     const n=variants[i%Math.min(3,variants.length)]
+     floor[i]=[src,n%16*64,Math.floor(n/16)*64]
+    }
+   }
+  }
+  const active=understory?floor:cells
   const current=sites.map(b=>b.x+','+b.y).join('|')
   if(!elevations&&current!==signature){
    signature=current
    ground=groundTiles(grid,sites,vary)
+   if(grove)varied=scenery(grid,sites)
    cells=Array.from(ground,(_,i)=>tile(i))
   }
   const x0=Math.max(0,Math.floor(left/SIZE)),x1=Math.min(cols,Math.ceil((left+w)/SIZE))
@@ -159,10 +198,10 @@ export function tileLayer(map,land,{vary=false}={}){
   for(let y=y0;y<y1;y++){
    const dy=Math.round(y*SIZE*d+f),dh=Math.round((y+1)*SIZE*d+f)-dy
    for(let x=x0;x<x1;x++){
-    const [atlas,u,v]=cells[y*cols+x],dx=Math.round(x*SIZE*a+e),dw=Math.round((x+1)*SIZE*a+e)-dx
-    c.drawImage(atlas,u,v,SIZE,SIZE,dx,dy,dw,dh)
+    const [atlas,u,v]=active[y*cols+x],dx=Math.round(x*SIZE*a+e),dw=Math.round((x+1)*SIZE*a+e)-dx
+    c.drawImage(atlas,u,v,64,64,dx,dy,dw,dh)
     const relief=elevations?.[y*cols+x]
-    if(relief)c.drawImage(...relief,SIZE,SIZE,dx,dy,dw,dh)
+    if(relief)c.drawImage(...relief,64,64,dx,dy,dw,dh)
     const deck=bridges.get(y*cols+x)
     if(deck)c.drawImage(deck.canvas,dx,dy,dw,dh)
    }

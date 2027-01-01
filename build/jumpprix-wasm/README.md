@@ -9,7 +9,7 @@ Die Quellen und der Werkzeugcache liegen unter `out/jumpprix`. Zum Spielen mit d
 | `wasm/sdk` | [WASI SDK 35.0](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35), x86_64-windows, alternativ `WASI_SDK_PATH` |
 | `wasm/cargo` und `wasm/rustup` | Lokales rustup mit `1.97.1-x86_64-pc-windows-gnu`. Bei fehlendem lokalem rustup verwendet das Skript Cargo im Suchpfad. |
 
-Python 3.11 oder neuer verwenden. `LANCADE_SMW_ROM` kann auf die headerlose US-Version zeigen. Standard ist `C:\Temp\Super Mario World (USA).sfc`. Vor dem ersten Bau und nach Änderungen der Spielergrafiken die [Figurenbögen und den privaten Header custom.h](../../docs/Jump-Prix.md) erzeugen. Vom Projektstamm aus ausführen.
+Python 3.11 oder neuer verwenden. `LANCADE_SMW_ROM` kann auf die headerlose US-Version zeigen. Standard ist `Privatarchiv\Quellen\Super Mario World (USA).sfc`. Vor dem ersten Bau und nach Änderungen der Spielergrafiken die [Figurenbögen und den privaten Header custom.h](../../docs/Jump-Prix.md) erzeugen. Vom Projektstamm aus ausführen.
 
 ```powershell
 python -B build/jumpprix-wasm/build.py --generate --clean

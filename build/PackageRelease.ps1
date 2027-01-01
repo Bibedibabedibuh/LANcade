@@ -35,7 +35,7 @@ $dir = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUn
 $target = Join-Path $dir.FullName "Windows-LANcade-$version-Desktop.zip"
 $temp = "$target.$([guid]::NewGuid().ToString('N')).tmp"
 try {
-  # Use standard Deflate with a larger search budget for the embedded Node runtime.
+  # Most embedded assets are already compressed. Keep standard ZIP Deflate.
   $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
   if (-not (Test-Path -LiteralPath $sevenZip)) { $sevenZip = (Get-Command 7z.exe -ErrorAction Stop).Source }
   $stage = [IO.Directory]::CreateTempSubdirectory('LANcade-zip-')
@@ -44,7 +44,7 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $stage.FullName 'Start-hier.txt'), $bytes)
     Push-Location $stage.FullName
     try {
-      & $sevenZip a -tzip -mm=Deflate -mx=9 -mfb=128 -bd $temp LANcade.exe Start-hier.txt
+      & $sevenZip a -tzip -mm=Deflate -mx=3 -bd $temp LANcade.exe Start-hier.txt
       if ($LASTEXITCODE) { throw 'ZIP compression failed.' }
     } finally { Pop-Location }
   } finally { $stage.Delete($true) }

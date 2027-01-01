@@ -7,8 +7,8 @@ Diese Ergebnisse gehören zur [Rennprüfung](Super-Kart-95-Rennpruefung.md). Sie
 PowerShell im Projektverzeichnis mit Python, Node, den beiden lokalen Paketen in `runtime/kart95-packs` und dem für die Messung verwendeten Snes9x-Libretro-Kern 1.63 af870e0 in `out/kart95-snes/snes9x_libretro.dll`. Die ROM bleibt unverändert. Der Importer überprüft den BPS-Patch und erzeugt Horizons im Speicher.
 
 ```powershell
-$rom = 'C:/Temp/SMK/Super Mario Kart (USA).sfc'
-$patch = 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+$rom = 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc'
+$patch = 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 node build/kart95-terrain.mjs $rom $patch
 python build/kart95-snes.py $rom
 python build/kart95-snes.py $rom --signal
@@ -860,8 +860,8 @@ Die ersten beiden Serien dienten der Abstimmung. Die dritte ergab beim ersten un
 Die Messung benötigt die lokalen Pakete mit Zonentempo. Die Historie bleibt beim erneuten Aufruf erhalten.
 
 ```powershell
-$rom = 'C:/Temp/SMK/Super Mario Kart (USA).sfc'
-$patch = 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+$rom = 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc'
+$patch = 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 foreach ($flag in '--gp-route','--gp-route-check','--gp-route-holdout','--gp-route-wall','--gp-route-pass','--gp-route-mix') {
     python build/kart95-snes.py $rom $flag
     python build/kart95-snes.py $rom $flag --patch $patch
@@ -2320,8 +2320,8 @@ Jede Pendelfolge behält die beiden Rundenbytes über neun Schritte. Die erste �
 Alle 6110 Prüfungen wurden zusätzlich gespiegelt wiederholt. Diese Wiederholung nutzt die gespiegelten Koordinaten derselben Referenz. Die Spaltenproben sind Messpunkte innerhalb eines Tests und werden für die Gesamtabnahme nicht als 5414 eigenständige Manöver gewichtet. Die bestehende Spiellogik bestand ohne Änderung.
 
 ```powershell
-python -B build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --stripe-scan
-python -B build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --stripe-scan --patch 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+python -B build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --stripe-scan
+python -B build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --stripe-scan --patch 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 node tests/kart95-stripe-scan.mjs
 ```
 
@@ -2342,8 +2342,8 @@ Vor der Korrektur wichen drei Fahrwege der ersten Serie ab Schritt 92 ab. In Cla
 Nach den Änderungen stimmen alle 136 Fahrten in den geprüften Merkmalen, ebenso die gespiegelten Wiedergaben. Nur die letzte Serie mit 32 Fahrten wurde nach beiden Korrekturen erstmals gemessen. Die ersten beiden Serien zählen als Regressionstests. Der Test belegt weder Lakitus Bildfolge noch alle Abkürzungen oder die vollständige Wertung im Mehrspielerbetrieb.
 
 ```powershell
-$rom='C:/Temp/SMK/Super Mario Kart (USA).sfc'
-$patch='C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+$rom='Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc'
+$patch='Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 foreach($series in 'drive','control','extra'){
   $flags=@()
   if($series -ne 'drive'){$flags+=("--"+$series)}
@@ -2373,8 +2373,8 @@ Der gesonderte Vergleich auf Kurs 3 und 20 beider Pakete umfasst alle acht Origi
 Die Eingaben und Berichte liegen unter `out/kart95-snes/release-*`. Zum Wiederholen werden zuerst die beiden `stripe-drive`-Aufzeichnungen benötigt.
 
 ```powershell
-$rom='C:/Temp/SMK/Super Mario Kart (USA).sfc'
-$patch='C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+$rom='Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc'
+$patch='Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 foreach($series in 'drive','check','roster'){
   $test=if($series -eq 'roster'){'tests/kart95-cloud.mjs'}else{'tests/kart95-release.mjs'}
   $flags=@()
@@ -2403,8 +2403,8 @@ Jede Reihe umfasst beide Pakete, die Kurse 3 und 20 sowie alle acht Originalfahr
 ```powershell
 node tests/kart95-cloud.mjs
 node tests/kart95-cloud.mjs --plan --offsets
-python -B build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --release-offsets
-python -B build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --release-offsets --patch 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+python -B build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --release-offsets
+python -B build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --release-offsets --patch 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 node tests/kart95-cloud.mjs --offsets
 ```
 
@@ -2423,8 +2423,8 @@ Der mittlere absolute RGB-Fehler im gesamten Messbereich der Fahransicht über a
 Nach den Aufzeichnungen mit `--release-roster` für beide Pakete ausführen. Für den Bildvergleich müssen Playwright, Chrome und pngjs verfügbar sein.
 
 ```powershell
-python -B build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --release-pictures
-python -B build/kart95-snes.py 'C:/Temp/SMK/Super Mario Kart (USA).sfc' --release-pictures --patch 'C:/Temp/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
+python -B build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --release-pictures
+python -B build/kart95-snes.py 'Privatarchiv/Quellen/SMK/Super Mario Kart (USA).sfc' --release-pictures --patch 'Privatarchiv/Quellen/SMK/HORIZONS/Super Mario Kart - Horizons.bps'
 $env:LANCADE_KART95_PACKS='app/kart95-packs'
 node tests/kart95-pairs.mjs --rescue
 node tests/kart95-rescue-images.mjs

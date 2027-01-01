@@ -547,6 +547,12 @@ export function painter(canvas){
     if(!options.reduced)windTrails(c,g,t,view)
     c.drawImage(rockLayer.canvas,0,0,W,H)
     c.fillStyle='#030b17';c.fillRect(0,H-.5,W,view.h)
+    if(g.turn?.water!=null){
+      const y=g.turn.water
+      c.fillStyle=grad(c,y,y+100,'#ff934d66','#cd2f3577','#631032aa')
+      c.fillRect(0,y,W,H-y+view.h)
+      c.fillStyle='#ffae57';c.fillRect(0,y,W,2/sx)
+    }
     const {L}=g
     // Include the full extent of glows, trails and debris. HUD warnings stay live.
     const outside=(x,pad)=>x<view.x-pad||x>view.x+view.w+pad
@@ -612,6 +618,14 @@ export function painter(canvas){
       const hit=age>=0&&age<duration?(options.reduced ? .8 : Math.min(1,2*(1-age/duration))):0
       if(p.dead&&!hit)continue
       if(!outside(p.x,100)){
+        if(g.turn?.slot===p.slot&&!p.dead){
+          const r=L*.82
+          c.save()
+          c.shadowBlur=14;c.shadowColor=mint
+          c.beginPath();c.ellipse(p.x,p.y+2,r,r*.18,p.tilt||0,0,Math.PI*2)
+          c.fillStyle='#41ffe839';c.fill();c.strokeStyle=mint;c.lineWidth=2/sx;c.stroke()
+          c.restore()
+        }
         if(!p.dead&&!p.air)contact(c,g,p.x,p.y,L*.54,p.tilt||0)
         tank(c,p,L,t,p===focus,options.reduced,L*sx,hit)
       }

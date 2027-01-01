@@ -1,9 +1,41 @@
 import {BUG,COLOR} from './rules.js'
-// Original sixteen-bar score, synthesized locally. UI, game and score use
-// separate buses so the shared report never has to wait for a music tail.
-let ctx,master,actions,voices,duck,mutant,bed
-let enabled=localStorage.bugAudio!=='off',playing=false,beat=0,next=0
-let state={},bar={},helpers=new Map(),voiceAt=-1,index=0
+import {remixes} from './remixes.js'
+import {chipScore} from './soundtrack.js'
+
+// The room, match and podium share the local choice. Only the match
+// responds to play events. Room mute never touches the effects bus.
+let ctx,master,actions,voices,duck,mutant,bed,score,player,preview
+let enabled=localStorage.bugAudio!=='off',playing=false
+let state={},helpers=new Map(),voiceAt=-1,index=0,chain=0,chainUntil=0
+let selected,track,nowPlaying,lastRound,lastSong
+function choose(exclude){
+ const pool=remixes.length>1?remixes.filter(song=>song!==exclude):remixes
+ selected=remixes.find(s=>s.id===track.value)??pool[Math.floor(Math.random()*pool.length)]
+ nowPlaying.textContent=selected.name
+}
+export function soundtrack(select,label,t){
+ track=select;nowPlaying=label
+ track.replaceChildren(new Option(t('Zufällig','Random'),'random'),...remixes.map(s=>new Option(s.name,s.id)))
+ track.onchange=()=>{
+  choose()
+  preview?.stop();preview=null
+  syncRoom()
+ }
+ choose()
+ window.addEventListener('lancaderoommusic',syncRoom)
+ syncRoom()
+}
+export function reportScore(context,bus){
+ return chipScore(context,selected,bus)
+}
+function syncRoom(){
+ const audible=enabled&&window.lancadeRoomMusic===true&&!playing&&window.LANcadeAudio?.music!==false
+ if(!audible){preview?.stop();return}
+ unlock()
+ if(!ctx)return
+ preview??=chipScore(ctx,selected,score)
+ preview.play()
+}
 const hz=midi=>440*2**((midi-69)/12)
 const gain=(parent,level=1)=>{
  const bus=ctx.createGain()
@@ -20,14 +52,15 @@ export function unlock(){
   limiter.connect(ctx.destination)
   master=gain(limiter,.68)
   actions=gain(master,globalThis.LANcadeAudio?.effects===false?0:.8);voices=gain(actions)
-  const score=gain(master,globalThis.LANcadeAudio?.music===false?0:.8)
-  duck=gain(score);bed=gain(duck,Number(playing));mutant=gain(bed)
+  score=gain(master,globalThis.LANcadeAudio?.music===false?0:.8)
+  duck=gain(score);bed=gain(duck,Number(playing))
  }
- if(ctx.state==='suspended')ctx.resume()
+ if(ctx.state==='suspended')ctx.resume().catch(()=>{})
 }
 export function toggle(){
  enabled=!enabled;localStorage.bugAudio=enabled?'on':'off';unlock()
  if(master)master.gain.setTargetAtTime(enabled?.68:0,ctx.currentTime,.006)
+ syncAudio()
  return enabled
 }
 function note(freq,len,vol,at,type='triangle',end=freq,bus=actions,rise=.005){
@@ -66,6 +99,7 @@ export function fx(kind,n=0,data={}){
   case 'land':case 'drop':
    play(174,.23,kind==='drop'?.32:.19,0,'sine',53);play(1030,.064,.061,0,'triangle',310);break
   case 'clear':{
+   if(!data.remote){chain=n;chainUntil=t+2}
    const root=hz([0,72,76,79,83,86,88][Math.min(n,6)])
    play(root,.36,.19,0,'sine')
    play(root*2.01,.22,.044,.014,'sine')
@@ -77,7 +111,8 @@ export function fx(kind,n=0,data={}){
   case 'block':
    play(1392,.1,.132);play(2141,.083,.086)
    if(data.full){
-    dip(mutant,t,0,.92);dip(voices,t,0,.5)
+    if(mutant)dip(mutant,t,0,.92)
+    dip(voices,t,0,.5)
     play(94,.18,.27,.055,'triangle',31);play(311,.11,.08,.105,'triangle',70)
    }
    break
@@ -115,56 +150,44 @@ export function fx(kind,n=0,data={}){
 export function contribute(id){
  if(ctx)helpers.set(id,ctx.currentTime+6)
 }
+function intensity(at){
+ for(const [id,until] of helpers)if(until<at)helpers.delete(id)
+ return {...state,team:helpers.size>1,chain:at<chainUntil?chain:0}
+}
+function syncAudio(){
+ if(!ctx)return
+ const on=enabled&&playing&&window.LANcadeAudio?.music!==false
+ actions.gain.setTargetAtTime(window.LANcadeAudio?.effects===false?0:.8,ctx.currentTime,.01)
+ score.gain.setTargetAtTime(window.LANcadeAudio?.music===false?0:.8,ctx.currentTime,.01)
+ if(!on)player?.stop()
+ else{
+  player??=chipScore(ctx,selected,bed)
+  mutant=player.mutant
+  player.play(intensity)
+ }
+ syncRoom()
+}
+parent.addEventListener('lancadeaudiochange',syncAudio)
+window.addEventListener('pagehide',()=>{
+ parent.removeEventListener('lancadeaudiochange',syncAudio)
+ preview?.stop();player?.stop()
+})
 export function music(active,options={}){
  state=options
- if(playing!==active){
-  playing=active;next=beat=0;helpers.clear()
-  if(ctx){
-   bed.gain.setTargetAtTime(active?1:0,ctx.currentTime,.012)
-   if(!active)voiceAt=-1
+ if(playing===active)return
+ playing=active;helpers.clear();chainUntil=0
+ if(active){
+  preview?.stop();preview=null
+  // Keep the lobby preview for round one. A reconnect can restart audio
+  // within the same round and must not consume the next track.
+  if(options.round!==lastRound){
+   if(track.value==='random'&&selected===lastSong)choose(lastSong)
+   lastRound=options.round
+   lastSong=selected
   }
+  unlock()
  }
+ if(ctx)bed.gain.setTargetAtTime(active?1:0,ctx.currentTime,.012)
+ syncAudio()
+ if(!active){player=mutant=null;voiceAt=-1}
 }
-// A and B alternate every eight bars. Changes to instrumentation are
-// quantised to a downbeat. Warnings bypass this clock.
-const roots=[38,34,41,36,38,43,34,36,43,41,36,38,34,36,45,38]
-const thirds=[3,4,4,4,3,3,4,4,3,4,4,3,4,4,3,3]
-function pulse(at){
- const i=beat%16,j=Math.floor(beat/16),b=j>=8,r=roots[j],third=thirds[j]
- if(i===0){
-  for(const [id,until] of helpers)if(until<at)helpers.delete(id)
-  bar={...state,team:helpers.size>1}
-  for(const d of [12,12+third,19,26]){
-   const f=hz(r+d)
-   note(f,2.52,.045,at,b?'triangle':'sine',f,bed,.32)
-   note(f*1.004,2.1,.022,at,'sine',f,bed,.21)
-  }
- }
- const tone=(d,len,vol,type='triangle',delay=0)=>note(hz(r+d),len,vol,at+delay,type,hz(r+d),bed)
- if((b?[0,2,5,7,10,12,15]:[0,3,6,8,11,14]).includes(i))tone(i===6||i===10?7:i===14||i===7?12:0,.34,.19)
- if(i%4===0)note(148,.23,.22,at,'sine',38,bed)
- if(i%8===4)note(1610,.105,.044,at,'triangle',170,bed)
- const melody=b?{1:31,4:36+third,6:38,11:26,14:31}:{2:24+third,7:31,10:38,12:36}
- if(i in melody){
-  const k=melody[i]-(j%2?12:0)
-  tone(k,.48,.078,b?'triangle':'sine')
-  tone(k+12,.23,.027,'sine');tone(k,.35,.024,'sine',.188)
- }
- if(bar.ratio>.55&&i%4===2)tone(31,.29,.046,'sine')
- if(bar.team&&i%4===3)tone(i%8===3?19:24+third,.39,.062)
- if(bar.danger||bar.last){
-  if(i%2)note(3950,.062,.032,at,'triangle',1100,bed)
-  if(i%4===2)tone(12,.15,.058,'square')
- }
- if(bar.boss&&i%[0,8,4,2][bar.boss]===0){
-  const f=hz(r+12)
-  note(f,.37,.017*bar.boss,at,'sawtooth',f*.97,mutant)
-  note(f*1.016,.26,.024,at,'square',f,mutant)
- }
- beat=(beat+1)%256
-}
-setInterval(()=>{
- if(!playing||!enabled||ctx?.state!=='running'||document.hidden)return
- next=Math.max(next,ctx.currentTime+.012)
- while(next<ctx.currentTime+.125){pulse(next);next+=.125}
-},40)

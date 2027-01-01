@@ -102,7 +102,7 @@ function showLobby(){
     training.onclick=closeDialog
     $('body').append(training)
   }
-  on('leave',()=>request('quit'));
+  on('leave',()=>S.watch?party.back():request('quit'));
   if(waiting)renderWaiting(S.players);
   else renderBots();
   if(config)setupDuration();

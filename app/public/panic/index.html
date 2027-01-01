@@ -23,8 +23,8 @@
         <label for="gameLevel">Spielstufe<select id="gameLevel"></select></label>
       </div>
       <dl id="modeDetails" class="room-option-help">
-        <dt id="paceTitle">Starttempo</dt><dd id="pace"></dd>
-        <dt>Spielstufe</dt><dd id="levelInfo"></dd>
+        <dt id="paceTitle">Starttempo</dt><dd><span id="pace"></span></dd>
+        <dt>Spielstufe</dt><dd><span id="levelInfo"></span></dd>
       </dl>
       <section id="balance" hidden>
         <button id="balanceToggle" aria-expanded="false" aria-controls="balanceBody"><span>Handicap</span><span id="balanceSummary"></span></button>
@@ -34,13 +34,17 @@
           <button id="balanceReset">Alle auf Normal</button>
         </div>
       </section>
+      <div id="musicSelection">
+        <label>Soundtrack<select id="track" aria-describedby="nowPlaying"></select></label>
+        <div class="track-info"><span aria-hidden="true">♫</span> <span id="nowPlaying" aria-live="polite"></span></div>
+      </div>
       <div id="guide">
         <h3>So spielst du</h3>
         <p id="modeGuide" aria-live="polite" aria-atomic="true"></p>
       </div>
     </section>
     <section class="settings">
-      <div class="line"><h2 class="lc-heading">Spielmodus</h2><button class="sound">Ton an</button></div>
+      <div class="line"><h2 class="lc-heading">Spielmodus</h2><button id="sound" class="sound" aria-pressed="true">Ton an</button></div>
       <div id="modes" class="host-fields" role="group" aria-label="Spielmodus">
         <button data-mode="endless" data-seats="Solo" data-help="Immer schneller bis zum Überlauf">Endless</button>
         <button data-mode="time" data-seats="1–12" data-help="In zwei Minuten die meisten Punkte">Time Attack</button>

@@ -13,11 +13,12 @@ import {daylight} from '../app/public/castle/daylight.js'
 const seats=[{id:'one',slot:0,k:0,team:1},{id:'two',slot:1,k:1,team:2}]
 test('Alle ausgewählten Bildsätze liegen vollständig vor, die Reserve bleibt separat',()=>{
  assert.equal(new Set(packs.map(r=>r[0])).size,23)
- for(const [id,n,w,h] of packs){
+ for(const [id,n,w,h,role] of packs){
+  const scale=role==='Heldenreserve'?1:2
   const bytes=readFileSync(new URL('../app/public/castle/art/packs/'+id+'.png',import.meta.url))
   const cols=n%5===0?5:1
-  assert.equal(bytes.readUInt32BE(16),w*cols,id)
-  assert.equal(bytes.readUInt32BE(20),n/cols*h,id)
+  assert.equal(bytes.readUInt32BE(16),w*cols*scale,id)
+  assert.equal(bytes.readUInt32BE(20),n/cols*h*scale,id)
  }
  assert.deepEqual(packs.filter(r=>r[4].endsWith('reserve')).map(r=>r[0]),
   ['mine','barracks','paladin','ranger','danath','khadgar','lothar','uther'])

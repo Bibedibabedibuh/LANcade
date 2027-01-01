@@ -1,9 +1,9 @@
 // Bake a two-second loop once. No GL readbacks in the battle loop.
-const width=96,height=48,count=48,cols=8
+const width=192,height=96,count=48,cols=8
 const fragment=`
 precision highp float;
 void main(){
- vec2 p=vec2(gl_FragCoord.x,288.-gl_FragCoord.y);
+ vec2 p=vec2(gl_FragCoord.x,576.-gl_FragCoord.y)*.5;
  vec2 cell=floor(p/vec2(96.,48.));
  float t=(cell.x+cell.y*8.)*6.2831853/48.;
  vec2 v=mod(p,vec2(96.,48.))/vec2(48.,24.)-1.;
@@ -52,7 +52,7 @@ function createAtlas(){
  // Hardware acceleration can be disabled on LAN clients.
  for(let i=0;i<count;i++){
   const t=i*Math.PI*2/count
-  c.setTransform(1,0,0,.5,(i%cols+.5)*width,(Math.floor(i/cols)+.5)*height)
+  c.setTransform(2,0,0,1,(i%cols+.5)*width,(Math.floor(i/cols)+.5)*height)
   const light=c.createRadialGradient(0,0,5,0,0,45)
   light.addColorStop(0,'#ff760010');light.addColorStop(.5,'#ff901589');light.addColorStop(1,'#ff580000')
   c.fillStyle=light;c.fillRect(-45,-45,90,90)

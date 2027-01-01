@@ -1,12 +1,3 @@
-#settingTips{float:right;padding:3px 9px;font-size:14px}
-#settingGuide{width:min(540px,94vw)}
-#settingGuide dt{color:var(--lc-mint);font-weight:700;margin:14px 0 3px}
-#settingGuide dd{margin:0;line-height:1.35}
-#settingGuide[open]{display:flex;flex-direction:column;overflow:hidden}
-#settingGuide form{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid var(--lc-edge);padding-bottom:10px}
-#settingGuide h2,#settingGuide dl{margin:0}
-#settingGuide dl{overflow:auto;scrollbar-width:thin;padding-right:6px}
-#settingGuide dd:last-child{padding-bottom:4px}
 #settings label,#options label{cursor:help}
 #options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 6px}
 #options label{justify-content:start}
@@ -40,7 +31,7 @@
  #scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
  #scenes button{aspect-ratio:2/1;font-size:14px}
 }
-#musicSelection{display:grid;gap:12px;width:100%;min-width:0}
+#musicSelection{width:100%;min-width:0}
 #musicSelection label{display:flex;flex-direction:column;align-items:stretch;min-width:0}
 #musicSelection select{width:100%;min-width:0;text-overflow:ellipsis}
 #showRanks[aria-expanded=true]{color:var(--gold)}
@@ -161,15 +152,24 @@ body #menu #setup #options .powerList label,#guide .powerList label{display:grid
 .powerList small{display:block;color:#cad8f3;font-size:13px;line-height:1.28;margin-top:2px}
 .powerList label:has(input:focus-visible){outline:2px solid var(--lc-mint)}
 .powerList .off b,.powerList label:has(input:not(:checked)) b{text-decoration:line-through}
-#roundFinish{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:radial-gradient(ellipse,#19165480,#070920be);text-align:center}
-#roundFinish div{display:grid;justify-items:center;gap:8px;font:800 clamp(24px,6vw,72px)/1 var(--head);text-transform:uppercase;text-shadow:0 4px #15103e,0 0 25px #7455ff}
-#roundFinish i{font-style:normal;color:var(--gold);font-size:1.3em;text-shadow:0 0 25px #ffae37}
-#roundFinish span{color:var(--lc-mint);letter-spacing:.18em;font-size:.45em}
-@media(prefers-reduced-motion:no-preference){
- #roundFinish div{animation:winSplash 1.6s var(--age) both}
- #roundFinish i{animation:winStar 1.35s var(--age) both}
- @keyframes winSplash{0%{opacity:0;transform:translateY(25px) scale(.8)}25%{opacity:1;transform:scale(1.05)}45%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-15px)}}
- @keyframes winStar{from{transform:rotate(-120deg) scale(.3)}to{transform:rotate(90deg)}}
+#roundFinish{
+  position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:radial-gradient(ellipse,#191654bb,#060821df);text-align:center
+}
+#finishPlate{position:relative;flex:none;width:min(128vw,165dvh,1280px);aspect-ratio:5/3;container-type:inline-size}
+#finishPlate canvas{display:block;width:100%;height:100%}
+#finishPlate :is(b,span){
+  position:absolute;left:0;right:0;transform:translateY(-50%);white-space:nowrap;opacity:var(--reveal);
+  font:800 7.6cqw/1 var(--head);text-transform:uppercase;text-shadow:0 .4cqw #412357,0 0 1.8cqw #7455ff
+}
+#finishPlate b{top:58%}
+#finishPlate span{top:74.6%;font-size:3.1cqw;color:var(--lc-mint);letter-spacing:.14em;text-shadow:0 .25cqw #020b25}
+/* Keep the spoken count and the elimination banner in the same live region.
+   The visual digits are drawn inside the well. */
+#banner.counting{inset:50% auto auto 50%;width:1px;height:1px;overflow:hidden;padding:0;clip-path:inset(50%)}
+#feedback #callout[data-kind=launch]{
+  color:#e4fffa;background:linear-gradient(100deg,#119f8f,#134e55 45%,#102652 72%,#119f8f);
+  border-color:#6bffdf;letter-spacing:.16em;padding-inline:1.35em;text-shadow:0 0 7px #00ffd0
 }
 @media(prefers-reduced-motion:no-preference){
  #slots .charged{animation:coreArrival 1.15s ease-out}

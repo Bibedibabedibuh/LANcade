@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {createGame, result, medals} from '../app/games/motocross/index.mjs'
-import {LENGTH, designs} from '../app/public/motocross/physics.js'
+import {LENGTH, designs, pursuitFront} from '../app/public/motocross/physics.js'
 
 const user = i => ({id: 'p' + i, name: 'Spieler ' + i, avatar: i})
 const drive = {type: 'input', gas: true, brake: false, forward: false, back: false}
@@ -47,6 +47,72 @@ function setup(t, options = {}) {
   }
   return {host: join(0), join, room, advance, starts, results}
 }
+
+test('Naturgewalt folgt der Rennzeit und beschleunigt bis über die Ziellinie',()=>{
+  assert.equal(pursuitFront(200,'off'),null)
+  assert.equal(pursuitFront(4.99,'normal'),null)
+  let t=5,x=-45
+  for(const [end,kmh] of [[0,40],[420,48],[840,54],[1100,60],[LENGTH+10,65]]){
+    t+=(end-x)*3.6/kmh
+    assert.ok(Math.abs(pursuitFront(t,'normal')-end)<1e-8)
+    assert.ok(Math.abs(pursuitFront(5+(t-5)/1.35,'extreme')-end)<1e-8)
+    x=end
+  }
+})
+
+test('Naturgewalt ist pro Modus einstellbar, hostgeschützt und überlebt die Revanche',t=>{
+  const {host,join,advance}=setup(t,{session:false})
+  const guest=join(1)
+  const choose=(ws,pursuit,round=0)=>ws.input({type:'pursuit',pursuit,round})
+  choose(guest,'off')
+  for(const value of [false,null,{},'constructor','unknown',['extreme']])choose(host,value)
+  assert.equal(guest.state.pursuit,'normal')
+  choose(host,'extreme')
+  host.input({type:'mode',mode:'freestyle'})
+  assert.equal(guest.state.pursuit,'off')
+  choose(host,'normal')
+  host.input({type:'mode',mode:'classic'})
+  assert.equal(guest.state.pursuit,'extreme')
+  host.input({type:'start'})
+  choose(host,'off',1)
+  advance(9000)
+  assert.equal(guest.state.front,pursuitFront(6,'extreme'))
+  assert.equal(join(2).state.front,host.state.front)
+  advance(4000)
+  assert.equal(host.state.phase,'finished')
+  host.input({type:'rematch'})
+  choose(host,'off')
+  assert.equal(host.state.pursuit,'extreme')
+  assert.equal(host.state.front,null)
+  host.input({type:'mode',mode:'freestyle'})
+  assert.equal(guest.state.pursuit,'normal')
+})
+
+for(const design of Object.keys(designs))test('Gemeinsame Front, endgültiges Aus und Distanzwertung · '+design,t=>{
+  const {host,join,advance,results}=setup(t)
+  const guest=join(1)
+  host.input({type:'design',design})
+  host.input({type:'start'})
+  advance(3000)
+  for(let i=0;i<24;i++){
+    host.input(drive)
+    if(i===0)guest.input(drive)
+    advance(500)
+  }
+  const caught=guest.state.players[1]
+  assert.ok(caught.swept&&caught.out>0&&caught.x>0)
+  assert.equal(host.state.phase,'running')
+  assert.equal(host.state.front,guest.state.front)
+  guest.input(drive)
+  advance(2000)
+  assert.equal(guest.state.players[1].x,caught.x)
+  assert.equal(join(1).state.players[1].out,caught.out)
+  advance(110000)
+  assert.equal(host.state.phase,'finished')
+  assert.ok(host.state.players[0].swept)
+  assert.ok(host.state.report.elapsed<0)
+  assert.deepEqual(results[0].places,[['p0'],['p1']])
+})
 
 test('Nur die Leitung wählt das gemeinsame Design vor dem Start, auch für Zuschauer und Revanche', t => {
   const {host, join, advance} = setup(t, {session:false})
@@ -446,6 +512,7 @@ test('Erster Zieleinlauf verkürzt die Restzeit, Abrechnung erfolgt genau einmal
 test('Reconnect übernimmt den Fahrer, Ausstieg und Zeitlimit ergeben DNF', t => {
   const {host, join, room, advance, results} = setup(t)
   const guest = join(1)
+  host.input({type:'pursuit',pursuit:'off'})
   host.input({type: 'start'})
   advance(3000)
   guest.input(drive)
@@ -496,6 +563,29 @@ test('ein kurzer Luftschub hebt das Bike für Host und Gast identisch an',t=>{
   assert.equal(after.nitro,10)
   assert.ok(after.vx>before.vx&&after.vy>before.vy)
   assert.deepEqual(guest.state.players[0],after)
+})
+
+test('zwei kurze Boosts im selben Sprung werden für Host und Gast jeweils einmal gezählt',t=>{
+  const {host,guest,advance}=fundedRider(t)
+  const player=()=>host.state.players[0]
+  for(let k=0;k<180&&player().x<210;k++){
+    const p=player()
+    host.input({...drive,back:!p.grounded&&p.x<180&&p.angle<5.55})
+    advance(40)
+  }
+  assert.ok(player().nitro>=60)
+  for(let k=0;k<12&&player().grounded;k++)advance(40)
+  assert.ok(!player().grounded)
+  const tank=player().nitro
+  for(let i=1;i<=2;i++){
+    host.input({...drive,nitro:true})
+    host.input(drive)
+    advance(220)
+    assert.ok(!player().grounded)
+    assert.equal(player().boostCount,i)
+    assert.equal(player().nitro,tank-i*30)
+    assert.deepEqual(guest.state.players[0],player())
+  }
 })
 
 test('ein kurzer Nitroimpuls zwischen Physikschritten kostet genau einmal 30',t=>{

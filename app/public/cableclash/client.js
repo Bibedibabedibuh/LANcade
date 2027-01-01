@@ -17,7 +17,8 @@ const podium=gameReport('Cable Clash'),renderer=new Renderer($('grid')),sound=ne
 const rules={
   length:['Endlänge','Das längste Kabel bei Ablauf der Zeit gewinnt.'],
   collected:['Gesammelt','Wer in der ganzen Runde die meisten Glieder sammelt, gewinnt.'],
-  combined:['3 × Länge + Gesammelt','Gesammelte Glieder plus dreifache Endlänge. Die größte Summe gewinnt.']
+  combined:['3 × Länge + Gesammelt','Gesammelte Glieder plus dreifache Endlänge. Die größte Summe gewinnt.'],
+  lms:['Last Cable Working','Das letzte Kabel mit mindestens einem Leben gewinnt.']
 }
 for(const option of $('mode').options)option.dataset.tip=rules[option.value][1]
 document.querySelectorAll('.loot canvas').forEach((canvas,i)=>{
@@ -36,6 +37,8 @@ const show=(id,value)=>$(id).hidden=!value
 function text(id,v){if($(id).textContent!==String(v))$(id).textContent=v}
 const seconds=ms=>Math.max(0,Math.ceil(ms/1000))
 const format=ms=>[Math.floor(seconds(ms)/60),seconds(ms)%60].map(n=>String(n).padStart(2,'0')).join(':')
+const elapsedClock=ms=>format(Math.floor(ms/1000)*1000)
+const survivalTime=ms=>elapsedClock(ms)+(document.documentElement.lang==='en'?'.':',')+String(Math.floor(ms%1000/10)).padStart(2,'0')
 const byRank=(a,b)=>(a.rank??99)-(b.rank??99)
 let ws,state,me,id,host,watch,seq=0,stopped=false,retry,stamp=0,until=0,held=false
 const turns=new TurnFeedback()
@@ -89,6 +92,10 @@ function menu(){
   rosterBots($('add'),{host,players,isBot:p=>p.botLevel!=null,
     clear:()=>send({type:'clearBots'}),remove:id=>send({type:'remove',id}),fill:$('fill')})
   $('duration').value=settings.duration
+  $('lives').value=settings.lives
+  $('lives').parentElement.hidden=settings.mode!=='lms'
+  $('duration').parentElement.hidden=settings.mode==='lms'
+  $('retain').parentElement.hidden=settings.mode==='lms'&&settings.lives===1
   $('speed').value=settings.speed
   $('mode').value=settings.mode
   configure(settings,host)
@@ -134,6 +141,7 @@ function table(){
       const row=create('li','','row'+(id===p.id?' mine':rivalId===p.id?' rival':''))
       if(i===rows-1)row.classList.add('columnEnd')
       row.dataset.slot=p.slot
+      row.classList.toggle('out',p.lives===0)
       row.dataset.place=p.dnf?'':p.rank
       const name=nameOf(p)
       const length=create('span','','cableLength')
@@ -153,8 +161,9 @@ function closeRound(s){
   else{
     closingUntil=deadline
     const english=document.documentElement.lang==='en'
-    text('endTitle',english?"Time’s up!":'Zeit um!')
-    text('endStats',me&&!me.dnf
+    const lms=s.options.mode==='lms'
+    text('endTitle',lms?(english?'Round over!':'Runde vorbei!'):english?"Time’s up!":'Zeit um!')
+    text('endStats',lms?survivalTime(s.time)+(me&&!me.dnf?' · '+(english?'Lives ':'Leben ')+me.lives:''):me&&!me.dnf
       ?(english?'Length ':'Länge ')+me.length+(english?' · Collected ':' · Gesammelt ')+me.collected
       :s.players.length+(english?' cables':' Kabel')+' · '+format(s.end))
     $('closing').style.setProperty('--elapsed',-(closingMs+s.report.elapsed)+'ms')
@@ -162,7 +171,7 @@ function closeRound(s){
     $('game').classList.remove('final','last')
     $('grid').style.aspectRatio=s.w+'/'+s.h
     for(const key of ['countdown','table','crash','message','speedNote','finalDial'])show(key,false)
-    text('time','00:00')
+    text('time',lms?elapsedClock(s.time):'00:00')
     held=false
     show('closing',true)
   }
@@ -178,11 +187,16 @@ function results(report=state.report){
   show('closing',false)
   show('game',false)
   const [goal,description]=rules[state.options.mode]
-  const waiting=me&&!me.dnf&&!me.body.length
-  const rows=state.players.slice().sort(byRank).map(p=>({...p,own:p.id===id,hint:p.dnf?'Aufgegeben':p===me&&waiting?atBuzzer:levels[p.botLevel],
-    detail:goal,values:[p.length,p.collected,p.points]}))
+  const lms=state.options.mode==='lms',unit=lms?'Leben':'Punkte'
+  const waiting=!lms&&me&&!me.dnf&&!me.body.length
+  const rows=state.players.slice().sort(byRank).map(p=>{
+    const survived=lms&&!p.dnf?survivalTime(p.lives===0?p.crashAt:state.time):undefined
+    return {...p,own:p.id===id,amount:survived,
+      hint:p.dnf?'Aufgegeben':p.lives===0?'Ausgeschieden':p===me&&waiting?atBuzzer:levels[p.botLevel],
+      detail:goal,values:[lms?survived:p.length,p.collected,lms&&p.dnf?'–':p.points]}
+  })
   podium.present({rows,report,host,session:state.session,canAdvance:!!me&&!me.dnf,send,
-    columns:['Endlänge','Gesammelt','Punkte'],meta:goal,
+    columns:[lms?'Überlebt':'Endlänge','Gesammelt',unit],finalUnit:lms?'Überlebt':unit,meta:goal,
     again:host&&start,back:host?()=>send({type:'lobby'}):()=>party.back(),
     description,
     stats:box=>{
@@ -192,7 +206,7 @@ function results(report=state.report){
         box.append(open)
       }
       if(me&&!me.dnf&&state.lastCrash)box.append(crashSummary(state.lastCrash,waiting))
-      box.append(statistics(['Platz','Name','Endlänge','Gesammelt','Rekord','Crashes','Am Stück','Objekte','Verursacht','Selbst','Tunnel','Lücken','Aufgeholt','Punkte'],
+      box.append(statistics(['Platz','Name','Endlänge','Gesammelt','Rekord','Crashes','Am Stück','Objekte','Verursacht','Selbst','Tunnel','Lücken','Aufgeholt',unit],
         rows.map(p=>({values:[p.rank||'–',displayName(p),p.length,p.collected,p.record,p.crashes,format(p.longest),p.pickups,p.kills,p.selfHits,p.tunnels,p.gaps,p.comeback,p.points]}))))
     },
     onCue:({done})=>{if(done)sound.play('win')}
@@ -237,6 +251,11 @@ function update(s){
   $('game').classList.toggle('ending',closing)
   show('game',active()||closing)
   show('tools',s.phase!=='finished')
+  if(fresh&&(active()||closing)){
+    const unit=s.options.mode==='lms'?'Leben':'Punkte'
+    text('scoreLabel',unit)
+    text('scoreColumn',unit)
+  }
   if(closing)return closeRound(s)
   if(s.phase==='finished')return results()
   if(!podium.root.hidden)podium.stop()
@@ -286,16 +305,17 @@ function update(s){
       (c===target||c===entry)&&i<p.length-1)))
     $('lengthBox').classList.toggle('danger',!!hazard)
     if(hazard&&!fresh&&me.steps!==last.players.find(p=>p.id===id)?.steps)sound.play('danger')
-    if(!fresh&&s.interval<last.interval&&s.active?.kind!=='drive')note('Tempo erhöht!')
+    if(length&&!fresh&&s.interval<last.interval&&s.active?.kind!=='drive')note('Tempo erhöht!')
     if(shield)note(shield)
   }
-  const down=me&&!me.body.length&&!me.dnf
+  const down=me&&!me.body.length&&!me.dnf&&me.lives!==0
+  if(me?.lives===0&&last?.players.find(p=>p.id===id)?.lives>0)note('Ausgeschieden',1600)
   show('crash',down)
   if(down){
     until=0
     // Keep the preview of the new starting lane unobstructed.
     $('crash').classList.toggle('below',me.spawn?.body.some(c=>c<s.w*s.h/4)??false)
-    text('crashText',(me.badge?me.badge+' · ':'')+crashText(s.lastCrash??me,me.back>s.end))
+    text('crashText',(me.badge?me.badge+' · ':'')+crashText(s.lastCrash??me,s.end!=null&&me.back>s.end))
   }
   if(s.upcoming&&last?.upcoming?.start!==s.upcoming.start)sound.play('event')
   rivalId=competition(s,last,me,fresh,sound)
@@ -383,16 +403,17 @@ function frame(now){
   if(timing.enabled&&!state.countdown&&!document.hidden)timing.frame(performance.now())
   poll()
   const delta=Math.max(0,now-stamp)
-  const left=state.end-state.time-(state.countdown?0:delta)
-  showClock(state,me,left,sound,LANcadeMotion.matches)
-  text('time',format(left))
+  const elapsed=state.time+(state.countdown?0:delta)
+  const left=(state.end??Infinity)-elapsed
+  showClock(state,me,elapsed,sound,LANcadeMotion.matches)
+  text('time',state.end==null?elapsedClock(elapsed):format(left))
   $('time').classList.toggle('late',left<=15000)
   show('countdown',state.countdown>0)
   if(state.countdown)text('countdown',Math.max(1,seconds(state.countdown-delta)))
-  else sound.music(state.end-left,state.end)
+  else sound.music(elapsed,state.end??Infinity)
   if(!$('crash').hidden){
     const wait=seconds(me.back-state.time-delta)
-    text('returnTime',me.back>state.end?'':wait?wait+' s':'…')
+    text('returnTime',state.end!=null&&me.back>state.end?'':wait?wait+' s':'…')
   }
   show('message',now<until)
   if(speedUntil&&now>=speedUntil){speedUntil=0;show('speedNote',false)}

@@ -37,38 +37,40 @@ for(const ev of ['pointerdown','keydown'])addEventListener(ev,enableAudio)
 function bindings(){
   if(!keys)return
   $('rules').replaceChildren()
-  const sw=k=>keys.label('jumpprixWorld',k)
-  const rules=[
-    ['Weltkarte','Folge den offenen Wegen mit dem Steuerkreuz. Normale und geheime Ausgänge schalten Wege für alle frei.'],
-    ['Level','Die anderen laufen als durchsichtige Figuren mit. Gegner und Items gehören dir.'],
-    ['Ziele','Wer zuerst das Ziel erreicht, bekommt einen Punkt. Bei Gleichstand im selben Bild punkten beide.'],
-    ['Bewegen',sw('left')+' / '+sw('right')+' · '+sw('up')+' / '+sw('down')],
-    ['B · Springen',sw('jump')+' · auch zum Betreten eines Levels'],
-    ['Y / X · Rennen',sw('use')+' / '+sw('run')+' · halten zum Tragen'],
-    ['A · Drehsprung',sw('spin')+' · auch zum Absteigen'],
-    ['Start / Select',sw('start')+' / '+sw('select')+' · Pause / Reserve'],
-    ['Level verlassen',sw('retreat')+' · zurück zur Karte ohne Eroberung'],
-    ['Punktestand',sw('ranks')+' oder den Stern anklicken']
-  ]
-  if(state?.mode!=='missions')rules.splice(0,3,
-    ['Weltkarte','Alle Level sind offen. Mit '+sw('l')+' / '+sw('r')+' wechselst du Eingänge. Über den Stern reist du direkt zu einem Level.'],
-    ['Gebiete','Der Farbring am Level zeigt, wem es gehört. Übertriff die Leistung des Besitzers oder sei bei gleicher Leistung schneller. Jeder Ausgang zählt. Power-ups bleiben erhalten.'],
-    ['Punkte','Freies Gebiet +20, Übernahme +35, erster Schlosssieg +30. Jedes Gebiet bringt 10 Punkte pro Minute. Jede Auszeichnung bringt 5 Punkte.'],
-    ['Zeitvorteil','Beim Angriff zählt pro voller Besitzminute eine Sekunde, auf hinteren Plätzen bis zu drei weitere. Ein Besitzerwechsel hebt den Abzug auf. Bei gleicher Leistung musst du die Zeit unterbieten.'],
-    ['Gleichstand','Bei gleichzeitigem Zieleinlauf zählt zuerst die Leistung, dann die Zeit nach Abzug, dann die reine Laufzeit. Bei völligem Gleichstand bleibt der Besitz unverändert. Freie Gebiete bleiben frei.'],
-    ['Sammelzeit','Münzen, Drachenmünzen, Punkte, Kombos und Items zählen in den ersten 180 Sekunden. Danach kannst du den Lauf noch abschließen.'],
-    ['Final Rush','In den letzten zwei Minuten bringen drei markierte Gebiete bei der Eroberung je 30 Zusatzpunkte. Die Rangprognose geht von gleichbleibendem Besitz aus.'])
-  if(state?.mode!=='missions'&&state?.events)rules.push(
-    ['Weltereignisse','Alle drei Minuten erhalten markierte Gebiete bis zu 90 Sekunden lang einen Eroberungsbonus.'],
-    ['Goldrausch · +20','Übernimm das markierte Level.'],
-    ['Königsjagd · +20','Nimm dem zu Beginn Führenden eines seiner markierten Gebiete ab.'],
-    ['Belagerung · +25','Erobere ein Schloss oder eine Festung.'],
-    ['Geisterstunde · +25','Erobere ein Geisterhaus.'],
-    ['Grenzkrieg · +15','Erobere ein Level in der markierten Region.'],
-    ['Sternenregen · +20','Erobere eines der drei markierten Level, ohne klein zu werden oder Yoshi zu verlieren.'])
-  if(state?.zone&&state.zone!=='all')rules.unshift(['Spielgebiet',areaFor(state.zone,state.mode==='missions'?1:state.areaCount).selected.map(k=>zones[k].name).join(' · ')])
-  for(const [a,b] of rules){
-    const p=node('p');p.append(node('b',a+'  '),b);$('rules').append(p)
+  const en=document.documentElement.lang==='en'
+  const t=(de,english)=>en?english:de
+  const rules=$('rules')
+  const scoring=$('territoryScoring'),events=$('worldEvents')
+  scoring.replaceChildren()
+  events.replaceChildren()
+  let target=rules
+  rules.translate=false
+  function line(label,description){
+    const p=node('p')
+    p.append(node('b',label+'  '),description)
+    target.append(p)
+  }
+  if(state?.zone&&state.zone!=='all')line(t('Spielgebiet','Area'),areaFor(state.zone,state.mode==='missions'?1:state.areaCount).selected.map(k=>zones[k].name).join(' · '))
+  if(state?.mode==='missions'){
+    line(t('Weltkarte','World map'),t('Folge den offenen Wegen. Normale und geheime Ausgänge schalten Wege für alle frei.','Follow open paths. Regular and secret exits open routes for everyone.'))
+    line('Level',t('Die anderen laufen als durchsichtige Figuren mit. Gegner und Items gehören dir.','Others appear as ghosts. Enemies and items are yours alone.'))
+  }else{
+    line(t('Weltkarte','World map'),t('Alle Level sind offen. Der Farbring zeigt den Besitzer. Jeder Ausgang zählt und Power-ups bleiben erhalten.','All levels are open. The coloured ring shows ownership. Any exit counts and you keep power-ups.'))
+    target=scoring
+    line(t('Zeitvorteil','Time credit'),t('Beim Angriff erhältst du pro voller Besitzminute eine Sekunde, auf hinteren Plätzen bis zu drei weitere. Ein Besitzerwechsel setzt den Vorteil zurück.','Attackers gain one second per full minute of ownership and up to three more near the back of the standings. Ownership changes reset this advantage.'))
+    line(t('Gleichstand','Ties'),t('Bei gleicher Leistung zählt die Zeit nach Abzug, dann die reine Laufzeit. Bei völligem Gleichstand bleibt der Besitz unverändert.','Equal results are decided by adjusted time, then raw time. An exact tie leaves ownership unchanged.'))
+    if(state?.mode!=='speed')line(t('Sammelzeit','Collection window'),t('Münzen, Drachenmünzen, Punkte, Kombos und Items zählen in den ersten 180 Sekunden. Danach kannst du den Lauf noch abschließen.','Coins, dragon coins, points, combos and items count for the first 180 seconds. You can still finish afterwards.'))
+    target=events
+    line('Final Rush',t('In den letzten zwei Minuten bringen drei markierte Gebiete bei der Eroberung je 30 Zusatzpunkte. Die Prognose nimmt unveränderten Besitz an.','In the final two minutes, three marked territories award 30 extra points per capture. The forecast assumes ownership stays the same.'))
+    if(state?.events){
+      line(t('Weltereignisse','World events'),t('Alle drei Minuten erhalten markierte Gebiete bis zu 90 Sekunden lang einen Eroberungsbonus.','Every three minutes, marked areas offer a capture bonus for up to 90 seconds.'))
+      line(t('Goldrausch','Gold rush')+' · +20',t('Übernimm das markierte Level.','Take the marked level.'))
+      line(t('Königsjagd','King hunt')+' · +20',t('Nimm dem zu Beginn Führenden ein markiertes Gebiet ab.','Take a marked territory from the initial leader.'))
+      line(t('Belagerung','Siege')+' · +25',t('Erobere ein Schloss oder eine Festung.','Capture a castle or fortress.'))
+      line(t('Geisterstunde','Witching hour')+' · +25',t('Erobere ein Geisterhaus.','Capture a ghost house.'))
+      line(t('Grenzkrieg','Border war')+' · +15',t('Erobere ein Level in der markierten Region.','Capture a level in the marked region.'))
+      line(t('Sternenregen','Star shower')+' · +20',t('Übernimm eines der drei markierten Level, ohne klein zu werden oder Yoshi zu verlieren.','Take one of the three marked levels without shrinking or losing Yoshi.'))
+    }
   }
   for(const suffix of ['World','Menu','Watch','Report'])layout[game+suffix]=keys.padLayout(game+suffix)
 }

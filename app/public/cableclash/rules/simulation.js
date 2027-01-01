@@ -6,7 +6,7 @@ import {forecast,plan} from './bots.js'
 export function createRound(roster,options={},rng=Math.random){
   const s=initial(roster,settings(options),rng)
   if(!modes.includes(s.options.mode))throw RangeError('Unbekannte Siegbedingung')
-  s.end=s.options.duration*1000
+  s.end=s.options.mode==='lms'?null:s.options.duration*1000
   s.schedule=schedule(s)
   s.nextMove=interval(s)
   for(const p of s.players)p.due=p.interval=s.nextMove
@@ -16,14 +16,15 @@ export function createRound(roster,options={},rng=Math.random){
 export function interval(s,p){
   const n=s.players.length,base=n>=9?4.5:5
   const max=n===2?7:n>=9?6:6.5
-  const progress=s.time/s.end
-  const phase=s.end-s.time<=15000?1:progress<.125?0:progress<.375 ? .2 : progress<.625 ? .48 : .76
+  const paceDuration=s.end??120000
+  const progress=s.time/paceDuration
+  const phase=paceDuration-s.time<=15000?1:progress<.125?0:progress<.375 ? .2 : progress<.625 ? .48 : .76
   const rate=(base+(max-base)*phase)*[.8,1,1.18][s.options.speed]
   const boost=(p?.clock>s.time?1.25:1)*(s.active?.kind==='drive'?1.2:1)
   return Math.round(1000/(rate*boost*(p?.lag>s.time ? .7 : 1)))
 }
 export function input(s,p,msg){
-  if(!p||p.dnf||s.finished||!Number.isSafeInteger(msg.seq)||msg.seq<=p.ack)return false
+  if(!p||p.dnf||p.lives===0||s.finished||!Number.isSafeInteger(msg.seq)||msg.seq<=p.ack)return false
   const current=msg.steps==null?s.tick:p.steps,seen=msg.steps??msg.tick
   if(!Number.isInteger(seen)||seen>current||current-seen>2)return false
   if(msg.type!=null&&msg.type!=='turn')return false
@@ -132,13 +133,15 @@ export function step(s,due=s.players){
       p.crashCell=contact
       p.crashAt=s.time
       p.carry=s.options.retain?Math.max(4,Math.floor((p.body.length+p.pending)/4)):4
+      if(p.lives!=null)p.lives--
+      if(p.lives===0)p.carry=0
       p.lastCrash={reason,before:p.body.length+p.pending,carry:p.carry}
       p.body=[]
       p.queue=[]
       p.pending=0
       p.magnet=p.ghost=p.safe=0
       p.crashes++
-      p.back=s.time+(s.players.length>=9?1800:1500)
+      p.back=p.lives===0?0:s.time+(s.players.length>=9?1800:1500)
       p.longest=Math.max(p.longest,s.time-p.life)
       continue
     }
@@ -153,20 +156,30 @@ export function step(s,due=s.players){
   attract(s)
   respawns(s)
   refill(s)
-  s.places=rank(s.players,s.options.mode)
+  standings(s)
   for(const p of s.players){
     if(p.dnf)continue
     p.worst=Math.max(p.worst,p.rank)
     p.comeback=Math.max(p.comeback,p.worst-p.rank)
   }
 }
+function finish(s){
+  s.finished=true
+  for(const p of s.players)if(p.body.length)p.longest=Math.max(p.longest,s.time-p.life)
+}
+export function standings(s){
+  s.places=rank(s.players,s.options.mode)
+  // Resolve the entire simultaneous move before deciding who survived.
+  // A cable waiting for its next spawn still has a life.
+  if(s.options.mode==='lms'&&s.players.filter(p=>!p.dnf&&p.lives>0).length<=1)finish(s)
+}
 export function rank(players,mode){
   for(const p of players){
     p.length=p.body.length+p.pending
     p.record=Math.max(p.record,p.length)
-    p.points=mode==='length'?p.length:mode==='collected'?p.collected:3*p.length+p.collected
+    p.points=mode==='lms'?p.lives:mode==='length'?p.length:mode==='collected'?p.collected:3*p.length+p.collected
   }
-  const compare=(a,b)=>b.points-a.points
+  const compare=(a,b)=>b.points-a.points||(mode==='lms'&&!a.lives?b.crashAt-a.crashAt:0)
   const order=players.filter(p=>!p.dnf).sort(compare),places=[]
   for(const [i,p] of order.entries()){
     p.rank=i&&!compare(p,order[i-1])?order[i-1].rank:i+1
@@ -178,16 +191,17 @@ export function rank(players,mode){
 export function advance(s,elapsed){
   if(s.finished)return
   s.events=[]
-  const target=Math.min(elapsed,s.end)
+  const target=Math.min(elapsed,s.end??Infinity)
   while(s.nextMove<=target){
     s.time=s.nextMove
-    const due=s.players.filter(p=>p.due<=s.time&&!p.dnf)
+    const due=s.players.filter(p=>p.due<=s.time&&!p.dnf&&p.lives!==0)
     step(s,due)
+    if(s.finished)return
     // Process timed transitions even if no head reaches a new cell then.
     // The remaining fraction of a move is rescaled at the new speed.
     s.nextMove=Math.min(s.schedule[0]?.start??Infinity,s.active?.until??Infinity)
     for(const p of s.players){
-      if(p.dnf)continue
+      if(p.dnf||p.lives===0)continue
       for(const until of [p.clock,p.lag,p.magnet,p.safe,p.ghost]){
         if(until>s.time)s.nextMove=Math.min(s.nextMove,until)
       }
@@ -201,8 +215,5 @@ export function advance(s,elapsed){
     }
   }
   s.time=target
-  if(s.time===s.end){
-    s.finished=true
-    for(const p of s.players)if(p.body.length)p.longest=Math.max(p.longest,s.time-p.life)
-  }
+  if(s.time===s.end)finish(s)
 }

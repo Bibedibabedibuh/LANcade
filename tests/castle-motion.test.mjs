@@ -34,7 +34,7 @@ test('Laufschritt folgt der Strecke, Treffer und Zauber starten die Angriffspose
  const prev=new Map([[h.id,{x:h.x-36,y:h.y}]])
  motion.update(t,prev,0)
  const frames=[]
- const c={save(){},restore(){},translate(){},scale(){},drawImage(img,x,y){frames.push(y/80)}}
+ const c={save(){},restore(){},translate(){},scale(){},drawImage(img,x,y){frames.push(y/40)}}
  for(const a of [0,.5,1])motion.unit(c,null,h,0,h.x,h.y,60,a,100)
  assert.deepEqual(frames,[1,2,3])
  const m=Object.assign(b.spawn(t,0),{x:h.x-34,y:h.y,hp:5000})
@@ -73,7 +73,7 @@ test('Skelett holt ohne Todesbild aus. Erst die bestätigte Kontaktpose spielt d
  const m=Object.assign(b.spawn(t,0),{x:834,y:2900,skin:1,k:1,role:'grunt'})
  b.monster(t,m)
  const frames=[]
- const c={save(){},restore(){},translate(){},scale(){},drawImage(img,x,y){frames.push(y/80)}}
+ const c={save(){},restore(){},translate(){},scale(){},drawImage(img,x,y){frames.push(y/40)}}
  for(let i=0;i<2;i++){
   const view=JSON.parse(JSON.stringify(b.snapshot(t))).team
   assert.deepEqual(view.fx,[])
@@ -86,6 +86,6 @@ test('Skelett holt ohne Todesbild aus. Erst die bestätigte Kontaktpose spielt d
  assert.ok(h.hp<h.max)
  motion.update(b.snapshot(t).team,new Map(),200)
  motion.unit(c,null,m,1,m.x,m.y,46,0,200)
- assert.deepEqual(frames,[5,6,9])
+ assert.deepEqual(frames,[5,7,8])
  assert.deepEqual(attackCue(t.fx[0],motion.tracks.get(m.id)),{sound:'sword',delay:0,duration:125})
 })

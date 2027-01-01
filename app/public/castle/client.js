@@ -14,7 +14,7 @@ import {pathLevels,bosses,commands as generals,traits,rescue,prizes,choices as h
 import {previewStrip} from './forecast.js'
 import {rosterBots} from '../bot-controls.js'
 import {reinforcements,bossName} from './reinforcements.js'
-import {pickupRadius,defaults,airDamage,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapTitle} from './rules.js'
+import {pickupRadius,defaults,airDamage,settings,botLevels,heroes,heroColor,mana,attributes,aimed,buildings,tech,upgradeLock,mineIncome,unlocked,upgrade,goods,curses,nextXP,combatXpTicks,enemyLabel,waveLeader,distance,blocked,equipment,equipped,inventoryItem,relicStart,activeSkills,passives,hotkeys,maxLevel,spellCapacity,spellSource,raidBoss,finalWave,counters,waveFor,bossPath,roles,mapTitle} from './rules.js'
 import {inside,waveTicks,upgradeSeconds,upgradeBenefits,skillValue,armory,apothecary,stores,isStore,vendorFor,canShop,heroAttack,attackInterval,attackRange,recovery,defense,healthRegen,manaRegen,aura,supportPower,researchSeconds} from './rules.js'
 import {Field,heroName,ready} from './field.js'
 import {art,playerTile,setPortraitTheme} from './art.js'
@@ -24,6 +24,7 @@ import {heroFaces,goodsSymbol,libraryIcon,skillSymbol,equipmentSymbols,researchS
 import {shrineTile} from './landmarks.js'
 import {portalsClosed,routePreview} from './overview.js'
 import {score as musicPlayer,battleMusic} from './music.js'
+import {thunderCue} from './weather.js'
 import {castleAudio} from './audio.js'
 import {quarry,quarrySeconds,buildingCost,researchCost,buildingFunds,buildingCurrency,repairAmount,repairCost,repairCooldown,courtyardOnly,repairKit,spellCooldown,curseCooldown,counterCooldown,respawnTime} from './rules.js'
 import {pick,resolve,context,cursors,same,boxHitsHero,healthColor} from './selection.js'
@@ -352,8 +353,6 @@ const menu=roomMenu({
   root:$('setup'),start:$('start'),
  side:document.querySelector('#hall .options'),
  game:[$('settings')],rules:[$('advancedSettings')],players:[$('add'),$('lineup')],
- help:['Wähle einen Helden und baue Türme entlang der Wege. Nutze Gold für den Ausbau und Erfahrung für neue Fähigkeiten.',
- 'Im Koop gewinnt ihr gemeinsam. Im Wettkampf zählt die letzte Burg oder die gewählte Endwertung. Teams legst du unter Spieler fest.'],
  settings:{defaults:()=>defaults,apply(values,now){
   for(const key of Object.keys(defaults)){
    if(typeof values[key]===typeof defaults[key]&&(values[key]!==now[key]||key==='land'&&values.layout!==now.layout))
@@ -361,6 +360,9 @@ const menu=roomMenu({
   }
  }}
 })
+// The ready strip moves back to the lobby before this frame is removed.
+// Release its transient observer without tearing down a cached page.
+window.addEventListener('pagehide',event=>{if(!event.persisted)menu.dispose()})
 const basic=new Set(['mode','layout','land','difficulty','waves','wait'])
 function setup(){
  if(!room)return
@@ -382,7 +384,7 @@ function setup(){
  html('identity','<div class="spread"><h3>'+name+' · '+role+'</h3><span>'+hp+' Leben · '+dmg+' Angriff</span></div><small aria-description="'+attacks[k][1]+'">'+attacks[k][0]+' · '+attacks[k][2].toLocaleString('de-DE')+' s</small><div class="spells">'+activeSkills.map(i=>'<span aria-description="'+tips[i]+'">'+icon(k,i)+' '+skills[i]+'</span>').join('')+'</div><div style="margin-top:.55em"><small>Passiv · '+passives.map(i=>'<span aria-description="'+tips[i]+'">'+icon(k,i)+skills[i]+'</span>').join(' &nbsp; / &nbsp; ')+'</small></div>')
  const heroGuide='<h3>'+name+' · '+role+'</h3><dl class="room-option-help"><dt>'+attacks[k][0]+'</dt><dd>'+attacks[k][1]+'</dd>'+
   [...activeSkills,...passives].map(i=>'<dt>'+skills[i]+'</dt><dd>'+tips[i]+'</dd>').join('')+'</dl>'
- html('guide','<h3>Dein Auftrag</h3><p>'+['Schützt eure gemeinsame Burg vor allen Wellen.','Verteidige deine Burg länger als deine Rivalen.','Verteidigt eure Burg und schwächt andere Teams mit Flüchen.'][c.mode]+'</p><small>Held per Klick, Auswahlrechteck oder F1 wählen. Hero Respawn nach 30 s plus Heldenstufe. Fähigkeiten ab Stufe 2, 3, 5, 7 und 10. Wähle auf 4 und 16 je eine Variante. Ab 4 Stein den Vorposten bauen.</small>'+heroGuide)
+ html('guide','<small>Wähle deinen Helden per Klick oder Auswahlrahmen. Er kehrt nach 30 Sekunden plus Heldenstufe zurück. Fähigkeiten erhältst du auf Stufe 2, 3, 5, 7 und 10, Varianten auf 4 und 16. Mit vier Stein kannst du einen Vorposten bauen.</small>'+heroGuide)
  for(const [i,choice] of $('roster').querySelectorAll('[data-cmd^="choose "]').entries()){
   choice.setAttribute('aria-label',heroes[i][0])
   choice.setAttribute('aria-pressed',String(i===k))
@@ -533,6 +535,7 @@ function connect(){
   }
   if(m.type==='state'){
    const switching=m.view!==state?.view
+   const thunderFront=field?.lastThunder
    waveNotice(m.wave,state?.wave)
    if(switching){
     teamUI.reset()
@@ -545,6 +548,7 @@ function connect(){
    if(!field){
     field=new Field($('world'),$('mini'),room.config)
     field.pitch=preferredPitch
+    if(switching)field.lastThunder=thunderFront
    }
    if(!switching&&t&&m.team.castle>t.castle)toast(castleStages[m.team.castle-1].name+' fertig · Neue Baupläne verfügbar')
    if(!switching&&state&&m.wave>state.wave&&m.wave>1&&m.team.hp&&!m.winners){
@@ -576,10 +580,8 @@ function connect(){
    if(!h)return
    if(switching||m.winners||!t.hp)clearFeedback()
    field.localSlot=other?undefined:h.slot
-   if(!other&&!switching&&!m.winners){
-    const outcome=rescueOutcome(previous?.team,t,h)
-    if(outcome)showFeedback(outcome.text,outcome.success)
-   }
+   const outcome=!other&&!switching&&!m.winners?rescueOutcome(previous?.team,t,h):null
+   if(outcome)showFeedback(outcome.text,outcome.success)
    if(switching){
     if(m.view==null&&homeCamera){
      field.center(homeCamera);field.zoom=homeCamera.zoom;homeCamera=raid=null
@@ -600,7 +602,7 @@ function connect(){
     close();cancelBox();drag=false;field.keys.clear()
    }
    if(m.pausedBy||battlePause.open)syncPause(m.pausedBy)
-   audio?.frame(previous,m,h,field,room.watch||m.view!=null)
+   audio?.frame(previous,m,h,field,room.watch||m.view!=null,outcome?.success)
    hud()
    if(m.winners){
     warning.hidden=true
@@ -805,6 +807,17 @@ function skillsWithBonuses(){
  }
  return tips
 }
+function experienceBar(h,tick){
+ if(h.level===maxLevel)return bar(1,1,'#87571b','Meister')
+ const cost=nextXP(h),active=!h.dead&&h.combatTicks>0
+ const earned=h.xp+(h.xpHalf ? .5 : 0)
+ const progress=earned<cost?String(earned).replace('.',',')+' / '+cost+' EP':h.dead?'EP gespeichert':'Aufstieg in '+Math.max(0,Math.ceil((h.levelReady-tick)/10))+' s'
+ const label=h.dead?'Gefallen · 0 % EP':active?'Im Kampf · 100 % EP':'Turmwache · 50 % EP'
+ const tip=h.dead?'Bis zur Rückkehr erhältst du keine EP und kein Gold. Deine bisherigen EP bleiben erhalten.':
+  'Eigene Treffer, wirksame Heilung, Kontrolle oder Treffer deiner Begleiter geben dir für '+combatXpTicks/10+' Sekunden volle EP. Jeder Beitrag erneuert die Zeit. Türme und Burgwachen allein bringen die Hälfte. Aus 12 EP werden 6. Das gilt nur für deinen Anteil. Gold bleibt gleich.'
+ return '<div class="xpInfo" data-tip="'+tip+'">'+bar(Math.min(earned,cost),cost,'#87571b',progress)+
+  '<div class="xpState '+(h.dead?'fallen':active?'fighting':'watching')+'">'+label+(active?'<span></span>':'')+'</div></div>'
+}
 function hud(){
  const c=room.config,skills=heroes[h.k][5],tips=skillsWithBonuses()
  const focus=resolve(selected,t,field.map)
@@ -818,7 +831,12 @@ function hud(){
  if(!ownSelected())inspect(c,focus)
  else{
   html('status','<div class="row">'+heroPortrait(h)+'<div>'+
-  '<h3 style="color:'+heroColor(h)+'">'+passiveAuras(h)+heroes[h.k][0]+' · '+h.level+'</h3>'+bar(h.hp,h.max,healthColor(h.hp,h.max),h.hp+' / '+h.max)+bar(h.mp,h.cap,'#225cb2',h.mp+' / '+h.cap)+(h.level===maxLevel?bar(1,1,'#87571b','Meister'):bar(Math.min(h.xp,nextXP(h)),nextXP(h),'#87571b',h.xp>=nextXP(h)&&h.dead?'EP gespeichert':h.xp>=nextXP(h)?'Aufstieg in '+Math.max(0,Math.ceil((h.levelReady-state.tick)/10))+' s':h.xp+' / '+nextXP(h)+' EP'))+'</div></div>')
+  '<h3 style="color:'+heroColor(h)+'">'+passiveAuras(h)+heroes[h.k][0]+' · '+h.level+'</h3>'+bar(h.hp,h.max,healthColor(h.hp,h.max),h.hp+' / '+h.max)+bar(h.mp,h.cap,'#225cb2',h.mp+' / '+h.cap)+experienceBar(h,state.tick)+'</div></div>')
+  const meter=$('status').querySelector('.xpState.fighting')
+  if(meter){
+   meter.style.setProperty('--remaining',h.combatTicks/combatXpTicks)
+   meter.firstElementChild.textContent=Math.ceil(h.combatTicks/10)+' s'
+  }
   const spells='<div class="row casts">'+activeSkills.map(i=>{
    const s=skills[i],locked=!h.skills[i],info=locked?'Stufe '+skillLevels[i]:mana[i]+' MP'
    return button('cast '+i,actionLabel(h.k,'<em>'+hotkeys[i]+'</em> '+info,i,true),s+' · '+tips[i]+' · '+mana[i]+' Mana · '+recovery(h,i).toLocaleString('de-DE')+' s · '+(locked?info:'Rang '+h.skills[i]),locked||!!h.dead||!!h.cd[i]||h.mp<mana[i],(locked?'locked ':'')+(i===2?'ultimate':''))
@@ -1172,7 +1190,7 @@ function showPanel(){
   else body+='<p><em>Endphase · '+settings.finale[1][room.config.finale]+'</em> · '+['Verbliebene Gegner besiegen und die Burgen werten.','Nach der letzten Gruppe kommt ein Belagerungsfürst.','Nach der letzten Welle steigt der Gegnerdruck bis zum Fall der Burg oder dem Sieg über die anderen Teams.'][room.config.finale]+'</p>'
   body+='<p><em>'+mapTitle(room.config.layout)+' · '+settings.gate[1][room.config.gate]+'</em><br>'+settings.gate[3]+'</p>'
   if(field.map.guide)body+='<p>'+field.map.guide+' Klicke auf die Minikarte, um den Blick zu versetzen.</p>'
-  body+='<p>Welle 4 bringt leichte Wyvern. Ab Welle 24 kommen alle zehn Wellen Flieger, ab Welle 44 alle 20 Wellen ein Luftboss. Flugabwehr gibt es ab der Burg. Sie verursacht 150 % Schaden gegen Flieger, Kanonen 0 %, andere Angriffstürme 50 %. Fernkampf und Magie der Helden behalten ihre Wirkung.</p><p>Verlasse rote Feuerkreise oder unterbrich den Magier. Besiege Heiler und Beschwörer zuerst. Ab Welle 38 holen Seelenrufer Gefallene mit 35 % Leben zurück. Unterbrich das violette Ritual binnen zwei Sekunden mit Donnerkeil oder Betäubung. Orange markierte Gegner schlagen unter einem Sturmgeneral stärker zu. Blau markierte Truppen schützt ein Schildgeneral. Schalte den General zuerst aus. Die Bossroute wechselt bei jedem Boss. Neben dem Lebenskristall kann Beute fallen. Laufe mit einem freien Inventarplatz innerhalb von 90 Sekunden darüber. Treffen mehrere Schadenszauber innerhalb von zwei Sekunden, erleidet der Boss ab dem zweiten Treffer nur 55 % Zauberschaden. Nahkampftreffer geben drei Mana zurück.</p><p>Bis Stufe '+maxLevel+' gibt jeder Aufstieg +20 LP, +4 Mana, +'+([0,3].includes(h.k)?7:3)+' Angriff, +'+Math.round(100*spellGrowth(h.k))+' % Zauberkraft, drei freie Attributpunkte und ab Stufe 3 einen Fähigkeitspunkt. Auf Stufe 4 und 16 wählst du je eine Variante, die du einmal nahe der Burg wechseln kannst. Überschüssige EP bleiben erhalten. Nur lebende Helden teilen Gold und EP. Hero Respawn nach 30 Sekunden plus Heldenstufe. Das Inventar führt zu allen drei Geschäften. Waffen, Rüstungen und Söldner gibt es in der Waffenkammer, Tränke und Schriftrollen in der Apotheke, magische Ausrüstung, Heimkehrbuch und Seelenstein im Arkanladen. Schmiede, Geschäfte und Akademie baut ihr je einmal im Burghof, bis zu fünf Felder vom Schloss. Dort ist auch Platz für eine Goldmine pro Held. Mit <em>U</em> baut ihr die Auswahl aus, mit <em>V</em> verkauft ihr das gewählte Gebäude. Aufgesammeltes Werkzeug repariert bis zu 10 % der Burg.</p>'
+  body+='<p>Welle 4 bringt leichte Wyvern. Ab Welle 24 kommen alle zehn Wellen Flieger, ab Welle 44 alle 20 Wellen ein Luftboss. Flugabwehr gibt es ab der Burg. Sie verursacht 150 % Schaden gegen Flieger, Kanonen 0 %, andere Angriffstürme 50 %. Fernkampf und Magie der Helden behalten ihre Wirkung.</p><p>Verlasse rote Feuerkreise oder unterbrich den Magier. Besiege Heiler und Beschwörer zuerst. Ab Welle 38 holen Seelenrufer Gefallene mit 35 % Leben zurück. Unterbrich das violette Ritual binnen zwei Sekunden mit Donnerkeil oder Betäubung. Orange markierte Gegner schlagen unter einem Sturmgeneral stärker zu. Blau markierte Truppen schützt ein Schildgeneral. Schalte den General zuerst aus. Die Bossroute wechselt bei jedem Boss. Neben dem Lebenskristall kann Beute fallen. Laufe mit einem freien Inventarplatz innerhalb von 90 Sekunden darüber. Treffen mehrere Schadenszauber innerhalb von zwei Sekunden, erleidet der Boss ab dem zweiten Treffer nur 55 % Zauberschaden. Nahkampftreffer geben drei Mana zurück.</p><p>Bis Stufe '+maxLevel+' gibt jeder Aufstieg +20 LP, +4 Mana, +'+([0,3].includes(h.k)?7:3)+' Angriff, +'+Math.round(100*spellGrowth(h.k))+' % Zauberkraft, drei freie Attributpunkte und ab Stufe 3 einen Fähigkeitspunkt. Auf Stufe 4 und 16 wählst du je eine Variante, die du einmal nahe der Burg wechseln kannst. Überschüssige EP bleiben erhalten. Nur lebende Helden teilen Gold und EP. Unter dem EP-Balken siehst du deinen persönlichen Anteil. In der Turmwache erhältst du 50 % deiner EP. Treffer von dir oder deinen Begleitern, wirksame Heilung und Kontrolle wie Spott oder Wurzeln sichern dir für '+combatXpTicks/10+' Sekunden 100 %. Jeder Beitrag startet die Zeit neu. Gold und die Anteile deiner Mitspieler bleiben gleich. Hero Respawn nach 30 Sekunden plus Heldenstufe. Das Inventar führt zu allen drei Geschäften. Waffen, Rüstungen und Söldner gibt es in der Waffenkammer, Tränke und Schriftrollen in der Apotheke, magische Ausrüstung, Heimkehrbuch und Seelenstein im Arkanladen. Schmiede, Geschäfte und Akademie baut ihr je einmal im Burghof, bis zu fünf Felder vom Schloss. Dort ist auch Platz für eine Goldmine pro Held. Mit <em>U</em> baut ihr die Auswahl aus, mit <em>V</em> verkauft ihr das gewählte Gebäude. Aufgesammeltes Werkzeug repariert bis zu 10 % der Burg.</p>'
   body+='<p>Der Spellbringer ruft auch bei gefallenem Helden einen verbündeten Boss. Die Bastion stellt alle zwölf Sekunden einen Krieger auf, bis ihre Wache vollständig ist. Persönliche Begleiter sterben mit ihrem Helden.</p>'
   body+='<p>Der Runenzauber macht die eigene Burg 15 s immun gegen Schaden und blockiert neue Flüche. Zeitspalte hält vorhandene Welleneinheiten 15 s an.</p>'
  }
@@ -1660,6 +1678,8 @@ function frame(now){
   field.labelObstacles=labelObstacles
   field.traceSeq=timing.active?.seq
   field.draw(h,mode,selected,now,pan)
+  const thunder=thunderCue(field)
+  if(thunder&&!state.winners&&!document.hidden)audio?.thunder(thunder)
   if(field.drawnSeq&&!document.hidden&&!panel)timing.drawn(field.drawnSeq,performance.now(),afterFrame)
   teamUI.position(field)
   if(state.winners&&battleEnd.hidden&&!field.travel&&!decision.open&&room.phase!=='finished')showBattleEnd()

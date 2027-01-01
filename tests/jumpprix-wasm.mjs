@@ -7,7 +7,7 @@ import {position,gains,merge} from '../app/games/jumpprix/world.mjs'
 const {PNG}=createRequire(import.meta.url)('pngjs')
 const hash=data=>createHash('sha256').update(data).digest()
 const root='out/jumpprix/',base=root+'Phase-1/Pruefung/',dir=root+'wasm/'
-const rom=file(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
+const rom=file(process.env.LANCADE_SMW_ROM||new URL('../Privatarchiv/Quellen/Super Mario World (USA).sfc',import.meta.url))
 const mod=await WebAssembly.compile(file(dir+'world.wasm'))
 const script=new Map(file('tests/jumpprix-phase1/input.txt','utf8').trim().split(/\r?\n/).map(line=>{
   const [f,k]=line.split(" ")

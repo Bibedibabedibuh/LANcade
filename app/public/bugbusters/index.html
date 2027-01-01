@@ -34,6 +34,8 @@
   <label>Chipdesign<select id="shell"><option value="prism">Prisma</option><option value="circuit">Leiterplatte</option><option value="bubble">Gel</option></select></label>
   <canvas id="sample" width="300" height="130" aria-hidden="true"></canvas>
   <label><input id="ghost" type="checkbox" checked data-room-checkbox> Landehilfe</label>
+  <label>Soundtrack<select id="track" aria-describedby="nowPlaying"></select></label>
+  <div class="track-info"><span aria-hidden="true">♫</span> <span id="nowPlaying" aria-live="polite"></span></div>
  </div>
  <div id="guide"><p id="playHint"></p><p id="modeHint"></p><p id="fuseHelp">Ist der Eingang blockiert, leert die Sicherung nach drei Sekunden die obersten vier Reihen. Bei Zeitablauf zählen erst die Restviren, dann die Überläufe.</p></div>
  <button type="button" id="practiceStart" aria-haspopup="dialog"></button>

@@ -94,6 +94,7 @@ export function joinTerrain(sectors){
 }
 
 const tile=f=>(f[4]>>14)+4*(f[5]>>14)
+export const goldRushPoster=(track,key,f)=>track===1&&key===153712328&&tile(f)<3
 // Placement 250 is an animation strip. The host clock advances these strips
 // at the native per-course interval. Only the atlas addresses change.
 export function waterFrames(strips,offset){
@@ -174,6 +175,7 @@ export function prepareTerrain(world,base,chunks,lengths){
     // over the same four vertices can otherwise fight for the depth buffer.
     for(let j=0;j<faces.length;j++){
       const f=faces[j],g=faces[j+1]
+      if(goldRushPoster(world.track,world.keys[f[10]],f))continue
       if(world.track===4&&s.kind<100&&(f[0]&255)===19&&(f[0]>>>16)===78){
         fog.push(...f.subarray(1,4))
         s.omit.add(f.byteOffset)

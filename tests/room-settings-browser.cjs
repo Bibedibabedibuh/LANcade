@@ -69,6 +69,7 @@ async function cableClash(host,guest,viewer){
   await visibleText(h,'Lade jemanden ein oder füge einen Bot hinzu.',1)
   await h.locator('.room-tab').getByText('Hilfe',{exact:true}).click()
   await h.locator('[data-topic=options]>summary').click()
+  await h.locator('[data-group=round]>summary').click()
   await h.locator('.room-help dt').getByText('Wormholes',{exact:true}).waitFor()
   await h.locator('.room-tab').first().click()
 
@@ -102,7 +103,7 @@ async function cableClash(host,guest,viewer){
     assert.deepEqual(await frame.locator('#maps input[type=radio]').evaluateAll(inputs=>
       inputs.map(input=>getComputedStyle(input).opacity)),['0','0','0','0'])
     assert.equal(await frame.locator('#maps label:has(input:checked)').count(),1)
-    assert.deepEqual(await frame.locator('#settings select').evaluateAll(nodes=>nodes.map(el=>el.id)),['mode','duration','speed'])
+    assert.deepEqual(await frame.locator('#settings select:visible').evaluateAll(nodes=>nodes.map(el=>el.id)),['mode','duration','speed'])
     assert(await frame.locator('#parameterTitle').evaluate(title=>{
       const maps=document.getElementById('maps').getBoundingClientRect()
       return maps.bottom<=title.getBoundingClientRect().top&&
@@ -131,16 +132,27 @@ async function cableClash(host,guest,viewer){
   assert.deepEqual(await g.locator('.room-quick-guide h3').allTextContents(),['How to play','Win conditions'])
   await g.locator('.room-mode-row[aria-current] .room-mode-active').filter({hasText:'✓ Active'}).waitFor()
   await g.locator('[data-topic=options]>summary').click()
+  await g.locator('[data-group=round]>summary').click()
   await g.locator('.room-help dt').getByText('Round length',{exact:true}).waitFor()
   await w.locator('[aria-controls="room-page-help"]').click()
-  for(const key of ['combined','length']){
+  for(const key of ['combined','lms','collected','length']){
     await h.locator('#mode').selectOption(key)
     for(const frame of [g,w]){
       await frame.locator('.room-mode-row[aria-current][data-mode-key='+key+']').waitFor()
       assert.equal(await frame.locator('.room-mode-row[aria-current]').count(),1)
       assert.equal(await frame.locator('.room-mode-overview :is(button,input,select)').count(),0)
+      const score=await frame.locator('.room-scoring').textContent()
+      assert.match(score,{combined:/60/,lms:/life|Leben/,collected:/collection total|Sammelsumme/,length:/whistle|Abpfiff/}[key])
     }
     assert.ok(await g.locator('[data-topic=options]').evaluate(d=>d.open))
+    if(key==='lms'){
+      await h.locator('#lives').selectOption('5')
+      await value(g,'lives','5')
+      await value(w,'lives','5')
+      assert.match(await g.locator('[data-mode-key=lms]').textContent(),/1, 3 or 5 lives/)
+      assert.ok(await g.locator('#lives').isDisabled())
+      assert.ok(await w.locator('#lives').isDisabled())
+    }
   }
   await w.locator('.room-tab').first().click()
   await g.locator('.room-tab').first().click()
@@ -300,12 +312,10 @@ async function brickstorm(host,guest){
   assert.equal(await g.locator('#scenes button:disabled').count(),8)
   await h.locator('#scenes button').filter({hasText:'Deep Space'}).press('Enter')
   await g.locator('#scenes button[aria-pressed=true]').filter({hasText:'Deep Space'}).waitFor()
-  await g.locator('.room-choice #genre').selectOption('modern')
-  await g.locator('#track').selectOption({label:'Random'})
-  assert.equal(await g.locator('#track option').filter({hasText:'Tetris'}).count(),0)
-  await g.locator('#genre').selectOption('tetris')
-  await g.locator('#track').selectOption({label:'Random'})
-  assert.equal(await g.locator('#track option').filter({hasText:'Match arena'}).count(),0)
+  assert.equal(await g.locator('#genre').count(),0)
+  assert.equal(await g.locator('#track option').count(),4)
+  assert.equal(await g.locator('#track option').filter({hasText:/Tetris [ABC]/}).count(),3)
+  await g.locator('.room-choice #track').selectOption({label:'Random'})
   await g.locator('.room-tab').nth(1).click()
   await g.locator('#powerRules summary').click()
   await g.locator('#powerChoices label:has(#powerLaser:disabled) b').hover()
@@ -321,6 +331,23 @@ async function brickstorm(host,guest){
   await g.locator('#scenes button[aria-pressed=true]').filter({hasText:'Neon City'}).waitFor()
   assert.equal(await g.locator('#track').inputValue(),'-4')
   await value(g,'strength','1')
+  for(const frame of [h,g]){
+    await frame.locator('[aria-controls="room-page-help"]').click()
+    await frame.locator('[data-topic=options]>summary').click()
+    await frame.locator('[data-chapter=items]>summary').click()
+    await frame.locator('[data-chapter=items] #items').waitFor()
+    assert.equal(await frame.locator('#guide #items').count(),0)
+  }
+  await readyAll(host,guest)
+  await h.locator('#start').click()
+  for(const frame of [h,g]){
+    await frame.locator('#guide #items').waitFor({state:'attached'})
+    assert.equal(await frame.locator('#guide #titleList p').count(),23)
+    assert.equal(await frame.locator('#items').count(),1)
+  }
+  await h.locator('nav .help').click()
+  await h.locator('#guide #items').waitFor()
+  await h.locator('#guide #close').click()
   await leave(guest)
   await leave(host)
 }
@@ -347,10 +374,16 @@ async function aimGott(host){
   await h.locator('#mapChoices [data-map=random]').click()
   await h.locator('#mapChoices [data-map=random][aria-pressed=true]').waitFor()
   await h.locator('.room-tab').getByText('Hilfe',{exact:true}).click()
-  await h.locator('[data-topic=play]>summary').click()
+  await h.locator('[data-topic=options]>summary').click()
+  assert(await h.locator('[data-topic=extra]').isHidden())
+  await h.locator('[aria-controls="room-page-0"]').click()
+  await h.locator('#modeChoices [data-mode=arcade]').click()
+  await h.locator('#modeChoices [data-mode=arcade][aria-pressed=true]').waitFor()
+  await h.locator('[aria-controls="room-page-help"]').click()
   await h.locator('[data-topic=extra]>summary').click()
-  await h.locator('#room-page-help #guideItems').waitFor()
-  await h.locator('#room-page-help #rules').waitFor()
+  await h.locator('#guideItems tr[data-active=true]').first().waitFor()
+  assert.equal(await h.locator('#guideItems tr[data-active=false]:visible').count(),0)
+  assert(await h.locator('#room-page-help #rules').isHidden())
   await h.locator('.room-tab').getByText('Regeln',{exact:true}).click()
   await h.locator('#room-page-1 #ruleForm').waitFor()
   assert(await h.locator('#guideItems').isHidden())
@@ -434,9 +467,17 @@ async function bugbusters(host,guest){
   await leave(host)
 }
 
-async function jetoni(host,guest){
+async function jetoni(host,guest,viewer){
   const h=await enter(host,'jetoni')
   const g=await enter(guest,'jetoni')
+  const w=await enter(viewer,'jetoni','watch')
+  assert(await w.locator('#start').isHidden())
+  assert(await w.locator('#mins').isDisabled())
+  await w.locator('[aria-controls="room-page-help"]').click()
+  await w.locator('.room-mode-name').filter({hasText:'Münzschieber'}).waitFor()
+  await w.locator('[data-topic=mode]>summary').click()
+  await w.locator('.room-scoring p').filter({hasText:'letzten Schub'}).waitFor()
+  await leave(viewer)
   for(const key of ['mins','startCash','rubberBand','cashLess','cashMore']){
     const field=g.locator('.room-settings-pane #'+key)
     assert(await field.isVisible()&&await field.isDisabled(),key)
@@ -477,7 +518,7 @@ async function run(){
   await galaxy(host,guest)
   await aimGott(host)
   await clientColumns(host,guest)
-  await jetoni(host,guest)
+  await jetoni(host,guest,viewer)
   assert.deepEqual(pageErrors,[])
   console.log('PASS room presets, dependencies, permissions, German/English notices, bots and launch')
 }

@@ -34,7 +34,7 @@ async function enter(page,id){
 async function checkReadyButton(frame,pressed){
   const button=frame.locator('#readyToggle[aria-pressed='+pressed+']')
   await button.waitFor()
-  assert.equal(await button.textContent(),pressed?'Bereit':'Nicht bereit')
+  assert.equal(await button.textContent(),pressed?'Bereit':'Bereit?')
   const style=await button.evaluate(el=>{
     const css=getComputedStyle(el),icon=getComputedStyle(el,'::before')
     return {fill:css.backgroundColor,text:css.color,border:css.borderTopColor,
@@ -90,6 +90,17 @@ async function allRooms(host,guest,count){
       assert.equal(columns.length,3,id)
       assert(columns.every(([left,right,top],i)=>top===columns[0][2]&&right>left&&(!i||left>=columns[i-1][1]-1)),id+' desktop layout '+JSON.stringify(columns))
     }
+    if(process.env.LC_RETURN_ROOMS==='1'){
+      await host.bringToFront()
+      await h.locator('.lc-start:enabled:not([inert])').click()
+      await host.waitForSelector('#backToRoom:visible')
+      if(id==='aimgott')await h.locator('body').evaluate(()=>document.exitPointerLock())
+      assert.ok(await guest.locator('#backToRoom').isHidden())
+      await host.click('#backToRoom')
+      await host.click('#accept')
+      await count(0)
+      for(const frame of [h,g])await frame.locator('.lc-pre .lc-config').waitFor()
+    }
     for(const page of [guest,host]){
       await page.click('#back')
       if(await page.isVisible('#accept'))await page.click('#accept')
@@ -138,7 +149,7 @@ async function run(){
   await guest.click('#saveName')
   await guest.waitForSelector('#who',{state:'hidden'})
   const count=n=>Promise.all(pages.map(page=>page.frameLocator('#game iframe').locator('#readyCount').filter({hasText:n+' / 2'}).waitFor()))
-  if(process.env.LC_ALL_ROOMS==='1'){
+  if(process.env.LC_ALL_ROOMS==='1'||process.env.LC_RETURN_ROOMS==='1'){
     await guest.setViewportSize({width:1024,height:768})
     await allRooms(host,guest,count)
     await guest.setViewportSize({width:390,height:844})
@@ -176,8 +187,25 @@ async function run(){
       }
     }
     await host.bringToFront()
+    assert.ok(await host.locator('#backToRoom').isHidden())
     await h.locator('.lc-start:enabled:not([inert])').click()
     for(const page of pages)await page.frameLocator('#game iframe').locator('#readyStrip').waitFor({state:'hidden'})
+    if(id==='aimgott')await h.locator('body').evaluate(()=>document.exitPointerLock())
+    await host.waitForSelector('#back + #backToRoom:visible')
+    assert.ok(await guest.locator('#backToRoom').isHidden())
+    await host.click('#backToRoom')
+    await host.click('#cancel')
+    await host.click('#backToRoom')
+    await host.click('#accept')
+    await count(0)
+    for(const page of pages){
+      assert.equal(new URL(page.url()).searchParams.get('spiel'),id)
+      assert.ok(await page.locator('#backToRoom').isHidden())
+    }
+    await h.locator('#readyAll').click()
+    await count(2)
+    await h.locator('.lc-start:enabled:not([inert])').click()
+    await host.waitForSelector('#backToRoom:visible')
     if(id==='aimgott')await h.locator('body').evaluate(()=>document.exitPointerLock())
     await host.click('#back')
     await host.click('#accept')

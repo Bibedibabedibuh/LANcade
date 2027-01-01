@@ -167,7 +167,13 @@ function briefing(){
   $('leaveShop').textContent=(prefs.shopKey?prefs.shopKey+' · ':'')+'Schließen'
   if(state.phase==='lobby'){
     const role=p.team?'T':'CT'
-    setText('briefing',role+'   /   '+assignment(state,p,prefs.useKey))
+    const en=document.documentElement.lang==='en'
+    const key=prefs.useKey
+    const order=state.mode===4
+      ?p.team?'Guard both hostages and block the route to EVAC.':'Hold '+key+' near the hostages and escort both to the green EVAC circle at spawn.'
+      :p.team?'Take the bomb to A or B. Hold '+key+' to plant or cover the carrier.':'Guard A and B. Hold '+key+' at the bomb to defuse it.'
+    $('briefing').translate=false
+    setText('briefing',role+'   /   '+(en?order:assignment(state,p,key)))
   }else if(shopOpen(state,p))showPackages(state,p)
 }
 function showPackages(s,p){
@@ -290,11 +296,24 @@ function limits(){
     grouping+(state.mode===1?'Wer zuletzt übrig bleibt, gewinnt. Kein Zeitlimit.':
     'Die meisten Punkte gewinnen. '+(state.target?'Rundenende nach '+state.target+' Abschüssen pro '+(state.teamPlay?'Team.':'Spieler.'):'Es zählt nur die Zeit.'))
   const rule=state.teamPlay||state.mode===2?fireText(state):''
-  $('objective').textContent=objective+rule
-  $('limitsText').textContent=objective+rule+' '+(state.mode===0?
+  const en=document.documentElement.lang==='en'
+  $('objective').translate=false
+  const group=state.teamPlay?'Blue vs Orange. ':'Free for all. '
+  const detail=state.mode===2?(state.growHorde?'Each wave brings more and stronger zombies.':'Every '+state.waveSeconds+' seconds a new wave arrives. Zombies per wave · '+state.firstWave)
+    :group+(state.mode===1?'No time limit. Lives per player · '+state.lives:state.target?'Kill target per '+(state.teamPlay?'team':'player')+' · '+state.target:'Play until time runs out.')
+  $('objective').textContent=en?detail+(rule?friendlyFireHelp(state):''):objective+rule
+  $('limitsText').translate=false
+  $('limitsText').textContent=en?$('objective').textContent+' '+(state.mode===0?
+    'Time limit '+clockText(state.seconds)+'. Kills earn one point, self-kills cost one. Fewer deaths break ties.':
+    state.mode===1?'After your last life, you spectate.':
+    'One life each. Strength changes zombie health, bite damage and speed. Survivors remain. Fixed waves keep the same size. Auto starts from the player and bot count and adds 20% of that starting value per wave, rounded to whole zombies. At most 120 spawn per wave and 54 can be active at once.'):
+    objective+rule+' '+(state.mode===0?
     'Spielzeit '+clockText(state.seconds)+' Min. Ein Abschuss bringt einen Punkt, ein tödlicher Selbsttreffer kostet einen. Bei Gleichstand zählen weniger Tode.':
     state.mode===1?'Jeder startet mit '+state.lives+' Leben. Nach dem letzten Leben schaust du zu.':
     'Die Zombie-Stärke bestimmt Lebenspunkte, Bissschaden und Tempo. Überlebende Zombies bleiben. Eine feste Anzahl gilt für jede Welle. Auto zählt Spieler und Bots beim Start und erhöht die Anzahl je Welle um 20 % des Startwerts, gerundet auf ganze Zombies. Die Obergrenze liegt bei 120 neuen Zombies pro Welle und 54 gleichzeitig aktiven Gegnern.')
+}
+function friendlyFireHelp(s){
+  return s.friendlyFire?' Friendly fire is on. Team kills earn no points.':' Friendly fire is off. Allies are protected.'
 }
 function fireText(s){
   return s.friendlyFire?' Friendly Fire an. Teamtreffer verursachen Schaden. Teamabschüsse bringen keine Punkte.':' Friendly Fire aus. Verbündete sind geschützt.'
@@ -302,9 +321,23 @@ function fireText(s){
 function missionText(){
   const s=state
   const mission=s.mode===3?'T platziert die Bombe bei A oder B. CT verteidigt und entschärft.':'CT bringt beide Geiseln zu EVAC. T verteidigt bis zum Ablauf der Zeit.'
-  $('objective').textContent=mission+' '+s.winTarget+' Rundensiege zum Sieg.'+fireText(s)
-  $('limitsText').textContent=mission+' Ein Leben pro Runde. Sind alle Gegner ausgeschaltet, gewinnt dein Team. Eine aktive Bombe muss trotzdem entschärft werden.'+fireText(s)+' Ein blutroter Spritzer am Zielpunkt bestätigt deinen Treffer an einem sichtbaren Gegner.'
-  $('tacticalGuide').textContent='Du startest mit Pistole und Messer. Wähle ein Paket oder kaufe einzeln. Der Schnellkauf nimmt das erste Paket. Weste und Helm teilen 100 Rüstung. Halte die Wurftaste für die Vorschau und lasse sie zum Werfen los. Du hast einen Granatenplatz. Am Pad links oder rechts auswählen und mit '+party.keys.padLabel(game,'quick')+' bestätigen. Überlebende behalten ihre Ausrüstung. Ein Seitenwechsel setzt das Startgeld auf $800 zurück. Halte die Interaktionstaste am Ziel, bleib stehen und schieße nicht. '+(s.mode===3?'Platzieren dauert '+s.plantTime+' s. Zum Entschärfen brauchst du '+s.defuseTime+' s, mit Kit '+s.defuseTime/2+' s. Bei „KNAPP“ bleibt höchstens eine Sekunde Reserve. Bei „ZU SPÄT“ endet die Zeit vor oder genau mit deiner Aktion. Laufe über eine verlorene Bombe, um sie aufzunehmen.':'Eskortiere die Geiseln bis zum grünen Kreis am CT-Start. Nach dem Tod der Begleitung warten sie am Ort.')+' Türen öffnen automatisch. Fenster lassen sich zerschießen. Rauch versperrt die Sicht. Beim Laufen streuen Schüsse stärker.'
+  $('objective').translate=false
+  $('objective').textContent=document.documentElement.lang==='en'?
+    (s.mode===3?'T plants at A or B. CT defends and defuses.':'CT escorts both hostages to EVAC. T defends until timeout.')+' Rounds needed · '+s.winTarget+friendlyFireHelp(s):
+    mission+' '+s.winTarget+' Rundensiege zum Sieg.'+fireText(s)
+  $('limitsText').translate=false
+  $('tacticalGuide').translate=false
+  if(document.documentElement.lang==='en'){
+    $('limitsText').textContent=$('objective').textContent+' One life per round. Eliminate all enemies to win.'+
+      (s.mode===3?' An active bomb must still be defused.':'')+' A red splash confirms a hit on a visible enemy.'
+    $('tacticalGuide').textContent='Start with a pistol and knife. Buy individual items or a pack. Quick buy takes the first pack. Vest and helmet share 100 armour. Hold throw to preview and release to throw. You have one grenade slot. Survivors keep their gear. Switching sides resets cash to $800. Hold interact at the objective without moving or firing. '+
+      (s.mode===3?'Plant in '+s.plantTime+' s. Defuse in '+s.defuseTime+' s or '+s.defuseTime/2+' s with a kit. A close call means at most one second to spare. Too late means time expires at or before completion. Walk over a dropped bomb to pick it up.':
+        'Escort the hostages into the green circle at CT spawn. If their escort dies, they wait in place.')+
+      ' Doors open automatically. You can shoot through windows. Smoke blocks vision. Running increases spread.'
+    return
+  }
+  $('limitsText').textContent=mission+' Ein Leben pro Runde. Sind alle Gegner ausgeschaltet, gewinnt dein Team. '+(s.mode===3?'Eine aktive Bombe muss trotzdem entschärft werden.':'')+fireText(s)+' Ein blutroter Spritzer am Zielpunkt bestätigt deinen Treffer an einem sichtbaren Gegner.'
+  $('tacticalGuide').textContent='Du startest mit Pistole und Messer. Wähle ein Paket oder kaufe einzeln. Der Schnellkauf nimmt das erste Paket. Weste und Helm teilen 100 Rüstung. Halte die Wurftaste für die Vorschau und lasse sie zum Werfen los. Du hast einen Granatenplatz. Überlebende behalten ihre Ausrüstung. Ein Seitenwechsel setzt das Startgeld auf $800 zurück. Halte die Interaktionstaste am Ziel, bleib stehen und schieße nicht. '+(s.mode===3?'Platzieren dauert '+s.plantTime+' s. Zum Entschärfen brauchst du '+s.defuseTime+' s, mit Kit '+s.defuseTime/2+' s. Bei „KNAPP“ bleibt höchstens eine Sekunde Reserve. Bei „ZU SPÄT“ endet die Zeit vor oder genau mit deiner Aktion. Laufe über eine verlorene Bombe, um sie aufzunehmen.':'Eskortiere die Geiseln bis zum grünen Kreis am CT-Start. Nach dem Tod der Begleitung warten sie am Ort.')+' Türen öffnen automatisch. Fenster lassen sich zerschießen. Rauch versperrt die Sicht. Beim Laufen streuen Schüsse stärker.'
 }
 function guide(){
   $('arsenal').replaceChildren()
@@ -318,6 +351,8 @@ function guide(){
 function controls(){
   briefing()
   const key=k=>party.keys.label(game,k)
+  const en=document.documentElement.lang==='en'
+  $('bindings').translate=false
   $('speedLabel').hidden=!prefs.mouseAim
   $('gain').textContent=prefs.sensitivity+' %'
   $('controls').textContent='Laufen mit '+['up','left','down','right'].map(key).join(' · ')+'. Zielen per '+(prefs.mouseAim?'freiem Fadenkreuz':'Mausbewegung')+', Pfeiltasten oder rechtem Stick. Feuer mit '+key('fire')+'.'
@@ -325,12 +360,14 @@ function controls(){
     const actions=[['shop','Kaufen'],['bomb','Primärwaffe ablegen'],['swap','Wechsel'],['slot0','Pistole'],
       ['slot1','Primärwaffe'],['slot2','Messer'],['throw','Granate halten zum Zielen, loslassen zum Werfen'],
       ['reload','Nachladen'],['quiet','Schleichen'],['crouch','Ducken'],['ranks','Wertung'],['map','Karte']]
-    $('bindings').textContent=[prefs.useKey+' Interaktion',...actions.map(([id,label])=>key(id)+' '+label),
+    const labels=['Buy','Drop primary','Switch','Pistol','Primary','Knife','Hold grenade to aim, release to throw','Reload','Sneak','Crouch','Scores','Map']
+    $('bindings').textContent=en?[prefs.useKey+' Interact',...actions.map(([id],i)=>key(id)+' '+labels[i]),
+      key('slide')+' also sneaks','Right click for sights'].join(' · '):[prefs.useKey+' Interaktion',...actions.map(([id,label])=>key(id)+' '+label),
       key('slide')+' ebenfalls schleichen','Rechtsklick Visier'].join(' · ')
     $('controls').textContent+=' '+prefs.useKey+' halten für Missionsaktionen. '+key('shop')+' öffnet den Shop, auch in den ersten 10 Sekunden in der eigenen Startzone. '+key('map')+' öffnet die Karte.'
     return
   }
-  $('bindings').textContent='Kombi '+key('combo')+' kurz zum Wechseln, mit Laufrichtung zum Rutschen. Wechsel '+key('swap')+', Rutschen '+key('slide')+', Nachladen '+key('reload')+', Ziel fixieren '+key('lock')+'. Schleichen '+key('quiet')+', Granate werfen '+key('bomb')+', Direktwahl '+['slot0','slot1','slot2'].map(key).join(' / ')+'. F2 ändert die Belegung.'
+  $('bindings').textContent=en?'Tap '+key('combo')+' to switch or use it while moving to slide. Switch '+key('swap')+', slide '+key('slide')+', reload '+key('reload')+', lock target '+key('lock')+'. Sneak '+key('quiet')+', throw grenade '+key('bomb')+', select '+['slot0','slot1','slot2'].map(key).join(' / ')+'. F2 changes bindings.':'Kombi '+key('combo')+' kurz zum Wechseln, mit Laufrichtung zum Rutschen. Wechsel '+key('swap')+', Rutschen '+key('slide')+', Nachladen '+key('reload')+', Ziel fixieren '+key('lock')+'. Schleichen '+key('quiet')+', Granate werfen '+key('bomb')+', Direktwahl '+['slot0','slot1','slot2'].map(key).join(' / ')+'. F2 ändert die Belegung.'
 }
 function lobby(){
   // Keep the usual support bots in co-op. Existing seats keep the host's choice.

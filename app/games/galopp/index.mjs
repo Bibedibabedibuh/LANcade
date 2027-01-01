@@ -198,12 +198,13 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     if (msg.type === 'start' || msg.type === 'lobby') {
       if (client.id !== host.id) return error('Nur der Host darf das Rennen starten.');
       if (running() || (session && race)) return;
+      if (msg.type === 'lobby') return returnToLobby();
       const roster = [...clients.values()].filter(online).slice(0, CAPACITY);
       podium.stop()
       trimBots();
-      race = msg.type === 'start' ? makeRace(lineup(roster), clock(),true,course) : null;
-      advanceTo = race && raceClock(race);
-      if(race)onStart?.(roster.map(p=>p.id),3000);
+      race = makeRace(lineup(roster), clock(),true,course);
+      advanceTo = raceClock(race);
+      onStart?.(roster.map(p=>p.id),3000);
       return changed();
     }
     if (!running() || !['hit','attack','parry','jump','turbo'].includes(msg.type) || !rider(client.id)) return;
@@ -294,7 +295,13 @@ export function createGame({broadcastView,beforeStart,onStart,host, session = fa
     }
     clients.clear();
   }
-  return {
+  function returnToLobby(){
+    podium.stop();
+    race = advanceTo = null;
+    trimBots();
+    changed();
+  }
+  return {returnToLobby,
     debugState:()=>race,
     presentationDone:podium.finished,watch, connect, status, leave, updateUser, close};
 }

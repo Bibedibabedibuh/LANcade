@@ -113,10 +113,11 @@ async function test(){
     assert.ok(await gap.evaluate(el=>el.scrollWidth<=el.clientWidth),width+'px sprint distance clipped')
   }
   await checkPhoto(game)
+  await checkCircuit(game,base)
   await checkMarkerPace(game,base)
   await compareRoad(game)
   assert.deepEqual(errors,[])
-  console.log('PASS jump zones, simultaneous parry and counter on both sides, touch, cooldown, map position, sprint, photo, 6 layouts and 8 tracks')
+  console.log('PASS jump zones, simultaneous parry and counter on both sides, touch, cooldown, map position, sprint, photo, 6 layouts and 4 tracks')
 }
 test().catch(error=>{console.error(error,errors);process.exitCode=1})
   .finally(async()=>{await browser?.close();server.kill()})
@@ -246,7 +247,66 @@ async function checkFenceDuel(game,socket,base,startAt,side,width){
   peer.distance=own.distance
   post()
   await game.locator('#impact:visible').waitFor()
+  await game.locator('#impact canvas[width="468"][height="246"]').waitFor()
   assert.equal(await guard.isVisible(),false)
+}
+
+// Exercise the real atlas with a full field. Count distinct visual frames
+// without relying on fixed pixel values across graphics drivers.
+async function checkCircuit(game,state){
+  const result=await game.evaluate(async state=>{
+    const {Track}=await import('./track.js')
+    const {camera}=await import('./neon.js')
+    const canvas=document.createElement('canvas')
+    canvas.style.cssText='position:fixed;visibility:hidden;width:960px;height:540px'
+    document.body.append(canvas)
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+    const track=new Track(canvas)
+    const riders=Array.from({length:12},(_,lane)=>({...state.players[0],
+      avatar:lane,id:'test-'+lane,portrait:10+lane,lane,distance:lane===5?200:214+lane/10}))
+    Object.assign(state,{phase:'race',startAt:5000,players:riders,hurdles:[248],beats:[]})
+    const {courses}=await import('./courses.js')
+    const backgrounds=new Set()
+    for(const {id,scene} of courses){
+      await track.selectCourse(id)
+      if(!track.background.src.endsWith('/'+scene+'.png'))throw Error('Missing backdrop '+id)
+      backgrounds.add(track.sky.toDataURL('image/jpeg',.35))
+    }
+    if(backgrounds.size!==4)throw Error('Four different environments required')
+    await Promise.all([track.selectCourse('rails'),track.selectCourse('classic')])
+    if(!track.background.src.endsWith('/circuit.png'))throw Error('Stale backdrop')
+    const focus=riders[5],cam=camera(canvas.width,canvas.height,focus)
+    const frame=()=>{
+      track.draw(state,focus,15000,0,false)
+      const pixels=ctx.getImageData(400,110,160,368).data
+      let sum=0
+      for(let i=0;i<pixels.length;i+=16)sum=(Math.imul(sum,31)+pixels[i])|0
+      return sum
+    }
+    const poses=new Set()
+    for(let i=0;i<6;i++){
+      focus.stride=(i+.5)/6
+      poses.add(frame())
+    }
+    for(const delta of [50,380,690]){
+      focus.jumpAt=15000-delta
+      poses.add(frame())
+    }
+    focus.jumpAt=null
+    focus.swingAge=50
+    poses.add(frame())
+    focus.kickAt=14950
+    poses.add(frame())
+    canvas.remove()
+    return {poses:poses.size,contact:cam.Y(cam.z(200))/cam.h,
+      ground:cam.ground/cam.h,helmet:(cam.ground-cam.size)/cam.h,
+      smoothing:ctx.imageSmoothingEnabled}
+  },state)
+  assert.equal(result.poses,11)
+  assert.equal(result.contact,result.ground)
+  assert.ok(Math.abs(result.ground-.89)<.001&&Math.abs(result.helmet-.249)<.001)
+  assert.equal(result.smoothing,true)
+  console.log('PASS Neon Circuit, 12 lanes, 6 gallop and 5 action poses, camera')
 }
 
 // Put a synthetic beat at a fence and compare the drawn stripe centre
@@ -259,14 +319,13 @@ async function checkMarkerPace(game,state){
     canvas.style.cssText='position:fixed;visibility:hidden;width:1280px;height:720px'
     document.body.append(canvas)
     const track=new Track(canvas),ctx=track.c
-    const rect=ctx.fillRect.bind(ctx),image=ctx.drawImage.bind(ctx)
-    let line,rail,maxError=0,samples=0
-    ctx.fillRect=(x,y,w,h)=>{
-      if(ctx.fillStyle==='#082c55')line=y+h/2
-      rect(x,y,w,h)
-    }
+    if(track.constructor.name!=='NeonTrack')throw Error('Missing Neon Circuit textures')
+    const image=ctx.drawImage.bind(ctx)
+    let line,rail,bolts,maxError=0,samples=0
     ctx.drawImage=(tile,...args)=>{
-      if(tile.width===174&&tile.height===56)rail=args[1]+args[3]
+      if(tile.width===168&&tile.height===168&&Number.isNaN(line))line=args[1]+args[3]/2
+      if(tile.width===168&&tile.height===168&&args[2]===args[3])bolts++
+      if(tile.width===720&&tile.height===110)rail=args[1]+args[3]
       image(tile,...args)
     }
     const rider=state.players[0]
@@ -278,7 +337,9 @@ async function checkMarkerPace(game,state){
         for(const ms of [1250,740,380,95,16,0,-32,-64]){
           Object.assign(rider,{distance:100-speed*ms/1000,speed,cruise:speed})
           line=rail=NaN
+          bolts=0
           track.draw(state,rider,state.startAt+at-ms,0,ms<=0)
+          if(bolts!==(ms>0?4:2))throw Error('Incorrect number of lightning markers at '+ms+' ms')
           const error=Math.abs(line-rail)
           if(!(error<=.5))throw Error(id+' '+speed+' m/s, '+ms+' ms: stripe '+line+', rail '+rail)
           maxError=Math.max(maxError,error)
@@ -289,7 +350,7 @@ async function checkMarkerPace(game,state){
     canvas.remove()
     return {maxError,samples}
   },state)
-  assert.equal(result.samples,192)
+  assert.equal(result.samples,96)
   console.log('PASS stripe and fence alignment',result)
 }
 
@@ -301,7 +362,7 @@ async function compareRoad(game){
   const roster=Array.from({length:12},(_,id)=>({id,name:'Test '+id,avatar:id}))
   const states=courses.map(c=>makeRace(roster,0,true,c.id))
   const differences=await game.evaluate(async states=>{
-    const {Track}=await import('./track.js')
+    const {PixelTrack:Track}=await import('./track.js')
     const canvas=document.createElement('canvas')
     canvas.style.cssText='position:fixed;visibility:hidden;left:0;top:0'
     document.body.appendChild(canvas)
@@ -332,10 +393,10 @@ async function compareRoad(game){
           }
           const direct=pixels(null),batched=pixels(batch)
           if(!direct.every((pixel,i)=>pixel===batched[i]))diff.push({width,course:state.course,lane})
-          const scene=state.course==='night'?track.city:track.bg
+          const scene=state.course==='rails'?track.city:track.bg
           track.resize()
           if(!scene||scene.width!==canvas.width||scene.height!==track.top||
-            scene!==(state.course==='night'?track.city:track.bg))throw Error('Panorama cache mismatch')
+            scene!==(state.course==='rails'?track.city:track.bg))throw Error('Panorama cache mismatch')
         }
       }
       const sample=canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data

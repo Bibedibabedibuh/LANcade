@@ -134,14 +134,44 @@ async function run(){
  await host.fill('#nick','Robin')
  await host.click('#saveName')
  await guest.goto(url.replace('127.0.0.1','localhost'))
+ assert.equal(await guest.locator('#avatars [aria-pressed=true]').count(),1)
+ const choices=guest.locator('#avatars button:not([hidden])')
+ const filter=(key,value)=>guest.selectOption('.avatarFilters select[data-filter='+key+']',value)
+ await filter('kind','game')
+ assert.equal(await choices.count(),75)
+ await filter('platform','console')
+ await filter('era','1980')
+ assert.ok(await choices.count()>0)
+ assert.equal(await guest.locator('#avatars [title=Winamp]').isVisible(),false)
+ await guest.click('#resetAvatars')
+ await guest.fill('#avatarSearch','Winamp')
+ assert.equal(await choices.count(),1)
+ await guest.click('#rollAvatar')
+ await guest.fill('#avatarSearch','not-a-match')
+ assert.equal(await choices.count(),0)
+ assert.ok(await guest.locator('#rollAvatar').isDisabled())
+ await guest.click('#resetAvatars')
+ assert.equal(await choices.count(),98)
+ await guest.fill('#guestColor','#7846ea')
  await guest.fill('#nick','Mika')
  await guest.click('#saveName')
+ await guest.locator('#who').waitFor({state:'hidden'})
+ await host.locator('#people img[src="/avatars/winamp.png"]').first().waitFor({state:'attached'})
+ await guest.click('#profile')
+ assert.equal(await guest.locator('#avatars [aria-pressed=true]').getAttribute('title'),'Winamp')
+ assert.equal(await guest.locator('#guestColor').inputValue(),'#7846ea')
+ await guest.click('#cancelName')
  const games=await host.locator('.card[data-game]').evaluateAll(cs=>cs.map(c=>c.dataset.game))
  assert.equal(games.length,25)
  for(const id of games){
   if(process.env.LC_ONLY&&!process.env.LC_ONLY.split(',').includes(id))continue
   console.log('Checking',id)
   const h=await enter(host,id),g=await enter(guest,id)
+  if(id==='brickstorm')for(const frame of [h,g]){
+    const picture=frame.locator('.room-name .lc-portrait[src="/avatars/winamp.png"]').first()
+    await picture.waitFor({state:'attached'})
+    await picture.evaluate(img=>img.decode())
+  }
   await g.locator('.room-player-keys').click()
   await guest.waitForSelector('#keySettings[open]')
   await guest.click('#keyGamepad')
@@ -222,6 +252,12 @@ async function run(){
     }
     await frame.locator('[aria-controls="room-page-help"]').click()
     assert.equal(await frame.locator('#room-page-help').evaluate(el=>getComputedStyle(el).opacity),'1',id+' help')
+    const help=frame.locator('#room-page-help')
+    const topics=await help.locator('.room-help-more:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.topic))
+    assert.deepEqual(topics.slice(0,2),['mode','tips'],id+' shared guide')
+    assert.equal(await help.locator('[data-topic=play],.room-action-table,.room-manual').count(),0,id)
+    assert(await help.locator('.room-tips li').count()>=2,id+' tips')
+    assert((await help.locator('.room-scoring p').textContent()).trim(),id+' scoring')
     const list=frame.locator('.room-mode-list').first()
     await list.waitFor()
     const groups=(await import('../app/public/room-modes.js')).modeGroups[id]
@@ -235,11 +271,13 @@ async function run(){
       })))
       assert.equal(rows.filter(row=>row.active).length,1,id+' active mode')
       if(id==='chaosconquer'){
-        const duel=rows.shift()
+        const [duel]=rows.splice(rows.findIndex(row=>row.key==='duel'),1)
         assert.equal(duel.active,await frame.locator('#battleMode').getAttribute('data-duel')==='true')
         if(duel.active)for(const control of controls)control.active=false
       }
+      controls.sort((a,b)=>Number(b.active)-Number(a.active))
       assert.deepEqual(rows.map(({key,active})=>({key,active})),controls,id+' mode order and selection')
+      assert.equal(await list.locator('.room-mode-row').first().getAttribute('aria-current'),'true',id+' active first')
       for(const row of rows)assert.equal(row.tip,groups[selector][row.key][0],id+' '+row.key)
     }else{
       assert.equal(await list.locator('.room-mode-row').count(),id==='hoehenrausch'?2:1,id)
@@ -248,8 +286,8 @@ async function run(){
   }
   const choices={
     aimgott:['#modeChoices [data-mode]',5],brickstorm:['#rules button,#goal button',6],
-    bugbusters:['#mode option',9],cableclash:['#mode option',3],castle:['select[data-key=mode] option',3],
-    dagebaem:['.mode-options [data-mode]',4],galaxy:['#modeChoices button',5],galopp:['#course option',8],
+    bugbusters:['#mode option',9],cableclash:['#mode option',4],castle:['select[data-key=mode] option',3],
+    dagebaem:['.mode-options [data-mode]',4],galaxy:['#modeChoices button',5],galopp:['#courseCards label',4],
     jetpackjumble:['#mode option',2],jumpprix:['#contest option',3],kart95:['#mode option,#format option,#balloons option',11],
     kronenkrawall:['#mode option',8],vectorfall:['#mode option',4],funtracks:['#raceMode option',4],motocross:['#raceMode option',4],panic:['#modes button',4],rohrkrepierer:['#variant option',4],
     rtminigolf:['#scoreMode option',2],
@@ -333,6 +371,19 @@ async function run(){
     await guestMode.hover()
     await g.locator('#lc-hint').filter({hasText:await guestMode.locator('option:checked').getAttribute('data-tip')}).waitFor()
     const design=h.locator('#trackDesign')
+    const pursuit=h.locator('#pursuit')
+    assert.equal(await pursuit.inputValue(),'normal')
+    for(const value of ['off','extreme']){
+      await pursuit.selectOption(value)
+      await g.locator('#pursuit:disabled option[value='+value+']:checked').waitFor({state:'attached'})
+    }
+    await mode.selectOption('freestyle')
+    await g.locator('#pursuit:disabled option[value=off]:checked').waitFor({state:'attached'})
+    await pursuit.selectOption('normal')
+    await g.locator('#pursuit:disabled option[value=normal]:checked').waitFor({state:'attached'})
+    await h.locator('.room-actions button').getByText('Standard',{exact:true}).click()
+    await g.locator('#raceMode:disabled option[value=classic]:checked').waitFor({state:'attached'})
+    await g.locator('#pursuit:disabled option[value=normal]:checked').waitFor({state:'attached'})
     const designs=new Set([original])
     for(const value of ['canyon','forest','desert','random','city']){
       await design.selectOption(value)
@@ -428,7 +479,7 @@ async function run(){
   if(id==='triggerfriends'){
     for(const f of [h,g]){
       await f.locator('[aria-controls="room-page-help"]').click()
-      await f.locator('details[data-topic=play]:not([open])>summary').click()
+      await f.locator('details[data-topic=special]:not([open])>summary').click()
     }
     await h.locator('#briefing').filter({hasText:'Sichere A und B'}).waitFor()
     await h.locator('#missionHelp').selectOption('0')
@@ -463,11 +514,12 @@ async function run(){
       assert.equal(await frame.locator('#modes button:disabled').count(),frame===g?4:0)
       assert.equal(await frame.locator('#playSettings small').count(),0)
       await frame.locator('[aria-controls="room-page-help"]').click()
-      const rules=frame.locator('#room-page-help details[data-topic=mode]')
-      if(!await rules.evaluate(el=>el.open))await rules.locator('summary').click()
+      const rules=frame.locator('#room-page-help details[data-topic=options]')
+      if(!await rules.evaluate(el=>el.open))await rules.locator('>summary').click()
       // Panel Panic, Time Attack level 4: 667 PAL frames at 20 ms each.
       await rules.locator('#pace').filter({hasText:'13,34 s pro Reihe'}).waitFor()
       await rules.locator('#levelInfo').filter({hasText:'6 Farben · 3 s Rettung'}).waitFor()
+      await frame.locator('.room-mode-list .room-other-modes>summary').click()
       await frame.locator('.room-mode-name').filter({hasText:'Battle Royale · 2–12 Spieler'}).waitFor()
       await frame.locator('[aria-controls="room-page-0"]').click()
     }

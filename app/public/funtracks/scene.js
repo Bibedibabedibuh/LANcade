@@ -1,5 +1,6 @@
 import {trafficLights} from './alpine-traffic.js'
-import {prepareTerrain,puddle,flagCloth,finishFlag} from './terrain.js'
+import {driverLabel} from './broadcast.js'
+import {prepareTerrain,puddle,flagCloth,goldRushPoster} from './terrain.js'
 import {alpineArt} from './alpine-art.js'
 import {uniformFloats,tunnelLights,tunnelLightOffset} from './alpine-tunnel.js'
 import {createRenderer} from './gpu.js'
@@ -72,6 +73,17 @@ function mesh(data,vertices,pages,track,id,pack,classic,world){
         }
       }
       for(let j=0;j<3;j++)point(f[1+j],f[4+j*2],f[5+j*2],f[10])
+      // Gold Rush has different posters on coincident, double-sided faces.
+      // Move each print half a unit towards its reader, perpendicular to U.
+      if(goldRushPoster(track,key,f)){
+        const a=stream.length-36,b=a+(f[4]===f[6]?24:12)
+        const dx=stream[b]-stream[a],dz=stream[b+2]-stream[a+2]
+        const scale=.5*Math.sign(stream[b+3]-stream[a+3])/Math.max(1,Math.hypot(dx,dz))
+        for(let j=a;j<stream.length;j+=12){
+          stream[j]-=dz*scale
+          stream[j+2]+=dx*scale
+        }
+      }
     }else if(code===15){
       // Solid, unlit indexed faces include all 20 triangles of the bolt.
       const color=3*(f[4]&255)
@@ -248,28 +260,29 @@ function lighting(world,view,poses,time){
   }
   if(track===7&&night>0&&!world.frozen)return trafficLights(u,poses,count,slot)
 }
-function expandPages(world,bytes,logo){
+// Records carry their layout keys. No source pixels, blend tables or page
+// hashing are needed on the client. Decode independent layers in parallel.
+async function layers(buffer,size){
+  const blocks=[]
+  for(let offset=788;offset<788+size;){
+    const [id,key,n]=new Uint32Array(buffer,offset,3)
+    const end=offset+12+Math.ceil(n/4)*4
+    if(!n||end>788+size||blocks.length>=256)throw Error('Invalid Retro Mix record')
+    const blob=new Blob([new Uint8Array(buffer,offset+12,n)])
+    blocks.push(new Response(blob.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then(raw=>{
+      if(raw.byteLength!==262144)throw Error('Invalid Retro Mix pixels')
+      return {id,key,page:new Uint8Array(raw)}
+    }))
+    offset=end
+  }
+  return Promise.all(blocks)
+}
+function expandPages(world,images,logo){
   const {pages,pack,keys,track}=world
-  for(let i=0;i<bytes.length;i+=65536+1024){
-    const colors=new Uint32Array(bytes.buffer,bytes.byteOffset+i,256)
-    const rgba=new Uint32Array(65536)
-    for(let j=0;j<rgba.length;j++)rgba[j]=colors[bytes[i+1024+j]]
-    const page=new Uint8Array(rgba.buffer)
-    const indices=bytes.subarray(i+1024,i+66560)
-    let key=0
-    for(const n of indices)key=Math.imul(key^n,16777619)>>>0
+  for(const {id,key,page} of images){
+    if(id>=256){world.local.push(page);continue}
     keys.push(key)
-    // Japan's chain link is a cutout in the translucent palette. The
-    // opaque copy of the atlas is also used for building façades.
-    if(key===1002134016&&page[4*70+3]<255){
-      for(let y=0;y<52;y++)for(let x=64;x<128;x++){
-        const j=(256*y+x)*4
-        const wire=page[j+3]===0
-        page.set([116,103,92,wire?244:0],j)
-      }
-    }
-    if(track===0&&key===2119731660)finishFlag(page)
-    pack?.register(indices,page)
+    pack?.register(key)
     if(track===2&&key===203700876)flagCloth(page,logo)
     if(track===0&&key===2991984871&&keys.includes(238537056)){
       const water=puddle(page,pages[keys.indexOf(238537056)+(pack?.offset??0)])
@@ -305,7 +318,10 @@ export function raceScene(canvas,overlay,failed,onPhoto,map){
   logo.src='/lancade-logo.webp'
   const ctx=overlay.getContext('2d')
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+  let generation=0,pending=null
   function reset(){
+    generation++
+    pending=null
     cancelAnimationFrame(raf)
     raf=world=null
     canvas.style.visibility='hidden'
@@ -520,7 +536,7 @@ export function raceScene(canvas,overlay,failed,onPhoto,map){
       const x=640*(1+(world.mirror?-1:1)*project(view,poses,k,0)/d),y=height/2*(1-project(view,poses,k,1)/d)-Math.min(140,31000/d)
       const self=p.slot===slot
       const rival=players[slot]?.rival===p.id
-      const label=(rival?'⚑ ':'')+(p.team?'T'+p.team+' · ':'')+'#'+(p.slot+1)+(window.lcPersonal?.names===false?'':' '+p.name)
+      const label=(rival?'⚑ ':'')+driverLabel(p)
       const w=Math.min(210,ctx.measureText(label).width+18)
       ctx.fillStyle=self?'#67ffe4':rival?'#ffcd68':p.team&&p.team===players[slot]?.team?'#155979ee':'#07162add'
       ctx.beginPath()
@@ -548,8 +564,23 @@ export function raceScene(canvas,overlay,failed,onPhoto,map){
     if(buffer.byteLength<20)return
     const [magic,round,kind,a,b]=new Uint32Array(buffer,0,5)
     if(magic!==0x46543344||round!==state.round)return
+    if(kind===0)reset()
+    if(pending||(kind<2&&a)){
+      const token=generation
+      const next=Promise.all([pending,kind<2&&a?layers(buffer,a):[]]).then(([,images])=>{
+        if(token!==generation||closed)return
+        if(pending===next)pending=null
+        apply(buffer,state,slot,telemetry,kind,a,b,images)
+      }).catch(error=>{
+        if(token===generation){reset();failed(error)}
+      })
+      pending=next
+      return next
+    }
+    apply(buffer,state,slot,telemetry,kind,a,b,[])
+  }
+  function apply(buffer,state,slot,telemetry,kind,a,b,images){
     if(kind===0){
-      reset()
       const base=new Int32Array(buffer,20+768+a+b)
       const track=state.track??0
       const lightingTrack=state.daylight==='night'?6:['day','cycle'].includes(state.daylight)&&track===6?5:track
@@ -557,13 +588,11 @@ export function raceScene(canvas,overlay,failed,onPhoto,map){
       canvas.style.transform=state.mirror?'scaleX(-1)':''
       canvas.dataset.weather=weather
       canvas.dataset.night=lightingTrack===6?'1':'0'
-      const classic=window.lcPersonal?.graphicsSet===1
-      const retro=classic?null:retroMaterials(track)
-      const pack=classic?null:islandPack(track,retro)
-      canvas.dataset.graphicsSet=classic?'ignition':'retro'
+      const retro=retroMaterials(track),pack=islandPack(track,retro)
+      canvas.dataset.graphicsSet='retro'
       resize()
       const palette=new Uint8Array(buffer,20,768)
-      world={classic,retro,base,palette,players:state.players,keys:[],zoom:viewTransition(level),cycle:state.daylight==='cycle',track,lightingTrack,weather,pack,mirror:state.mirror,timeline:makeTimeline(base),fx:raceEffects(lightingTrack,weather,pack?.offset??0,palette,track),rows:new Float32Array((base.length/8+1)*16),
+      world={classic:false,local:[],retro,base,palette,players:state.players,keys:[],zoom:viewTransition(level),cycle:state.daylight==='cycle',track,lightingTrack,weather,pack,mirror:state.mirror,timeline:makeTimeline(base),fx:raceEffects(lightingTrack,weather,pack?.offset??0,palette,track),rows:new Float32Array((base.length/8+1)*16),
         previous:new Float64Array(base.length),water:wakes(),uniforms:new Float32Array(uniformFloats),pages:pack?.textures.slice()??[],vertices:[],meshes:[]}
       world.occluders=occlusion()
       world.fixed=new Array(base.length/8)
@@ -574,7 +603,7 @@ export function raceScene(canvas,overlay,failed,onPhoto,map){
       return
     }
     if(kind<2){
-      expandPages(world,new Uint8Array(buffer,788,a),logo)
+      expandPages(world,images,logo)
       const data=new Int32Array(buffer,788+a,b/4)
       const chunks=[]
       for(let i=0;i<data.length;i+=data[i]+1)chunks.push(data.subarray(i+1,i+1+data[i]))
@@ -594,6 +623,7 @@ export function raceScene(canvas,overlay,failed,onPhoto,map){
       }
       if(world.track===7&&kind===0){
         world.alpine=alpineArt(world)
+        world.local=null
         world.uniforms.set(tunnelLights,tunnelLightOffset)
       }
       if(kind===0){

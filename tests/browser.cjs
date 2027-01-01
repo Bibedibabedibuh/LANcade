@@ -199,9 +199,10 @@ let host,guest,other,b
   await h.locator('#room-page-0 #stunMs').waitFor()
   await h.locator(activeStun(1900)).waitFor()
   await h.locator('[aria-controls="room-page-help"]').click()
-  await h.locator('#room-page-help .room-manual').click()
-  assert.match(await h.locator('#body').textContent(),/1,9 s/)
-  await h.locator('#close').click()
+  await h.locator('[data-topic=options]>summary').click()
+  await h.locator('[data-chapter=tackle]>summary').click()
+  assert.match(await h.locator('[data-chapter=tackle]').innerText(),/1,9 s/)
+  await h.locator('[data-topic=options]>summary').click()
   await readyAll(host,guest,other)
   // The original host left the room and rejoined as a player.
   assert(await guest.evaluate(()=>window.PARTY.host))

@@ -2,7 +2,7 @@
 // Adapt a build copy, leaving both the local checkout and Windows target intact.
 const fs=require('node:fs'),path=require('node:path')
 const {execFileSync}=require('node:child_process')
-const src=path.resolve(process.env.FT_SOURCE||(process.platform==='darwin'?path.resolve(__dirname,'../../out/funtracks/checkout'):'C:/Temp/FUNTRACKS-SRC'))
+const src=path.resolve(process.env.FT_SOURCE||(process.platform==='darwin'?path.resolve(__dirname,'../../out/funtracks/checkout'):path.resolve(__dirname,'../../Privatarchiv/Quellen/FUNTRACKS-SRC')))
 const ndk=process.argv[2]
 const out=path.resolve(__dirname,'../../out/funtracks',ndk?'android':'macos')
 const root=path.join(out,'source')

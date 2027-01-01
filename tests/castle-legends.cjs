@@ -15,20 +15,21 @@ let browser
  await tab.click('#soloMode');await tab.click('[data-game=castle] .enter')
  const a=tab.frameLocator('iframe'),world=a.locator('#world')
  await a.locator('#roster button').first().waitFor()
- const roster=a.locator('#roster button')
+ const roster=a.locator('#roster button[data-cmd^="choose "]')
+ assert.equal(await a.locator('#roster [data-cmd=randomHero]').count(),1)
  assert.equal(await roster.count(),9)
  const identities=new Set()
  for(const k of [1,2,3,4,5,6,7,8,0]){
   await roster.nth(k).click()
   await a.locator('#roster button[aria-pressed=true][data-cmd="choose '+k+'"]').waitFor()
   assert.equal(await a.locator('#identity .ability').count(),5)
-  assert.deepEqual(await a.locator('#identity .spells em').allTextContents(),['Q','W','R'])
+  assert.equal(await a.locator('#identity .spells .ability').count(),3)
   identities.add(await a.locator('#identity .spells').innerText())
  }
  assert.equal(identities.size,9)
- await a.locator('#players').click()
+ await a.locator('#room-page-2').scrollIntoViewIfNeeded()
  await a.locator('#add').click()
- await a.locator('#rules').click()
+ await a.locator('.room-tab').first().click()
  await readyAll(browser)
 
  await world.evaluate(async()=>{

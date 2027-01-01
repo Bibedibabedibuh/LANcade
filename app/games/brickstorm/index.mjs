@@ -142,7 +142,7 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
         onStart?.(players.filter(p=>p.level===undefined).map(p=>p.id))
         previous=performance.now();carry=0
       }else return
-    }else if(m.type==='reset'&&!session){onAbort?.();match=null;choice=null;podium.stop();fast=false;trim()}
+    }else if(m.type==='reset'&&!session){onAbort?.();return returnToLobby()}
     else if(m.type==='fast'&&match.phase==='running'&&match.players.every(p=>p.level!==undefined||p.board.out)){
       fast=!fast
       carry%=40
@@ -197,7 +197,11 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     }
     broadcast(true)
   }
-  return {
+  function returnToLobby(){
+    match=null;choice=null;podium.stop();fast=false;trim()
+    broadcast(true)
+  }
+  return {returnToLobby,
     debugState:()=>match,
     presentationDone:podium.finished,leaderChanged:broadcast,
     watch(ws,user){

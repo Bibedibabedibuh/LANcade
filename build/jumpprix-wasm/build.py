@@ -16,7 +16,7 @@ gen=w/'gen'
 obj=w/'obj'
 obj.mkdir(parents=True,exist_ok=True)
 if not (gen/'funcs.h').is_file() or '--generate' in sys.argv:
-    rom=Path(os.getenv('LANCADE_SMW_ROM','C:/Temp/Super Mario World (USA).sfc')).resolve()
+    rom=Path(os.getenv('LANCADE_SMW_ROM',root/'Privatarchiv/Quellen/Super Mario World (USA).sfc')).resolve()
     if sha256(rom.read_bytes()).hexdigest()!='0838e531fe22c077528febe14cb3ff7c492f1f5fa8de354192bdff7137c27f5b':
         sys.exit('US cartridge mismatch')
     if (w/'cargo/bin/cargo.exe').is_file():

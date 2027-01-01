@@ -29,7 +29,7 @@ function capture(track){
 
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
-  if(!covers&&!process.env.LC_FT_TRACK&&!process.env.LC_FT_GL&&!process.env.LC_FT_CLASSIC&&!process.env.LC_FT_RETRO)await garage(browser,dir)
+  if(!covers&&!process.env.LC_FT_TRACK&&!process.env.LC_FT_GL&&!process.env.LC_FT_RETRO)await garage(browser,dir)
   const page=await browser.newPage({viewport:covers?{width:960,height:494}:{width:640,height:400}})
   page.on('pageerror',console.error)
   page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error(m.text().slice(0,1200))})
@@ -39,7 +39,7 @@ try{
     const file=new URL(route.request().url()).pathname
     if(file==='/')return route.fulfill({contentType:'text/html',body:'<body style="margin:0"><canvas id="race" style="width:640px;height:400px"></canvas>'})
     if(file==='/lancade-logo.webp')return route.fulfill({contentType:'image/webp',path:fileURLToPath(new URL('../../app/public/lancade-logo.webp',import.meta.url))})
-    if(!['/terrain.js','/alpine.js','/alpine-art.js','/alpine-land.js','/alpine-scenery.js','/alpine-village.js','/scene.js','/retro.js','/paint.js','/nitro.js','/island.js','/courses.js','/gpu.js','/webgl.js','/effects.js','/motion.js','/materials.js','/shading.js','/scenery.js'].includes(file))return route.abort()
+    if(!/^\/[a-z-]+\.js$/.test(file))return route.abort()
     return route.fulfill({contentType:'text/javascript',path:fileURLToPath(new URL('../../app/public/funtracks'+file,import.meta.url))})
   })
   await page.goto('http://localhost:38975/')
@@ -52,19 +52,17 @@ try{
     canvas.style.cssText='position:absolute;bottom:0;width:960px;height:600px'
     window.scene.changeView(1)
   })
-  const sets=process.env.LC_FT_RETRO==='1'?[0]:process.env.LC_FT_CLASSIC==='1'?[1]:[0,1]
   for(let track=0;track<8;track++){
     if(process.env.LC_FT_TRACK && track!==Number(process.env.LC_FT_TRACK))continue
     if(covers&&track!==2)continue
     const [players,...packets]=await capture(track)
-    for(const graphicsSet of sets){
-      await page.evaluate(([track,packets,graphicsSet,players,covers])=>{
-        window.lcPersonal.graphicsSet=graphicsSet
+    {
+      await page.evaluate(async([track,packets,players,covers])=>{
         delete document.querySelector('canvas').dataset.draws
-        for(const b of packets)window.scene.packet(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer,{round:1,players,track},covers?4:0)
-      },[track,packets,graphicsSet,players,covers])
+        for(const b of packets)await window.scene.packet(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer,{round:1,players,track},covers?4:0)
+      },[track,packets,players,covers])
       await page.waitForFunction(()=>+document.querySelector('canvas').dataset.draws>0)
-      const prefix=(process.env.LC_FT_GL==='1'?'gl-':'')+['retro-','ignition-'][graphicsSet]
+      const prefix=(process.env.LC_FT_GL==='1'?'gl-':'')+'retro-'
       const name=prefix+(covers?'cover':track)
       await page.screenshot({path:dir+name+'.jpg',quality:covers?95:92})
       console.log(name,await page.locator('canvas').evaluate(c=>[c.dataset.renderer,c.dataset.replaced,c.dataset.clusters,c.dataset.retextured]))

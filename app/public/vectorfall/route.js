@@ -5,18 +5,24 @@ import {motionShader} from './kinetic.js'
 import {atlasProfile} from './hardware.js'
 import {sectionVisibility} from './visibility.js'
 import {layerWriter,layerReader} from './layers.js'
+import {landscape} from './worlds.js'
 import {areaAt,architecture} from './districts.js'
 import {trim} from './trim.js'
 import {receivers} from './shadows.js'
-import {Panels,tile as tex} from './art.js'
-import {FORK_LOCK,FORK_MERGE,mix,clamp,smooth,sideGate,fall,travel,BLOCK} from './rules.js'
+import {Panels,natural,tile as tex} from './art.js'
+import {sectorKit,FORK_LOCK,FORK_MERGE,mix,clamp,smooth,sideGate,fall,travel,BLOCK} from './rules.js'
 import {inside,bridgeAt,landmarks,seam} from './scenery.js'
 export {inside}
 const {sin,cos,atan}=Math
 export const palettes=[
   ['#97a5b4','#a3acb0','#707e8d','#a83d32','#202435','#ffe2ad'],
   ['#9d5740','#af8263','#806668','#c74721','#241e2a','#ffcb77'],
-  ['#595e80','#77869d','#596886','#ea3027','#212941','#9bd7ed']
+  ['#595e80','#77869d','#596886','#ea3027','#212941','#9bd7ed'],
+  ['#78b6cf','#96c0d0','#647f98','#f76613','#172944','#ffe5ac'],
+  ['#125475','#82c4ca','#427193','#ffb42b','#0a2033','#a9fff5'],
+  ['#ce7956','#c7946e','#977963','#f35221','#342337','#74fffa'],
+  ['#131532','#a4acc9','#75799b','#6544c4','#14152b','#bfafff'],
+  ['#71958c','#a0a997','#526967','#efb937','#172932','#f4e3a9']
 ]
 // A slow phase drift separates open sweepers from short bends. Compute
 // heading and slope from the same functions, including their derivatives.
@@ -43,7 +49,7 @@ function localFrame(z){
   return f
 }
 const stone='#e3e7ed',paper='#ffffff'
-const decks=[tex.deck,tex.steelDeck,tex.ceramicDeck]
+const decks=[tex.deck,tex.steelDeck,tex.ceramicDeck,tex.ceramicDeck,tex.deck,tex.steelDeck,tex.ceramicDeck,tex.deck]
 const bounce=new T.Color('#30405a')
 const steam=new T.Color('#ffcb92'),dust=new T.Color('#98b2ca')
 const pose=new T.Object3D(),color=new T.Color()
@@ -194,8 +200,8 @@ function edgeTransform(z){
 }
 // Bake pools of light into the deck endpoints. Adjacent strips share their
 // light source across the join. Keep the CPU work out of the render loop.
-const ambient=[new T.Color('#e6eef7'),new T.Color('#dbc5ba'),new T.Color('#b6c8e3')]
-const spill=[new T.Color('#fff3d4'),new T.Color('#ffb067'),new T.Color('#ff6656')]
+const ambient=[new T.Color('#e6eef7'),new T.Color('#dbc5ba'),new T.Color('#b6c8e3'),...['#cee9ff','#99ddf8','#ffcca6','#b0ade8','#bedeca'].map(c=>new T.Color(c))]
+const spill=[new T.Color('#fff3d4'),new T.Color('#ffb067'),new T.Color('#ff6656'),...['#ffb960','#56faff','#7cecdf','#8a78ff','#fff3ae'].map(c=>new T.Color(c))]
 const cold=new T.Color('#bae2ff')
 function deckLight(colors,first,j,x,edge,sector,tunnel,bridge){
   const step=sector===0?6:sector===1?4:5
@@ -238,13 +244,35 @@ function createCompiler(){
   // Always clear receiver metadata on reused non-road quads.
   let anchor,ox,oy,dx,dz
   const world=([u,h,v])=>[ox+dx*u-dz*v,oy+h,-anchor-dz*u-dx*v]
-  function facade(z,a,b,c,d,color,tile,light,fade){
+  // A non-road quad has no shadow caster. Use that free stream for
+  // material, independent UVs and sway phase. All normals stay in the atlas.
+  const surfaceData=strips.mesh.geometry.attributes.vfCast
+  function nature(tile,z,u0=0,u1=1,v0=0,v1=1){
+    if(!(tile>=natural.ice))return
+    const id=natural.ice-1-tile,k=(strips.count-1)*4
+    surfaceData.setXYZW(k,u0,v0,z,id)
+    surfaceData.setXYZW(k+1,u1,v0,z,id)
+    surfaceData.setXYZW(k+2,u1,v1,z,id)
+    surfaceData.setXYZW(k+3,u0,v1,z,id)
+  }
+  function facade(z,a,b,c,d,color,tile,light,fade,v0,v1){
     if(anchor!==z){
       const f=localFrame(z)
       anchor=z;ox=f.x;oy=f.y;dx=f.ca;dz=f.sa
     }
     strips.quad(world(a),world(b),world(c),world(d),color,tile,light,fade)
     mark(z,0,0,0,0,0,0,0)
+    nature(tile,z,0,1,v0,v1)
+  }
+  let rockZ
+  const endpoint=(z,[x,h])=>{
+    const f=localFrame(z)
+    return [f.x+f.ca*x,f.y+h,-z-f.sa*x]
+  }
+  function wall(a,b,c,d,color,tile=0,light=1,fade=1,u0,u1,v0,v1){
+    strips.quad(endpoint(rockZ-4,a),endpoint(rockZ+4,b),endpoint(rockZ+4,c),endpoint(rockZ-4,d),color,tile,light,fade)
+    mark(rockZ,0,0,0,0,0,0,0)
+    nature(tile,rockZ,u0,u1,v0,v1)
   }
   // Share the panel batch and its atlas. Store signed half-widths in
   // otherwise unused receiver data, so camera motion needs no CPU rebuild.
@@ -253,6 +281,7 @@ function createCompiler(){
     const a=[u,h+lo,v],b=[u,h+hi,v]
     strips.quad(a,a,b,b,color,tile,light,fade)
     mark(z,0,0,0,0,0,0,0)
+    nature(tile,z)
     const floor=strips.mesh.geometry.attributes.vfFloor,i=(strips.count-1)*4
     floor.setXYZW(i,-base/2-slant,0,0,-1)
     floor.setXYZW(i+1,base/2-slant,0,0,-1)
@@ -265,10 +294,17 @@ function createCompiler(){
     const base=detail===null,impostor=detail<0?card:null
     batch.mesh.count=0;strips.count=0;fixtures.length=0;writer.begin()
     for(let j=start/8;j<start/8+8;j++){
-      const z=j*8+4,b=path.band(z),edge=b.n*2,a=mix(954,j),sector=b.sector
+      const z=j*8+4,b=path.band(z),edge=b.n*2,a=mix(954,j),sector=b.sector,kit=sectorKit(sector)
       const standardWidth=path.width?.(z)??edge
       const near=detail>0,tunnel=!b.fork&&inside(z),bridge=bridgeAt(j),area=areaAt(j)
       if(!base){
+        if(sector>=3){
+          rockZ=z
+          const bound=at=>(path.width?.(at)??edge)+path.gap(at)
+          landscape(put,facade,wall,z,j,bound(z-4),bound(z+4),sector,detail,lightweight,b.fork,tunnel,card)
+          writer.endCell(j-start/8)
+          continue
+        }
         const width=standardWidth
         if(!b.fork)architecture(put,facade,z,j,width,sector,area,detail,lightweight)
         const band=width===edge?b:{...b,n:width/2}
@@ -280,7 +316,7 @@ function createCompiler(){
       const from=edgeTransform(z-4),to=edgeTransform(z+4)
       const [,concrete,metal,signal,carbon,glow]=palettes[sector]
       const hole=path.gates.find(g=>fall(g.k)&&(g.start!=null?z>g.start&&z<g.end:Math.floor(g.d/8)===j))
-      const gantry=(j===6||j>12&&(j+sector*5)%27===6)&&!tunnel&&!bridge&&!b.fork&&
+      const gantry=sector<3&&(j===6||j>12&&(j+sector*5)%27===6)&&!tunnel&&!bridge&&!b.fork&&
         !(sector===2&&[11,12,13,14,15,16,20,21,22].includes(j%32))
       const hall=sector===1&&!b.fork&&(area===0||area===6)
       const open=bridge||b.fork
@@ -339,7 +375,7 @@ function createCompiler(){
               const x=s*edge
               strip(x,0,x+s*.47,-.37,concrete,trim.cap,.78)
               strip(x+s*.47,-.37,x+s*.47,-.98,metal,trim.duct,.61)
-              strip(x+s*.47,-.98,x-s*.6,-1.37,carbon,trim.rail+sector,.72)
+              strip(x+s*.47,-.98,x-s*.6,-1.37,carbon,trim.rail+kit,.72)
               if(open){
                 strip(x-s*.6,-1.37,x-s*.6,-2.31,metal,trim.drain)
                 strip(x-s*.6,-2.31,x-s*1.17,-2.31,concrete,trim.cap)
@@ -360,12 +396,12 @@ function createCompiler(){
             }
           }
         }else{
-          shaftShell(put,strip,z,mid,edge,hole,sector,metal,carbon,lightweight)
+          shaftShell(put,strip,z,mid,edge,hole,kit,metal,carbon,lightweight)
         }
         const separate=Math.abs(mid)>width+1.6
         if(separate){
-          if(sign<0)gallery(strip,put,z,mid,j,sector,lightweight)
-          else outerRing(strip,put,z,mid,j,sector,lightweight)
+          if(sign<0)gallery(strip,put,z,mid,j,kit,lightweight)
+          else outerRing(strip,put,z,mid,j,kit,lightweight)
         }
         for(const s of [-1,1]){
           if(mid&&sign!==s&&Math.abs(mid)<width+1.6)continue
@@ -378,7 +414,7 @@ function createCompiler(){
           if(separate){
             if(!hole){
               const h=sign<0?1.12:.72
-              strip(x,0,x+s*.54,h-.16,paper,trim.rail+sector,.85)
+              strip(x,0,x+s*.54,h-.16,paper,trim.rail+kit,.85)
               strip(x+s*.54,h-.16,x+s*.7,h,branch,trim.light)
               strip(x+s*.7,h,x+s*1.04,h,metal,trim.cap)
             }
@@ -406,7 +442,7 @@ function createCompiler(){
               const first=batch.mesh.count
               batch.put(z,r+s*.95,.1,.79,1.8,2.52,carbon,tex.vents)
               batch.put(z,r+s*.91,.96,.96,.17,2.73,concrete,tex.metal)
-              if(j%8===0)batch.put(z-1.34,r+s*.96,.14,.74,.98,.15,paper,tex.station+sector)
+              if(j%8===0)batch.put(z-1.34,r+s*.96,.14,.74,.98,.15,paper,tex.station+kit)
               writer.tier(first,0)
             }
           }
@@ -415,7 +451,7 @@ function createCompiler(){
           const outer=s*yaw(z+4)<s*yaw(z-4)
           strip(x,0,x+s*.21,.19,metal,trim.cap,.75)
           strip(x+s*.21,.19,x+s*.32,.4,carbon,trim.duct,.71)
-          strip(x+s*.32,.4,x+s*.69,1.01,paper,j<3&&j>=0?tex.check:trim.rail+sector,tunnel?.64:1,.71)
+          strip(x+s*.32,.4,x+s*.69,1.01,paper,j<3&&j>=0?tex.check:trim.rail+kit,tunnel?.64:1,.71)
           strip(x+s*.69,1.01,x+s*.82,1.14,outer||bridge?seam[sector]:metal,trim.light,.84)
           strip(x+s*.82,1.14,x+s*1.25,1.22,j%5?concrete:signal,trim.cap)
           if(open||tunnel)strip(x+s*.81,1.16,x+s*.85,1.25,j%6?seam[sector]:carbon,trim.light)
@@ -423,21 +459,21 @@ function createCompiler(){
             // Distinct tunnel cross-sections share a 6.1 m minimum shoulder.
             // These wall panels use the longitudinal strips' exact end points.
             const lip=x+s*.82
-            if(sector===0){
+            if(kit===0){
               strip(lip,1.14,x+s*1.72,2.1,metal,trim.drain,.7)
               // Leave the middle of the gallery open to the skyline.
               strip(x+s*1.72,2.1,x+s*1.72,2.48,paper,tex.glass,.78,.62)
               strip(x+s*1.72,5.63,x+s*1.25,6.12,paper,trim.cap,.62)
-              strip(x+s*1.72,5.24,x+s*1.72,5.63,seam[0],trim.light)
+              strip(x+s*1.72,5.24,x+s*1.72,5.63,seam[sector],trim.light)
               strip(x+s*1.25,6.12,x-s*.9,7.6,metal,tex.grate)
-            }else if(sector===1){
+            }else if(kit===1){
               strip(lip,1.14,x+s*2.17,6.12,paper,j%4?tex.jacket:tex.furnace,.8,.67)
-              strip(x+s*1.91,5.34,x+s*1.97,5.58,seam[1],trim.light)
+              strip(x+s*1.91,5.34,x+s*1.97,5.58,seam[sector],trim.light)
               strip(x+s*2.17,6.12,x-s*.9,7.6,metal,trim.duct,.6)
             }else{
               strip(lip,1.14,x+s*1.8,3.55,paper,tex.reactor,.53)
               strip(x+s*1.8,3.55,x+s*1.52,5.28,paper,tex.grate,.91)
-              strip(x+s*1.52,5.28,x+s*1.39,5.55,seam[2],trim.light,.84)
+              strip(x+s*1.52,5.28,x+s*1.39,5.55,seam[sector],trim.light,.84)
               strip(x+s*1.39,5.55,x+s*.58,6.86,metal,trim.duct,.76)
               strip(x+s*.58,6.86,x-s*.9,7.6,paper,tex.bulkhead,.53)
             }
@@ -452,7 +488,7 @@ function createCompiler(){
               writer.tier(batch.mesh.count-1,1)
               put(z,mid+x+s*1.16,1.87,.6,.21,.53,j%8?glow:signal)
             }
-            if(j>4&&(j+sector*2)%13===2&&!open&&s===(a%2?1:-1)&&!gate){
+            if(sector<3&&j>4&&(j+sector*2)%13===2&&!open&&s===(a%2?1:-1)&&!gate){
               put(z,x+s*2.85,2.4,4.35,2.25,.39,carbon,0,0,false,0,'Billboard')
               put(z-.24,x+s*2.85,2.4,4.21,1.97,.13,paper,tex.kest+(a+sector)%4)
             }
@@ -468,12 +504,12 @@ function createCompiler(){
         }
         if(tunnel){
           strip(-edge+.87,7.6,edge-.87,7.6,'#424b62',tex.bulkhead,.42)
-          if(sector===0){
-            for(const s of [-1,1])strip(s*edge*.46,7.51,s*(edge*.46+.41),7.51,seam[0],trim.light)
-          }else if(sector===1&&j%3===0)put(z-3.5,mid,7.21,edge*1.31,.24,1.2,seam[1])
-          else if(sector===2&&j%2===0){
-            put(z,mid,7.14,edge*1.8,.22,.52,seam[2])
-            for(const s of [-1,1])put(z,mid+s*(edge-.29),6.24,.27,2.54,.52,seam[2],0,s*.74)
+          if(kit===0){
+            for(const s of [-1,1])strip(s*edge*.46,7.51,s*(edge*.46+.41),7.51,seam[sector],trim.light)
+          }else if(kit===1&&j%3===0)put(z-3.5,mid,7.21,edge*1.31,.24,1.2,seam[sector])
+          else if(kit===2&&j%2===0){
+            put(z,mid,7.14,edge*1.8,.22,.52,seam[sector])
+            for(const s of [-1,1])put(z,mid+s*(edge-.29),6.24,.27,2.54,.52,seam[sector],0,s*.74)
           }
           put(z,mid,7.47,edge*2,.48,.43,carbon)
         }
@@ -496,14 +532,14 @@ function createCompiler(){
             strip(x,13.4,x,14.45,metal,trim.drain)
           }
         }
-        if(gantry){
+        if(gantry||j===6&&sector>=3){
           for(const s of [-1,1]){
-            put(z,s*(edge+1.23),3.7,1.25,9.3,1.25,signal,tex.metal,0,false,0,'Pylon')
+            put(z,s*(edge+1.23),3.7,1.25,9.3,1.25,sector>=3?metal:signal,tex.metal,0,false,0,'Pylon')
             put(z,s*(edge+1.2),2.1,1.54,3.2,1.64,paper,tex.stripe)
           }
           put(z,0,8.04,edge*2+4,1.56,1.98,signal,0,0,false,0,'Gantry')
           put(z-1.08,0,7.91,8.15,2.44,.42,paper,tex.kest+(a+sector)%4)
-          for(const x of [-4.94,4.94])put(z-1.09,x,7.82,1.42,1.67,.43,paper,tex.station+sector)
+          for(const x of [-4.94,4.94])put(z-1.09,x,7.82,1.42,1.67,.43,paper,tex.station+kit)
           if(j===6)put(z-1,0,6.12,4.6,1.03,1.3,carbon,0,0,false,0,'Start')
         }
         if(!hole&&!broken&&j%4===0){

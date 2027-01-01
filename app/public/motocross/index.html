@@ -36,14 +36,18 @@
           <label for="trackDesign" class="lc-heading">Streckendesign</label>
           <select id="trackDesign"></select>
           <canvas id="landscape" width="720" height="192" aria-hidden="true"></canvas>
+          <label for="pursuit" class="lc-heading">Naturgewalt</label>
+          <select id="pursuit">
+            <option value="off">Aus</option>
+            <option value="normal" selected>Normal</option>
+            <option value="extreme">Extrem</option>
+          </select>
           <small>15 Schanzen · 1.260 m · Bis zu 12 Fahrer</small>
         </div>
         <ol>
-          <li>Landest du nach dem Drehen gerade, bekommst du 1,5 Sekunden Turbo. Lass vor dem Aufsetzen los.</li>
           <li>↻ Zu schnell gedreht? Lass früher los. In der Statistik findest du deinen häufigsten Fehler und die Schanze dazu.</li>
-          <li>Salto 100 ★ · Doppel 250 ★ · Richtungswechsel 300 ★ · Dreifach 450 ★ · Wheelie 25 ★ pro Sekunde.</li>
-          <li>Im Freestyle zählt ☆ erst nach dem Absetzen oder Landen. Beim Zeitablauf zählt ein Wheelie am Boden. Bei Sturz oder Rundenwechsel in der Luft verfällt nur ☆.</li>
-          <li>Perfekt +50 ★, haarscharf +75 ★. Fünf Tricksprünge in Folge verdoppeln die Sprungpunkte.</li>
+          <li data-freestyle>Im Freestyle zählt ☆ erst nach dem Absetzen oder Landen. Beim Zeitablauf zählt ein Wheelie am Boden. Bei Sturz oder Rundenwechsel in der Luft verfällt nur ☆.</li>
+          <li data-freestyle>Perfekt +50 ★, haarscharf +75 ★. Fünf Tricksprünge in Folge verdoppeln die Sprungpunkte.</li>
           <li>Tricks, knappe Hindernisse und Windschatten laden Nitro. Ein Schub kostet 30 und trägt dich weiter.</li>
           <li>Pass auf brüchigen Boden auf. Gegen rollende Hindernisse helfen Wheelies oder Nitro.</li>
           <li>Im Wasser hilft ein Wheelie. Mit Nitro überspringst du die Doppelschanze. Drossle vor dem Felstunnel das Tempo. Lande zwischen den grünen Fahnen für 20 Nitro.</li>
@@ -58,10 +62,24 @@
   <main id="play" hidden>
     <canvas id="race" aria-label="Mini Motocross"></canvas>
     <div id="hud">
-      <button id="liveRanks" aria-controls="board" aria-expanded="false"><span>Platz</span><strong id="position"></strong></button>
-      <div><span id="clockLabel">Fahrzeit</span><strong id="time"></strong></div>
-      <div id="trickScore"><span>Trickpunkte</span><strong id="points"></strong><small id="pending" hidden></small></div>
-      <div><span>Combo</span><strong id="total"></strong></div>
+      <button id="liveRanks" aria-controls="board" aria-expanded="false">
+        <span class="caption">Platz</span><strong id="position"></strong><b id="fieldSize"></b><i class="checks" aria-hidden="true"></i>
+      </button>
+      <div id="progress"><div id="distance"></div><div id="dots"></div><i id="front" hidden></i><i class="checks"></i></div>
+      <div id="scores">
+        <span class="caption" id="clockLabel">Fahrzeit</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+          <circle cx="12" cy="14" r="8.5"/><path d="M9 2h6m-3 3V2m0 13 3-6m3-2 2-2"/>
+        </svg>
+        <strong id="time"></strong>
+        <div id="trickScore"><span class="caption">Trickpunkte</span><strong id="points"></strong><b aria-hidden="true">★</b><small id="pending" hidden></small></div>
+        <span class="caption">Combo</span><strong id="total"></strong>
+      </div>
+    </div>
+    <div id="nearby" hidden translate="no"></div>
+    <div id="danger" hidden translate="no"><b></b><span></span></div>
+    <div id="swept" hidden role="status" translate="no"><strong>Game Over</strong><span></span></div>
+    <div id="telemetry">
       <div id="speed"><strong></strong><span>km/h</span>
         <span id="brakeCue" hidden role="status">
           <svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
@@ -72,12 +90,11 @@
           <b id="brakeAction"></b>
         </span>
       </div>
-      <div id="progress"><div id="distance"></div><div id="dots"></div></div>
-    </div>
-    <div id="telemetry">
-      <div><b>NITRO</b><strong id="fuel"></strong><kbd id="boostKey"></kbd></div>
-      <div id="tank"><i></i></div>
-      <small id="charging"></small>
+      <div id="nitro">
+        <div><b>NITRO</b><strong id="fuel"></strong><kbd id="boostKey"></kbd></div>
+        <div id="tank"><i></i></div>
+        <small id="charging"></small>
+      </div>
     </div>
     <div id="courseInfo"><b id="format"></b><span id="warning"></span><small id="recoveryTip" hidden></small></div>
     <div id="remaining" hidden></div>

@@ -23,7 +23,7 @@ function pose(value,t,motion,y=.74){
   powerCell((...a)=>parts.push(a),lights,value,4,0,y,0,t,motion)
   return parts
 }
-test('Ring sweeps stay below the duck cue. Value and plus remain upright',()=>{
+test('Cartridge terminals clear the shutter. Charge bands and bolt remain upright',()=>{
   for(const value of [2,5,10]){
     const charge=charges[value],geos=charge.parts.map((_,i)=>cellSurface(charge,i,3).pos)
     assert.deepEqual(pose(value,0,false),pose(value,120,false))

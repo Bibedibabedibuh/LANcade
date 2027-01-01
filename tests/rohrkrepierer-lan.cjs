@@ -5,7 +5,8 @@ const assert=require('node:assert/strict')
 const WebSocket=require('../app/node_modules/ws')
 const readyPlayers=require('./ready-players.cjs')
 const pair=process.argv.includes('--pair')
-const binary=process.argv.slice(2).find(arg=>arg!=='--pair')
+const turns=process.argv.includes('--turns')
+const binary=process.argv.slice(2).find(arg=>!arg.startsWith('--'))
 const exe=binary&&path.resolve(binary)
 const game='rohrkrepierer'
 // Use a monotonic clock for durations. Never record URLs, cookies or player IDs.
@@ -142,7 +143,40 @@ async function run(){
   phase='guests'
   const guests=await Promise.all(Array.from({length:11},(_,i)=>join(url.replace('127.0.0.1','localhost'),i+1)))
   const all=[h,...guests]
+  if(turns){
+    h.send({type:'settings',combat:1,turnPreset:2,turnTime:0})
+    await until(()=>all.every(c=>c.latest.settings.combat===1))
+    guests[0].send({type:'settings',turnShots:2})
+  }
   await start(all)
+  if(turns){
+    phase='turns'
+    await until(()=>all.every(c=>c.latest.turn?.stage==='aim'))
+    const u=h.latest.turn
+    assert.equal(u.remaining,600);assert.equal(u.shots,1)
+    const owner=all.find(c=>c.welcome.id===h.latest.players[u.slot].id)
+    const wrong=all.find(c=>c!==owner)
+    const m={type:'input',turn:u.id,round:1,dir:0,angle:50,power:25,adjust:true,weapon:0,tick:h.latest.tick}
+    wrong.send({...m,seq:1,action:'pass'})
+    wrong.send({...m,seq:2,action:'down'})
+    wrong.send({...m,seq:3,action:'up'})
+    owner.send({...m,seq:1,action:'down'})
+    owner.send({...m,seq:2,action:'up'})
+    await until(()=>all.every(c=>c.latest.turn.stage==='resolve'))
+    const index=owner===h?2:all.indexOf(owner),lost=all[index]
+    lost.sock.close()
+    await until(()=>h.latest.players.some(p=>!p.online))
+    all[index]=lost.reconnect()
+    await until(()=>all[index].latest?.players.every(p=>p.online))
+    await until(()=>all.every(c=>c.latest.turn.id===u.id+1&&c.latest.turn.stage==='aim'))
+    for(const c of all){
+      assert.equal(c.latest.turn.slot,u.order[1])
+      assert.equal(c.latest.players.reduce((n,p)=>n+p.shots,0),1)
+      assert.deepEqual(c.columns,h.columns)
+    }
+    console.log('OK · Turn order, 12 clients, out-of-turn rejection and reconnect')
+    return
+  }
   phase='shots'
   for(const [i,c] of all.entries()){
     const m={type:'input',dir:0,round:1,angle:i%2?128:52,weapon:i%3,adjust:true,power:i===0?12:68,tick:c.latest.tick}

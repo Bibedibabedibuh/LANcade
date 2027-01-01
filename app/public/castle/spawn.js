@@ -17,16 +17,16 @@ const wisps=[]
 function wisp(index){
  if(wisps[index])return wisps[index]
  const tile=document.createElement('canvas')
- tile.width=30;tile.height=20
+ tile.width=60;tile.height=40
  const c=tile.getContext('2d')
  const colors=['#34387044','#5066a972','#709adaaf','#a3cbecc0','#d3f5ffe0']
- for(let y=0;y<20;y++)for(let x=0;x<30;x++){
+ for(let y=0;y<20;y+=.5)for(let x=0;x<30;x+=.5){
   const u=x-15,v=(y-10)*1.45
   const shape=Math.min(Math.hypot(u,v+2),Math.hypot(u-7,v)-.4,Math.hypot(u+6,v-3))
   const d=9-shape+Math.sin(x*.77+y*.56+index)*1.2+Math.cos(y+2*index)
   if(d<0)continue
   c.fillStyle=colors[Math.max(0,Math.min(4,Math.floor((d-v*.36)/2.3)))]
-  c.fillRect(x,y,1,1)
+  c.fillRect(x*2,y*2,1,1)
  }
  return wisps[index]=tile
 }

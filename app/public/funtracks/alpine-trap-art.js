@@ -1,7 +1,7 @@
 import {trailEdge,meshBase} from './alpine.js'
 import {trapMesh,rottenSpan,boards,deck,crossings,bogSlot,trapCount,bog,bogCenter,bogDepth,fractures,supportSlot} from './alpine-traps.js'
 
-export function trapArt({start,finish,vertex,tri,quad,page,planks,wood,gravel,snow,frost,rand}){
+export function trapArt({start,finish,vertex,tri,quad,page,planks,wood,gravel,snow,frost,rand,baked}){
   const end=i=>finish(trapMesh-meshBase+i,true)
   const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
   const ends=[rottenSpan,rottenSpan+1].map(i=>[trailEdge(i,-1),trailEdge(i,1)])
@@ -73,6 +73,9 @@ export function trapArt({start,finish,vertex,tri,quad,page,planks,wood,gravel,sn
     const ridge=y+4*Math.sin(x*.044+y*.19)+2*Math.sin(x*.09)
     return [0x734127,(ridge%23<4?-28:ridge%23<7?21:0)+rand()*22]
   })
+  // The procedural bark used one random sample per texel before the logs.
+  // Keep the existing scenery sequence even when loading that layer directly.
+  if(baked)for(let i=0;i<65536;i++)rand()
   for(const [i,event] of crossings.entries()){
     start()
     if(event.snow){

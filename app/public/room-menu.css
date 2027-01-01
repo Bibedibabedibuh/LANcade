@@ -260,7 +260,6 @@ body.lc-pre[data-ui=tauziehen] #setup .panel.room-menu>.room-choice{grid-column:
 body.lc-pre[data-ui=brickstorm] #menu:has(.room-split){display:block}
 body.lc-pre[data-ui=brickstorm] #menu #setup .room-choice header{display:flex;flex-wrap:wrap}
 body.lc-pre[data-ui=brickstorm] #menu #setup .room-choice header>div{flex-wrap:wrap}
-body.lc-pre[data-ui=brickstorm] #menu #setup #settingTips{position:static}
 body.lc-pre[data-ui=brickstorm] #menu #setup .room-lobby #room{padding:0;border:0}
 body.lc-pre[data-ui=brickstorm] #menu>footer[hidden]{display:none}
 body.lc-pre[data-ui=motocross] #setup #room-page-1 ol{margin:0;padding-left:22px}
@@ -547,6 +546,9 @@ body.lc-ui.lc-pre[data-ui] .room-help-section{
   display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;padding-bottom:14px;
   font:500 15px/1.45 var(--lc-body);color:#cddbf1
 }
+#room-page-help #modeDetails dd:has(>[hidden]){display:none!important}
+#room-page-help #modeDetails dd>span{display:block}
+#room-page-help #modeDetails dd>span:first-child{color:var(--lc-mint);font-weight:700}
 .room-help-links:not(:has(>button,>:not([hidden],:empty))),
 .room-help-repeated,
 .room-help-more:not(:has(>.room-help-section>:not([hidden],:empty,.room-help-repeated))){display:none!important}
@@ -1223,3 +1225,99 @@ body.lc-pre[data-ui=rohrkrepierer] .room-lobby #lineup:empty{display:none!import
   body.lc-pre[data-ui=castle] #setup.room-menu #settings .grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;max-height:none}
   body.lc-pre[data-ui=castle] #setup #settings .grid #enlarge{grid-column:1;grid-row:auto;order:1;height:180px;width:100%}
 }
+/* Help is shared by every lobby. Scope above the per-game menu styles. */
+body.lc-pre[data-ui] #room-page-help .room-help{
+  --help-text:#e1ebff;
+  color:var(--help-text);font:500 16px/1.45 var(--lc-body);text-align:left;
+  min-width:0;overflow-wrap:anywhere
+}
+body.lc-pre[data-ui] #room-page-help .room-quick-guide .room-help-heading{
+  color:var(--lc-mint)!important;font:750 20px/1.15 var(--lc-display)!important
+}
+body.lc-pre[data-ui] #room-page-help :is(.room-quick-guide p,.room-help-section,.room-help-section>p,.room-help-section>ol,.room-scoring p,.room-help-section>dl,.room-tips li){
+  font:500 16px/1.45 var(--lc-body)!important;color:var(--help-text)!important;text-align:left
+}
+body.lc-pre[data-ui] #room-page-help :is(.room-help-more,.room-other-modes,.room-chapter)>summary{
+  display:flex;align-items:center;justify-content:space-between;list-style:none;
+  color:var(--help-text);font:700 16px/1.35 var(--lc-body);padding:12px 2px;cursor:pointer;
+  background:none;border:0;box-shadow:none;margin:0
+}
+body.lc-pre[data-ui] #room-page-help :is(.room-help-more,.room-other-modes,.room-chapter)>summary::after{
+  content:"";width:8px;height:8px;border:solid var(--lc-mint);border-width:0 2px 2px 0;
+  transform:rotate(45deg);margin:0 8px 4px;flex-shrink:0
+}
+body.lc-pre[data-ui] #room-page-help :is(.room-help-more,.room-other-modes,.room-chapter)[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+body.lc-pre[data-ui] #room-page-help :is(.room-help-more,.room-other-modes,.room-chapter):is([open],:hover)>summary{color:var(--lc-mint)}
+body.lc-pre[data-ui] #room-page-help .room-other-modes{padding:0;margin:0;background:none;border:0}
+body.lc-pre[data-ui] #room-page-help .room-tips{margin:0;padding:0 0 0 1.25em;list-style:disc}
+body.lc-pre[data-ui] #room-page-help .room-tips li{display:list-item;padding:0;margin:0 0 7px;background:none;border:0}
+body.lc-pre[data-ui] #room-page-help :is(.room-tips li::marker,.room-subtitle,.room-scoring strong,.room-option-help dt){color:var(--lc-mint)}
+body.lc-pre[data-ui] #room-page-help .room-subtitle{margin:8px 0 0;font:750 18px/1.2 var(--lc-display)}
+body.lc-pre[data-ui] #room-page-help .room-scoring p{margin:4px 0}
+body.lc-pre[data-ui] #room-page-help .room-help-links:has(>:not([hidden],:empty)){display:grid;gap:8px;margin-bottom:12px}
+body.lc-pre[data-ui] #room-page-help #guideItems caption{display:none}
+body.lc-pre[data-ui] #room-page-help :is(.room-option-help dt,.room-subtitle,#vfPowers h4){color:var(--lc-mint);font-weight:750}
+body.lc-pre[data-ui] #room-page-help .room-tips li::marker{color:var(--lc-mint)}
+body.lc-pre[data-ui] #room-page-help #vfPowers h4{margin:8px 0}
+body.lc-pre[data-ui] #room-page-help [data-topic=mode] #guide h3{display:none}
+body.lc-pre[data-ui] #room-page-help :is(.room-reference,.room-scoring){display:grid;gap:5px;min-width:0}
+body.lc-pre[data-ui] #room-page-help .room-score-text{overflow-wrap:anywhere;font:500 16px/1.45 var(--lc-body);color:var(--help-text)}
+body.lc-pre[data-ui] #room-page-help .room-reference .room-subtitle{border-bottom:var(--room-line);padding-bottom:5px}
+body.lc-pre[data-ui] #room-page-help .room-other-modes{min-width:0}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is(#items,#legend,#tiles){
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:8px
+}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is(#items,#legend,#tiles)>*{
+  display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:10px;height:auto;
+  padding:10px;margin:0;color:#e1ebff;background:#101a30;border:1px solid #344561;border-radius:10px;
+  font:500 16px/1.4 var(--lc-body);text-align:left;white-space:normal
+}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is(#items,#legend,#tiles) :is(b,strong){display:block;font:750 17px/1.35 var(--lc-body);color:var(--lc-mint)}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is(#items,#legend,#tiles) small{display:block;color:#e1ebff;font:500 16px/1.4 var(--lc-body)}
+body.lc-pre[data-ui] #room-page-help .room-chapter #legend .pickup>img{grid-area:1/1/3/2;max-width:100%}
+body.lc-pre[data-ui] #room-page-help .room-chapter #legend .pickup>:is(small,strong){grid-column:2}
+body.lc-pre[data-ui] #room-page-help .room-chapter #legend .pickup{row-gap:2px}
+body.lc-pre[data-ui] #room-page-help .room-chapter #items .off{opacity:.6}
+body.lc-pre[data-ui] #room-page-help #vfPowers dl{display:grid;grid-template-columns:1fr;margin:0}
+body.lc-pre[data-ui] #room-page-help #vfPowers :is(dt,dd){margin:0;padding:8px 12px;background:#101a30}
+body.lc-pre[data-ui] #room-page-help #vfPowers dt{margin-top:8px;color:var(--lc-mint);border-radius:10px 10px 0 0}
+body.lc-pre[data-ui] #room-page-help #vfPowers dd{border-radius:0 0 10px 10px;padding-top:0}
+body.lc-pre[data-ui] #room-page-help :is(.room-catalog,#powerHelp>div,#eventHelp>div){display:grid;gap:8px}
+body.lc-pre[data-ui] #room-page-help :is(.room-catalog,#powerHelp>div,#eventHelp>div)>:not([hidden]){
+  display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:4px 10px;
+  padding:10px;background:#101a30;border:1px solid #344561;border-radius:10px;font:500 16px/1.4 var(--lc-body)
+}
+body.lc-pre[data-ui] #room-page-help #eventHelp>div>span{grid-template-columns:1fr}
+body.lc-pre[data-ui] #room-page-help :is(.room-catalog,#powerHelp) canvas{grid-area:1/1/3/2;width:40px;height:40px;image-rendering:pixelated}
+body.lc-pre[data-ui] #room-page-help :is(.room-catalog,#eventHelp) strong{color:var(--lc-mint)}
+
+/* One compact index of rules, live illustrations and option groups. */
+body.lc-pre[data-ui] #room-page-help .room-chapter{
+  display:block;min-width:0;max-width:100%;margin:0;padding:0 12px;border:1px solid #344561;
+  border-radius:9px;background:#101a30;color:var(--help-text);overflow-wrap:anywhere
+}
+body.lc-pre[data-ui] #room-page-help .room-chapter[hidden],
+body.lc-pre[data-ui] #room-page-help .room-chapter:not(:has(>:not(summary,[hidden],.room-help-repeated,:empty))){display:none!important}
+body.lc-pre[data-ui] #room-page-help .room-chapter[open]{padding-bottom:10px}
+body.lc-pre[data-ui] #room-page-help .room-chapter>summary{padding:10px 0;font-size:15px}
+body.lc-pre[data-ui] #room-page-help .room-chapter summary:focus-visible{outline:2px solid var(--lc-mint);outline-offset:-2px}
+body.lc-pre[data-ui] #room-page-help .room-chapter p{margin:0 0 8px;line-height:1.4}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is(b,strong){color:var(--lc-mint)}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is(#items,#legend,#tiles){max-height:none;overflow:visible}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is(#items,#legend,#tiles)>*{border:0;border-top:var(--room-line);border-radius:0;padding:8px 0}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is(#tiles canvas,#legend img,#items i,[data-pickup] canvas,#arsenal canvas){width:38px;height:38px;object-fit:contain;image-rendering:pixelated}
+body.lc-pre[data-ui] #room-page-help .room-chapter :is([data-pickup],#arsenal p){display:grid;grid-template-columns:42px minmax(0,1fr);gap:4px 8px}
+body.lc-pre[data-ui] #room-page-help .room-chapter #arsenal canvas{grid-row:span 2}
+body.lc-pre[data-ui] #room-page-help .room-chapter #arsenal br{display:none}
+body.lc-pre[data-ui] #room-page-help #diagnostics{overflow-x:auto}
+body.lc-pre[data-ui] #room-page-help .room-reference{gap:8px}
+
+/* Only live catalogue entries are relevant to the selected round. */
+body.lc-pre[data-ui] #room-page-help :is(#guideItems tr[data-active=false],#items .off,#goals .title-value){display:none!important}
+body.lc-pre[data-ui] #room-page-help .room-mode-pair .room-help-heading{margin:6px 0}
+body.lc-pre[data-ui] #room-page-help .room-mode-pair .room-mode-row[aria-current]{padding:6px 10px}
+body.lc-pre[data-ui] #room-page-help .room-mode-pair .room-other-modes>summary{padding-block:7px}
+body.lc-pre[data-ui] #room-page-help :is(#goals,#titleList)>p{border-top:var(--room-line);padding:6px 0;margin:0}
+body.lc-pre[data-ui] #room-page-help .room-chapter .room-option-help{margin:4px 0 0}
+body.lc-pre[data-ui] #room-page-help .room-chapter .room-option-help dd[hidden],
+body.lc-pre[data-ui] #room-page-help .room-chapter .room-option-help dt[hidden]{display:none!important}

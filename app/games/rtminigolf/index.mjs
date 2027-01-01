@@ -147,7 +147,7 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
       return changed()
     }
     if(!running()){
-      if(owner&&!session&&msg.type==='lobby'&&msg.round===round){podium.stop();m=null;return changed()}
+      if(owner&&!session&&msg.type==='lobby'&&msg.round===round){return returnToLobby()}
       return podium.handle(msg,owner,!!player(p.id)&&!player(p.id).dnf)
     }
     const ball=player(p.id)
@@ -233,7 +233,10 @@ export function createGame({host,session=false,beforePractice,onChange,beforeSta
     viewers.clear();deferred.clear()
     people.clear()
   }
-  return {
+  function returnToLobby(){
+    podium.stop();m=null;changed()
+  }
+  return {returnToLobby,
     debugState:()=>m,
     connect,watch,close,status,updateUser,leave,presentationDone:podium.finished}
 }

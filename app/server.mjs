@@ -17,7 +17,6 @@ import { Brawl } from './brawl.mjs';
 import { gameRatings } from './game-ratings.mjs';
 import { createViewBroadcast } from './view-broadcast.mjs';
 import { television } from './tv.mjs';
-import { library as vectorMusic } from './games/vectorfall/music.mjs';
 import { createGame as chaosconquer } from './games/chaosconquer/index.mjs';
 import { createGame as kronenkrawall } from './games/kronenkrawall/index.mjs';
 import { createGame as vectorfall } from './games/vectorfall/index.mjs';
@@ -46,6 +45,7 @@ import { createGame as bugbusters } from './games/bugbusters/index.mjs';
 import { createGame as brickstorm } from './games/brickstorm/index.mjs';
 import { createGame as castle } from './games/castle/index.mjs';
 import { PartySeries } from './series.mjs';
+import { sessionFinalMs } from './public/reveal.js';
 import { createReadiness } from './readiness.mjs';
 import { portrait, servePortrait, uniqueName } from './profile.mjs';
 import { Dashboard, profileColor } from './dashboard.mjs';
@@ -111,12 +111,15 @@ function* publicFiles(folder=''){
     else if(entry.isFile())yield name;
   }
 }
+import {brotliDecompressSync} from 'node:zlib';
+const codecs = isSea() && getAssetKeys().includes('codecs.json') ? JSON.parse(getAsset('codecs.json','utf8')) : {};
 const files = isSea() ? getAssetKeys().filter(k=>k.startsWith('public/')).map(k=>k.slice(7)) : publicFiles();
 for (const name of files) {
   if(!name.split('/').every(part=>/^[\w-][\w.-]*$/.test(part)))continue;
-  const type=mime[extname(name)];
+  const type=codecs[name]==='webp'?'image/webp':mime[extname(name)];
   if (!type) continue;
   let data = isSea() ? Buffer.from(getAsset('public/'+name)) : readFileSync(new URL(name,root));
+  if(codecs[name]==='br')data=brotliDecompressSync(data);
   if(handheld&&name==='index.html'){
     data=Buffer.from(data.toString().replace('<html ', '<html data-handheld="'+(handheldLan?'lan':'offline')+'" '));
   }else if(!funTracksAvailable&&name==='index.html'){
@@ -129,8 +132,6 @@ for (const name of files) {
 const jumpWorld=localWorld();
 
 const kartRoot=isSea()?dirname(process.execPath):process.cwd();
-const serveDisc=vectorMusic(isSea()?join(dirname(process.execPath),'vectorfall-music'):
-  fileURLToPath(new URL(handheld?'./vectorfall-music/':'../runtime/vectorfall-music/',import.meta.url)));
 const kartFolder=join(kartRoot,'kart95-packs');
 const customPacks=process.env.LANCADE_KART95_PACKS || (existsSync(kartFolder)?kartFolder:null);
 function bundledPacks(){
@@ -222,9 +223,9 @@ function dashboardState(u){
   if(info.profile)info.profile.avatarUrl=u.picture?.path??null;
   return info;
 }
-const identity=({id,name,host,avatar,guestColor,dashboardProfile,picture,portraitKey})=>({id,name,host,avatar,portraitKey,
+const identity=({id,name,host,avatar,guestColor,guestMotif,dashboardProfile,picture,portraitKey})=>({id,name,host,avatar,portraitKey,
   ...(dashboardProfile?{linked:true,avatarUrl:picture?.path,profileColor:profileColor(dashboardProfile.color)}:
-    guestColor?{profileColor:guestColor}:{}),
+    {...(guestColor?{profileColor:guestColor}:{}),...(guestMotif?{avatarUrl:guestMotif}:{})}),
 });
 function taken(u,name){
   const key=name.toLowerCase();
@@ -320,13 +321,12 @@ function serve(req,res){
     }
     return res.end(signature);
   }
-  if(/^\/vectorfall\/disc\/(count|\d{1,2})$/.test(path))return serveDisc(req,res,path,local(req));
   if(path.startsWith('/player-avatar/')){
     const image=(identify(req)?.name||tvAccess(req))&&users().find(u=>u.picture?.path===path)?.picture;
     if(!image)return fail(404,'Nicht gefunden.');
     return servePortrait(image,req,res);
   }
-  if(/^\/funtracks\/(?:(?:preview|ignition|retro|music)\/[0-7]|cover\/[01]|fx\/[0-9]{1,3}|sound\/[0-9]|(?:car|engine)\/(?:[0-9]|10))$/.test(path)){
+  if(/^\/funtracks\/(?:(?:preview|retro|music)\/[0-7]|cover\/0|fx\/[0-9]{1,3}|sound\/[0-9]|(?:car|engine)\/(?:[0-9]|10))$/.test(path)){
     if(!identify(req)?.name&&!tvAccess(req))return fail(404,'Nicht gefunden.');
     const [,game,kind,id]=path.split('/');
     let body;
@@ -613,6 +613,7 @@ function openRoom(game,owner=null,leader=boss){
     },
     onStart:(ids,delay=0)=>{
       if(!current())return;
+      room.returnPhase=null;
       readiness.reset();
       left.clear();
       if(owner){
@@ -641,7 +642,7 @@ function openRoom(game,owner=null,leader=boss){
         if(!awaitingResult())return;
         owner.resultVisible=true;
         refresh();
-        resultTimer=setTimeout(()=>{if(awaitingResult())settleRound()},4500).unref();
+        resultTimer=setTimeout(()=>{if(awaitingResult())settleRound()},sessionFinalMs).unref();
       };
       const presentation=room.presentationDone??result.presentationDone;
       if(presentation)presentation.then(afterReport);
@@ -656,6 +657,17 @@ function openRoom(game,owner=null,leader=boss){
   });
   Object.assign(room,{alone,left,disconnected,audience,readiness,leaderId:leader.id,depart,joined,chat:[]});
   if(!owner){
+    // Keep the room, connections, settings and chat. Only the match is discarded.
+    room.backToRoom=(u,ws,key)=>{
+      if(!current()||series||u!==leader||!inRoom(ws,u,game)||u.gameTabs.get(game)?.watch)return;
+      const status=roomStatus(room);
+      if(!key||key!==status.returnKey)return;
+      room.returnKey=null;
+      readiness.reset();
+      if(status.phase==='running')single?.abort();
+      room.returnToLobby();
+      refresh();
+    };
     room.debug=createAdminDebug(game,room);
     room.debugBlocked=()=>!!(dashboard.event||pending||prepared||single&&!single.closed);
   }
@@ -716,9 +728,14 @@ function manageSeries(u,msg,prepared){
 const rosterLocked=status=>status.phase==='running'&&!status.lateJoin||status.phase==='finished';
 function roomStatus(room){
   const status=room.status();
+  // A confirmation for a previous round must never interrupt a rematch.
+  if(room.returnPhase!==status.phase){
+    room.returnPhase=status.phase;
+    room.returnKey=room.backToRoom&&['running','finished'].includes(status.phase)?randomUUID():undefined;
+  }
   const ready=room.readiness.snapshot(status,sessions.values());
   const watchOnly=rosterLocked(status)||status.count>=status.max&&!status.replaceable;
-  return {...status,debug:room.debug?.enabled||undefined,quitIds:status.phase==='running'?[...room.left]:[],leaderId:room.leaderId,ready,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())].filter(Boolean)};
+  return {...status,returnKey:room.returnKey,debug:room.debug?.enabled||undefined,quitIds:status.phase==='running'?[...room.left]:[],leaderId:room.leaderId,ready,spectate:true,watchOnly,viewerKeys:[...new Set(room.audience.values())].filter(Boolean)};
 }
 function asViewer(room,u,requested){
   const status=roomStatus(room);
@@ -1006,6 +1023,10 @@ function lobby(ws,u){
       u.name=name;
       delete u.nameConflict;
       if(Number.isInteger(msg.avatar)&&msg.avatar>=0&&msg.avatar<12)u.avatar=msg.avatar;
+      // Only local catalog files. Keep the numeric avatar for game sprites and colours.
+      if(msg.motif==='')delete u.guestMotif;
+      else if(typeof msg.motif==='string'&&/^[a-z0-9-]+\.png$/.test(msg.motif)&&assets.has('/avatars/'+msg.motif))
+        u.guestMotif='/avatars/'+msg.motif;
       if(profileColor(msg.color))u.guestColor=profileColor(msg.color);
       publishIdentity(u);return;
     }
@@ -1058,6 +1079,10 @@ function lobby(ws,u){
         publishRating(game);
         syncAccountRatings(u);
       }else send(ws,roomRating(game,u));
+      return;
+    }
+    if(type==='backToRoom'){
+      rooms.get(game)?.backToRoom?.(u,ws,msg.key);
       return;
     }
     if(type==='ready'||type==='readyAll'){

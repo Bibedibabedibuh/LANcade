@@ -4,12 +4,6 @@
 // plays a triad (x) or one of its notes, bass uses root/fifth/octave.
 // Drum positions are sixteenths in hexadecimal, starting at zero.
 export const roomThemes={
-  bugbusters:{
-    name:'Petri Pop',gain:0.85,bpm:112,root:60,scale:'lydian',voices:['glass','pluck','rubber'],
-    harmony:'1256125112336251',bass:'r..of.o.',comp:'.2.31.2.',drums:['06a','4c','279e'],
-    line:'3.54.2.3 6-4.2... 52.75.2. 3--.1.6. .354.2.3 6.42.6.4 7.5.2.32 1--..... '+
-         '5.a7.5.3 4.62.4.6 7--53.5. .373.52. 6.a.6.31 42.64.2. 5752..32 1---....'
-  },
   cableclash:{
     name:'Crossed Wires',gain:0.64,bpm:124,root:57,scale:'dorian',voices:['pulse','spark','synth'],
     harmony:'1174415711364475',bass:'r.r.of.r',comp:'.1.2.3.2',drums:['08b','4c','26ae'],
@@ -58,23 +52,11 @@ export const roomThemes={
     line:'1.35..43 1-1..35. 74.2.47. 5--.31.. 4.16..4. a6.41... .135..43 5--..... '+
          '3.5.7-53 4..72.4. 6.a.6.4. 53.1..31 7.24.2.. 4-2..47. 6..4.a64 5---..53'
   },
-  panic:{
-    name:'Chain Prism',gain:0.64,bpm:138,root:61,scale:'major',voices:['spark','chip','synth'],
-    harmony:'4265145163452645',bass:'r.o.r.fo',comp:'12.32.43',drums:['048c','4c','269ae'],
-    line:'6.4a.6.a b-6.42.. .31a.6.3 57..b-75 3.a5..31 46..a.64 7-5..232 1--..... '+
-         'a6.3.6.a 7.3.5-7. a.64..1. 25.7.b.. 62.46-b. a.36.3.. 4.a.64.. 5---2.3.'
-  },
   kronenkrawall:{
     name:'Crown March',gain:.76,bpm:106,root:50,scale:'mixolydian',voices:['horn','nylon','reed'],
     harmony:'1451714514624711',bass:'r.f.r.of',comp:'.1.2.3.2',drums:['08','4c','26ae'],
     line:'3.5.6-53 4..216.4 57.2.a75 3---1.23 7.5.426. 31.5.a.6 4..64.21 57--2... '+
          'a-53..15 6.a.4.61 3.65a.31 2---3.52 4.1.6.54 7.4.2..7 3.25.321 1---....'
-  },
-  vectorfall:{
-    name:'Clearance',gain:.68,bpm:126,root:54,scale:'phrygian',voices:['synth','pulse','chip'],
-    harmony:'1126142311261521',bass:'r.r.of.r',comp:'.1..3.2.',drums:['038b','4c','269ae'],
-    line:'1.5.2-.. 3.21..5. 67.5..31 2---..3. 1.5..62. 31.7.5.. 3..56.23 1--..5.. '+
-      'a..5.2.3 7-5.31.. 2.67.35. 2--.3.2. 1.53..71 3..7.5.6 5-23.2.. 1---..2.'
   },
   rohrkrepierer:{
     name:'Rangefinder',gain:0.78,bpm:90,root:55,scale:'minor',voices:['horn','reed','pick'],

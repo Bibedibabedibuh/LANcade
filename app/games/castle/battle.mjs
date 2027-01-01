@@ -6,7 +6,7 @@ import {pickupRadius,upgradeSeconds,armory,apothecary,arcana,isStore,vendorFor,c
 import {Vision} from './vision.mjs'
 import {lastFlag} from '../../public/castle/rules.js'
 import {TeamCalls} from './team-calls.mjs'
-import {fireRadius,fireDelay,CELL,courtyardRadius,courtyardOnly,repairKit,serviceStatus} from '../../public/castle/rules.js'
+import {fireRadius,fireDelay,CELL,supportSpacing,courtyardRadius,courtyardOnly,repairKit,serviceStatus} from '../../public/castle/rules.js'
 import {torsoHeight,shotRange,enemyRange,petReach} from '../../public/castle/units.js'
 import {spriteRow,windupTicks} from '../../public/castle/melee.js'
 import {projectiles,towerMissiles} from '../../public/castle/projectiles.js'
@@ -19,7 +19,7 @@ import {buildSite,workPoint,occupiedSite,airDamage,airWave,ritualTime,ritualRang
 import {difficultyRamp,buildingSight,spellGrowth,champions,championCost,championCooldown,passLayout,invaders,landingError,guardSeconds,invisibleWave,finalWave,raidBoss,maxLevel,activeSkills,respawnTime,spellCapacity,spellSource,skillLevels,completedWaves,buildingLock,researchLock,researchSeconds} from '../../public/castle/rules.js'
 import {capacity,freeSlot,available,bossIndex,commands,commandRadius,broodQueen,ashenLord,stormLord} from '../../public/castle/advancement.js'
 import {highMagic,highMagicCooldown,magicLock,boost,project,hall,masteries,rollArtifact,titans,titanPower,titanFor,attackGroups} from '../../public/castle/endgame.js'
-import {heroCombat,spellError} from './hero-combat.mjs'
+import {engage,heroCombat,spellError} from './hero-combat.mjs'
 import {develop,train,levelUp,canChange} from '../../public/castle/hero-kit.js'
 const dt=.1
 // All castles receive the same batches, including any extra units.
@@ -89,6 +89,22 @@ function mazeTower(t,h,profile,wave,ready,budget){
  return choice
 }
 
+// Check the last bend as well as the keep. A lookout behind the wall
+// can be close to the keep while leaving a whole incoming lane invisible.
+function lookoutSite(t,h,ready,junction){
+ const map=t.nav.map,center=buildSite(map.end),approach=map.paths[0].at(-2)
+ const sight=range({k:8,level:1},t)
+ let site,best=Infinity
+ for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){
+  const p={x:center.x+dx*CELL,y:center.y+dy*CELL}
+  const d=distance(p,map.end),cost=distance(p,approach)+d*.5
+  if(d>(junction?sight:350)||cost>=best||!ready(p))continue
+  if(junction&&!near(p,approach,sight))continue
+  if(blocked(map,t,p,8,h)||junction&&!t.nav.work(h,p))continue
+  site=p;best=cost
+ }
+ return site
+}
 // Ranged defenders cover separate lanes. The last approach remains the
 // rally point for solo players and for wounded heroes.
 function watchPost(t,h){
@@ -200,9 +216,10 @@ function healthNumbers(t,mobs,pets){
  }
  return result
 }
-function heal(h,n,source){
+function heal(h,n,source,building=false){
  const restored=Math.min(h.max-h.hp,n)
  if(source&&source!==h)source.record.healing+=restored
+ if(source&&restored>0&&!building)engage(source)
  changeHealth(h,restored)
 }
 const restore=(h,n)=>h.mp=Math.min(h.cap,h.mp+n)
@@ -297,7 +314,7 @@ function stand(h,p){
  Object.assign(h,point(p),{dead:0,hp:h.max,mp:h.cap,guard:3,goal:null,target:null,channel:null,hold:false})
 }
 function makeHero(s,t,end,i){
- const h={...s,artifact:null,phoenix:0,levelReady:0,xpScale:heroXpScale,level:1,paths:[],changed:[],bones:[],prizes:[0,0,0],chests:[],attr:[0,0,0],skills:skillLevels.map(()=>0),talents:0,points:0,xp:0,gold:460,bag:Array(6).fill(null),
+ const h={...s,artifact:null,phoenix:0,levelReady:0,xpScale:heroXpScale,level:1,paths:[],changed:[],bones:[],prizes:[0,0,0],chests:[],attr:[0,0,0],skills:skillLevels.map(()=>0),talents:0,points:0,xp:0,xpHalf:0,combatTicks:0,gold:460,bag:Array(6).fill(null),
   cd:skillLevels.map(()=>0),shot:0,shots:0,record:record(),deaths:0,power:0,haste:0,armor:0,sabotage:0,counter:0,
   beat:0,orders:[],site:null,constructing:null,
   get buildQueue(){const sites=this.orders.filter(o=>o.site).map(o=>o.site);if(this.site)sites.unshift(this.site);return sites},
@@ -355,7 +372,7 @@ export function advanceSwings(t){
   if(kind!==1&&!visible(t,target))continue
   if(wall&&!a.atGate)continue
   if(!inReach(t,a,target,reach,true))continue
-  fx(t,'contact',a,4,color,target,a,{action:wall?'siege':undefined,height:wall?6:torsoHeight(target)})
+  fx(t,'contact',a,4,color,target,a,{action:wall?'siege':undefined,height:wall?6:torsoHeight(target),victim:target.id})
   apply()
  }
 }
@@ -369,7 +386,7 @@ function enemyMissile(m,siege=false){
 function launch(t,from,to,projectile,options,apply){
  const {ground=false,tower=false,chain=false,color,skill,action,r=0}=options
  const windup=tower||chain?0:1
- const view={...point(from),to:point(to),projectile,windup,disc:options.disc,age:options.pending?-1:0,
+ const view={...point(from),to:point(to),projectile,windup,school:from.skills?from.k:undefined,disc:options.disc,age:options.pending?-1:0,
   steps:Math.max(1,Math.ceil(distance(from,to)/projectiles[projectile].speed)),
   height:tower?40:torsoHeight(from),endHeight:ground?6:torsoHeight(to)}
  const target=ground?null:to
@@ -426,7 +443,7 @@ function defendPost(t,p,h){
   if(!inReach(t,p,m,petReach,true))t.nav.approach(p,m,pace*220,petReach)
   else if(!p.shot){
    p.shot=.8
-   windup(t,p,2,m,petReach,'#ffdf69',()=>{if(valid(m))hurt(m,p.damage,h,'pet')})
+   windup(t,p,2,m,petReach,'#ffdf69',()=>{if(valid(m))hurt(m,p.damage,h,'garrison')})
   }
   return
  }
@@ -436,9 +453,9 @@ function defendPost(t,p,h){
  const target=(archer&&(find(a=>a.k===4)||find(a=>a.boss)))||nearest(p,t.mobs,spec.radius,valid)
  if(!target)return
  p.shot=archer?.7:1.3
- if(archer)launch(t,p,target,'arrow',{color:'#ffdf69'},()=>hurt(target,p.damage*(target.k===4||target.boss?2:1),h,'pet'))
+ if(archer)launch(t,p,target,'arrow',{color:'#ffdf69'},()=>hurt(target,p.damage*(target.k===4||target.boss?2:1),h,'garrison'))
  else launch(t,p,target,'fire',{color:'#ff8846',r:95},at=>{
-  for(const a of t.mobs)if(near(a,at,95))hurt(a,p.damage,h,'pet','Feuer')
+  for(const a of t.mobs)if(near(a,at,95))hurt(a,p.damage,h,'garrison','Feuer')
  })
 }
 function companions(t,h,n,duration,sprite){
@@ -500,6 +517,7 @@ function hurt(m,value,h,source='hero',element){
  const armor=titanPower(m)===0&&!element ? .5 : 1
  const amount=Math.min(m.hp,value*armor*(m.exposed?1.25:1)*(order(m)===5?.8:1)*(element&&m.resist===element?.35:1)*(m.trait==='Panzer'&&element!=='arcane'?.75:1))
  changeHealth(m,-amount,h.slot)
+ if(amount>0&&(source==='hero'||source==='pet'))engage(h)
  const r=h.record
  r.damage+=amount
  if(m.hp>0||m.raised)return amount
@@ -508,7 +526,7 @@ function hurt(m,value,h,source='hero',element){
  if(m.boss)r.bosses++
  if(m.elite)r.elite++
  if(source==='tower')r.towerKills++
- if(source==='pet')r.petKills++
+ if(source==='pet'||source==='garrison')r.petKills++
  return amount
 }
 const {cast,basic,updateHero,onHit,corpse,fields}=heroCombat({nearest,visible,hurt,fx,launch,windup,heal,restore})
@@ -969,7 +987,11 @@ export class Battle{
   const approach=1+stage*(maze ? .055 : -.055)-relief
   const passPressure=c.layout===passLayout&&c.difficulty===1
    ?1+Math.min(1,Math.max(0,(w-12)/48))*(allies?.16:.055)*(boss?1.15:1):1
-  const scale=hpFactor*support*closeCombat*airFactor*difficulty*party*field*health*approach*passPressure
+  // The pass funnels both lanes through the same opening. Give ground waves
+  // enough health to survive crossfire until the existing siege curve takes over.
+  const opening=c.layout===passLayout&&c.difficulty>0&&role!=='air'&&!hunt
+   ?1+Math.max(0,Math.min(1,(w-6)/6,(45-w)/32))*(allies?.35:.57)*(boss?1.12:1):1
+  const scale=hpFactor*support*closeCombat*airFactor*difficulty*party*field*health*approach*passPressure*opening
   // The two lanes merge at the ford. Account for overlapping area spells.
   const overlap=1+Math.min(18,Math.max(0,power-12))*.05*Math.min(1,allies*.31)
   const siege=1+Math.max(0,power-16)/14*(.36+Math.min(.80,allies*.14))
@@ -1058,7 +1080,7 @@ export class Battle{
     changeHealth(h,-Math.min(h.hp,dmg))
     if(!h.hp){
      t.swings.delete(h)
-     fx(t,h.k===7?'bones':'blood',h,1,null,null,null,{owner:h.owner})
+     fx(t,h.k===7?'bones':'blood',h,1,null,null,h.k===7?h:null,{owner:h.owner})
     }
    }
    return
@@ -1067,7 +1089,7 @@ export class Battle{
   changeHealth(h,-damage);h.record.taken+=damage
 
   if(h.hp<=0){
-   h.hp=0;h.bulwark=0;h.braced=false;h.still=0;h.encore=0;h.repeat=null;h.flower=null;h.bones=[];h.dead=respawnTime(h);delete h.savedBy;h.deaths++;interrupt(t,h)
+   h.hp=0;h.combatTicks=0;h.bulwark=0;h.braced=false;h.still=0;h.encore=0;h.repeat=null;h.flower=null;h.bones=[];h.dead=respawnTime(h);delete h.savedBy;h.deaths++;interrupt(t,h)
    if(h.artifact===6&&!h.phoenix){h.dead=1;h.phoenix=180}
    for(const p of t.pets)if(p.owner===h.id&&personal(p)&&p.hp>0)this.strike(t,{},p,p.hp)
    fx(t,'blood',h,1.8)
@@ -1078,7 +1100,10 @@ export class Battle{
   if(!m.raised)t.kills++
   // The victim can be gone before the first client frame that shows it.
   if(detectable(t,m)){
-   const death={deathSkin:m.skin,boss:m.boss||undefined}
+   const death={deathSkin:m.skin,boss:m.boss||undefined,elite:m.elite||undefined,victim:m.id}
+   if(m.boss)Object.assign(death,{crown:m.crown,raid:m.raid,titan:m.titan})
+   if(m.flock)death.flock=true
+   if(['raiser','healer','air'].includes(m.role))death.role=m.role
    if(!m.boss&&reinforcements[m.skin]?.id==='ballista')fx(t,'ring',m,36,'#ff9944',null,null,{action:'blast',...death})
    else fx(t,'blood',m,m.boss?2.3:m.elite?1.5:1,null,null,null,death)
   }
@@ -1148,7 +1173,15 @@ export class Battle{
    const i=(j+t.kills)%living.length,amount=share(gold,i)
    earn(h,amount)
    if(h.level===maxLevel)continue
-   h.xp+=share(xp,i)
+   // Apply the personal factor after sharing. Carry half points over
+   // even across full awards so odd shares never bias the result.
+   const portion=share(xp,i)
+   if(h.combatTicks>0)h.xp+=portion
+   else{
+    const halves=portion+(h.xpHalf??0)
+    h.xp+=Math.floor(halves/2)
+    h.xpHalf=halves%2
+   }
    this.advanceHero(t,h)
   }
  }
@@ -1162,7 +1195,7 @@ export class Battle{
   else levelUp(h)
   const {max,cap}=h
   stats(h,t);h.hp+=h.max-max;h.mp+=h.cap-cap
-  if(h.level===maxLevel)h.xp=0
+  if(h.level===maxLevel){h.xp=0;h.xpHalf=0}
   fx(t,'level',h,70,'#ffe175',null,null,{action:'level'})
  }
 
@@ -1181,7 +1214,7 @@ export class Battle{
   const healing=aura(t,h,9)
   if(healing){
    const shrine=t.buildings.find(b=>b.k===9&&!b.time&&b.level===healing&&near(h,b,range(b,t)))
-   heal(h,dt*supportPower(9,healing),t.heroes.find(a=>a.id===shrine.owner))
+   heal(h,dt*supportPower(9,healing),t.heroes.find(a=>a.id===shrine.owner),true)
   }
   restore(h,dt*manaRegen(h,t))
   const shrine=t.nav.map.shrine
@@ -1736,9 +1769,24 @@ export class Battle{
   // React to the public wave preview. Share a single lookout at the last approach.
   // In large teams reserve the watchtower before mines occupy all nearby support sites.
   const horizon=t.heroes.length>=6?16:profile.expert?3:profile.guardRadius?2:1
-  const lookout=t.castle>=2&&!t.buildings.some(b=>b.k===8&&near(b,t.nav.map.end,350))&&
-   !t.heroes.some(a=>a.buildQueue.some(b=>b.k===8))&&
-   Array.from({length:horizon+1},(_,j)=>this.wave+j).some(w=>invisibleWave(w)&&(!this.c.waves||w<=this.c.waves||this.c.finale===2))
+  // On Frostgeflecht the lanes merge only three plots before the gate.
+  // Long approaches leave time to engage the wave further down the road.
+  const approach=t.nav.map.paths[0].at(-2)
+  const junction=profile.expert&&near(approach,t.nav.map.end,3*CELL)
+  const missingEye=t.castle>=2&&!t.buildings.some(b=>b.k===8&&(junction
+   ?near(b,t.nav.map.end,range(b,t))&&near(b,approach,range(b,t))
+   :near(b,t.nav.map.end,350)))&&
+   !t.heroes.some(a=>a.buildQueue.some(b=>b.k===8))
+  const shadesAhead=n=>{
+   for(let j=0;j<=n;j++)if(invisibleWave(this.wave+j)&&(!this.c.waves||this.wave+j<=this.c.waves||this.c.finale===2))return true
+   return false
+  }
+  const ready=p=>!(h.failedSite?.retry>this.tick&&near(h.failedSite,p,1))
+  const lookout=missingEye&&shadesAhead(horizon)
+  if(lookout&&h.gold>=buildingCost(t,8)){
+   const site=lookoutSite(t,h,ready,junction)
+   if(site)return this.command(h.id,{type:'build',i:8,...site})
+  }
   const nextFlight=this.wave+(14-this.wave%10)%10
   const prepare=t.castle>=2&&nextFlight>=24&&nextFlight-this.wave<=(profile.expert?3:profile.guardRadius?2:1)&&
    (!this.c.waves||nextFlight<=this.c.waves||this.c.finale===2)
@@ -1749,7 +1797,6 @@ export class Battle{
   const airGoal=(nextFlight>=54&&meleeHero(h))||secondLine?2:1
   const needAir=prepare&&own.filter(b=>b.k===6).length<airGoal
   if(needAir){i=6;reserve=0}
-  if(lookout){i=8;reserve=0}
   budget=h.gold-reserve
   let site
   // Leave room for unlocked towers instead of filling the courtyard with
@@ -1757,24 +1804,13 @@ export class Battle{
   const cap=t.heroes.length>=6&&t.castle<3?3:profile.guardRadius&&t.castle<3?t.castle+2:Math.max(4,Math.ceil(profile.max/Math.sqrt(t.heroes.length)))
   const buildingNow=t.heroes.filter(a=>a.site||a.constructing).length
   const rotate=profile.expert&&buildingNow>=Math.max(1,Math.ceil(t.heroes.length/3))
-  const ready=p=>!(h.failedSite?.retry>this.tick&&near(h.failedSite,p,1))
   const field=t.nav.map.field
   if(field&&t.castle&&!urgent&&!lookout&&!needAir&&i<6&&own.length>=2&&
     buildingNow<Math.ceil(t.heroes.length/3)&&budget>=buildingCost(t,0)){
    const plot=mazeTower(t,h,profile,this.wave,ready,budget)
    if(plot)return this.command(h.id,{type:'build',...plot})
   }
-  if(lookout&&budget>=buildingCost(t,i)){
-   // Cover the last stretch, including its midpoint, even on reversed approaches.
-   const map=t.nav.map,center=buildSite(map.end),approach=map.paths[0].at(-2)
-   let best=Infinity
-   for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){
-    const p={x:center.x+dx*CELL,y:center.y+dy*CELL}
-    const d=distance(p,map.end),cost=distance(p,approach)+d*.5
-    if(d>350||cost>=best||!ready(p)||blocked(map,t,p,8,h))continue
-    site=p;best=cost
-   }
-  }else if(t.castle&&!rotate&&!urgent&&courtyardOnly(i)&&buildingFunds(t,h,i)>=buildingCost(t,i)){
+  if(t.castle&&!rotate&&!urgent&&courtyardOnly(i)&&buildingFunds(t,h,i)>=buildingCost(t,i)){
    // Try every courtyard cell, including narrow corners missed by the tower spiral.
    const map=t.nav.map,center=buildSite(map.end)
    for(let dy=-courtyardRadius;dy<=courtyardRadius;dy+=CELL){
@@ -1784,6 +1820,12 @@ export class Battle{
      if(site&&distance(site,h)<=distance(p,h))continue
      if(!blocked(map,t,p,i,h)&&t.nav.work(h,p))site=p
     }
+   }
+   // A mine reserves the same support spacing as an eye. Secure the
+   // junction first if this particular mine would take its best site.
+   if(site&&i===7&&junction&&t.heroes.length>1&&missingEye&&shadesAhead(16)){
+    const eye=lookoutSite(t,h,ready,true)
+    if(eye&&distance(site,eye)<supportSpacing)return this.command(h.id,{type:'build',i:8,...eye})
    }
   }else if(t.castle&&!rotate&&!urgent&&i<13&&budget>=buildingCost(t,i)&&(i>=6||own.length<cap)){
    const coverRoad=profile.expert||profile.guardRadius&&(own.length<2||needAir)
@@ -1835,7 +1877,10 @@ export class Battle{
   this.tick++
   const active=this.teams.filter(t=>t.hp)
   for(const t of this.teams)if(!t.hp)t.numbers=[]
-  for(const t of active)t.nav.begin()
+  for(const t of active){
+   for(const h of t.heroes)if(h.combatTicks>0)h.combatTicks--
+   t.nav.begin()
+  }
   // One clock for all teams. Surviving units keep marching after the switch.
   if(this.pause)this.pause=decay(this.pause)
   if(!this.pause&&(!this.wave||this.tick===this.waveEnd)){
@@ -1954,7 +1999,7 @@ export class Battle{
       if(!inReach(t,p,m,petReach,true))t.nav.approach(p,m,pace*195,petReach)
       else if(!p.shot){
        p.shot=.9
-       windup(t,p,2,m,petReach,'#ffdf69',()=>{if(valid(m))hurt(m,65,h,'pet')})
+       windup(t,p,2,m,petReach,'#ffdf69',()=>{if(valid(m))hurt(m,65,h,'garrison')})
       }
      }
      continue
@@ -1965,7 +2010,7 @@ export class Battle{
      if(!inReach(t,p,target,petReach,true))t.nav.approach(p,target,pace*238,petReach)
      else if(!p.shot&&!t.swings.has(p)){
       p.shot=.8
-      windup(t,p,2,target,petReach,'#ffdf69',()=>hurt(target,80+this.wave*15,h,'pet'))
+      windup(t,p,2,target,petReach,'#ffdf69',()=>hurt(target,80+this.wave*15,h,'garrison'))
      }
      continue
     }

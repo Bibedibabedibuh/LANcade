@@ -2,6 +2,10 @@
 
 In der Party-Lobby **VECTOR FALL** öffnen. Allein beginnt das freie Spiel mit **Endless Solo**. Mit **+ Bot**, **Auffüllen** oder einem zweiten Spieler wird ein Wettbewerb möglich. Die Raumleitung legt Modus, Startsektor, Tempo, Startschutz und Ereignisse fest. Alle wählen ihren Gleiter und melden sich bereit. Nach dem Start laufen drei Sekunden Countdown.
 
+## Startsektor und Wechsel
+
+Die Raumleitung kann einen der acht Sektoren oder **Zufall** wählen. Nach jeweils vier Blöcken geht es in der Reihenfolge der Auswahlliste weiter. Auf Canopy Run folgt wieder Metroplex. Alle Spieler sehen dieselbe Abfolge. Der Wechsel richtet sich nach der erreichten Streckenposition.
+
 ## Die erste Fahrt
 
 Der Gleiter beschleunigt selbst. Ein Kreuz sperrt eine Spur, ein leeres Quadrat zeigt einen Durchlass. Gelbe Dreiecke verlangen einen Sprung, cyanfarbene Dreiecke nach unten das Absenken. Warte beim Springen auf **JETZT**. Vor Schluchten erscheint der Hinweis früher und Magnetic Lift trägt dich länger. Der Gleiter fängt die Landung sanft ab. Der zweite Hinweis **Danach** kündigt bei dichten Folgen bereits das nächste Manöver an.
@@ -15,6 +19,8 @@ Der Gleiter beschleunigt selbst. Ein Kreuz sperrt eine Spur, ein leeres Quadrat 
 | Fähigkeit einsetzen | E | X |
 
 Über **F2** lässt sich die Belegung ändern. Spurwechsel funktionieren auch im Sprung. Andere Fahrer blockieren die Spur nicht. Nach einem Unfall siehst du die Ursache und einen Tipp. Bei einem zu niedrigen Sprung zeigt die Flugbahn, ob du früher oder später abspringen solltest. Bei knappen Manövern, einer Abwehr oder einem Treffer erscheint eine kurze Rückmeldung. Ein durch das Finale abgebrochener Angriff zählt dabei nicht als Abwehr.
+
+Die Darstellung zwischen zwei Simulationstakten folgt der laufenden Spurbewegung. [steering.js](../app/public/vectorfall/steering.js) dämpft den seitlichen Versatz, die Drehung des Gleiters und die Kamerafahrt getrennt. Bei Warp und Fahrerwechsel setzt die Kamera direkt am neuen Ziel an. Eingabepuffer, Kollisionsprüfung und Zeit für den Spurwechsel bleiben gleich.
 
 ### Y-Gabelung
 
@@ -38,6 +44,11 @@ Im Mehrspieler zeigen farbige Punkte die Routenwahl der Piloten an derselben Gab
 | Metroplex | Verglaste Leitstände | Hochstraße mit separater Gegenfahrbahn |
 | Foundry | Versorgungstunnel mit Rohrleitungen | Brücke über flüssigem Metall mit Gießanlagen und Funken |
 | Meltdown | Schutzfeld mit achteckigen Rippen | Offener Reaktorring mit elektrischen Entladungen |
+| Polar Rift | Verglaste Galerie im Gletscher | Außenstrecke zwischen Eiswänden und Forschungsstationen |
+| Tidal Lock | Technische Galerie im Unterwasserlabor | Außenstrecke mit Blick auf Kuppeln und Fischschwärme |
+| Solar Spine | Versorgungsgalerie im Canyon | Außenstrecke am Spiegelfeld |
+| Orbital Relay | Geschütztes Stationsdeck | Außendeck mit Blick ins All |
+| Canopy Run | Galerie an der Staumauer | Außenstrecke mit Vegetation und Wasserfällen |
 
 ### Finale verfolgen
 
@@ -91,7 +102,7 @@ Solo bietet Schild und Scanner. Im Standardwettbewerb wählt der Server unter an
 | --- | --- |
 | Grafik | [scene.js](../app/public/vectorfall/scene.js) und [art.js](../app/public/vectorfall/art.js) nutzen Vanilla JavaScript mit direkten ES-Modul-Imports. Three.js r160 aus dem bestehenden Trigger-Squad-Verzeichnis zeichnet mit WebGL 2, WebGLRenderer und InstancedMesh. Keine zusätzliche Engine, kein Frontend-Bundler und kein CDN. |
 | Strecke | [rules.js](../app/public/vectorfall/rules.js) berechnet Tempo, Meter, Spurwechsel, Sprünge, Treffer und Streckenblöcke aus Seed und Einstellungen. Jeder Block dauert zwölf Sekunden. Pro Lauf werden bis zu sieben Blöcke zwischengespeichert. |
-| Inhalt | Metroplex, Foundry und Meltdown wechseln alle vier Blöcke. Zwölf Gleitervarianten haben dieselbe Trefferform. Zehn Aktionsfolgen und acht seitliche Routen ergeben 80 Kombinationen. Die 18 Hindernisvarianten nutzen gemeinsame Kollisionsregeln für Ausweichen, Springen und Absenken. Spureneinbruch, Schleusenfolge, Güterzug, Energiezone, Tiefflug und Überlastung verändern den Ablauf. |
+| Inhalt | Acht Sektoren wechseln alle vier Blöcke. Zwölf Gleitervarianten haben dieselbe Trefferform. Zehn Aktionsfolgen und acht seitliche Routen ergeben 80 Kombinationen. Die 18 Hindernisvarianten nutzen gemeinsame Kollisionsregeln für Ausweichen, Springen und Absenken. Spureneinbruch, Schleusenfolge, Güterzug, Energiezone, Tiefflug und Überlastung verändern den Ablauf. |
 | Netzwerk | [index.mjs](../app/games/vectorfall/index.mjs) und [engine.mjs](../app/games/vectorfall/engine.mjs) simulieren serverseitig mit 60 Hz und versenden regulär 20 Zustände pro Sekunde. Eingaben enthalten Runde, Sequenz und Tick. Der Server entscheidet über Schaden, Energie und Rang. Der Client sagt eigene Bewegungen kurzzeitig voraus. |
 | Bedienung und Ton | [client.js](../app/public/vectorfall/client.js) verbindet LANcade-Raum, persönliche Einstellungen, Zuschauer, Ghost und gemeinsame Siegerehrung. [ui.js](../app/public/vectorfall/ui.js) stellt deutsche und englische Anzeigen bereit. [audio.js](../app/public/vectorfall/audio.js) nutzt Web Audio für Spielgeräusche und Signaltöne ohne synthetische Sprachansagen. |
 | Integration | Registrierung in Server, Spielauswahl und Party-Session. Die technische Kennung lautet `vectorfall`. Für die LANdash-Übertragung gelten der [Vertrag](LANDashboard.md) und das [Schema](landashboard/session-v1.schema.json). |
@@ -156,12 +167,46 @@ Je Durchgang folgen auf 20 Aufwärmbilder 120 Messbilder. In Metroplex mit drei 
 
 Ein separater Test mit der gebauten Windows-EXE als Spielserver, Chrome als Client und elf Bots maß über 12,5 Sekunden 59,95 FPS bei 1114 × 616 internen Pixeln und einem 95. Perzentil von 17,0 ms zwischen den Bildern. Die Tests decken den Windows-Browser und die lokale EXE ab. Für die Android-Ansicht wurde das 4:3-Format 1280 × 960 in Chrome unter Windows verwendet. Dabei ergaben sich ohne Pixeloptik 640 × 480, 960 × 720 und 1280 × 960. Auf einem Android-Gerät wurde keine App installiert und keine Bildrate gemessen.
 
+## Musik und Übergänge
+
+Die neun Instrumentalstücke liegen als Ogg Vorbis mit 48 kHz und zwei Kanälen in [music](../app/public/vectorfall/music/). Diese Dateien sind die einzige Quelle für Musikaufnahmen in VECTOR FALL. Der Server liest keine privaten CD-Titel ein. Auch Android-Testpakete enthalten ausschließlich den eingebauten VECTOR-FALL-Soundtrack für dieses Spiel. Die Lobby und die gemeinsame Siegerehrung verwenden *Lobby Circuit*. Der Schalter im Hilfebereich steuert diese Musik getrennt vom Rennen.
+
+| Sektor | Stück | Loop |
+| --- | --- | ---: |
+| Metroplex | Seamless Vector | 1:41 |
+| Foundry | Seam Runner | 1:32 |
+| Meltdown | Locked Circuit | 1:37 |
+| Polar Rift | Glassy Seam | 1:44 |
+| Tidal Lock | Low Pocket Run | 1:36 |
+| Solar Spine | Heatline Circuit | 1:36 |
+| Orbital Relay | Seamless Orbit Run | 1:41 |
+| Canopy Run | Green Circuit Drift | 1:44 |
+
+Der sichtbare Streckenblock bestimmt die Musik auch bei Zufallsstart, Warp und während der Übertragung nach dem Ausscheiden. [music.js](../app/public/vectorfall/music.js) verwendet höchstens zwei Medienelemente. Beim Wechsel startet die Überblendung erst mit der Wiedergabe des neuen Titels. Sie dauert 1,25 Sekunden und gleicht die Leistung beider Signale an. Ein Wechsel innerhalb desselben Sektors lässt die Musik weiterlaufen. Bei einem Lade- oder Decoderfehler springt das synthetische Ersatzstück *Pressure lock* ein.
+
+Die Rennstücke liegen bei rund −16 LUFS, der Lobby-Loop bei −16,8 LUFS vor dem Spielmixer. [audio.js](../app/public/vectorfall/audio.js) senkt die Musik bei Warnungen, wichtigen Aktionen und Treffern kurz ab. Bei gleichzeitig eintreffenden Signalen gilt die stärkste Absenkung. Der Test `node tests/vectorfall-music.cjs runtime/LANcade.exe` prüft alle neun Dateien, die Sektorfolge, Überblendungen, Loop-Grenzen, Stummschaltung, schnelle Wechsel, Siegerehrung, Revanche und das Freigeben der Audiokanäle.
+
+## Triebwerke und Effekte
+
+Für das ursprüngliche Remaster wurden 70 eigenständige Aufnahmen mit ElevenLabs Sound Effects v3 erzeugt. Die bearbeiteten Aufnahmen sind mit den synthetischen Signalen von VECTOR FALL kombiniert. Alle Klänge liegen lokal vor. Das Spiel benötigt weder ein ElevenLabs-Konto noch einen Onlinezugriff und enthält keine Sprachansagen.
+
+Der Spurwechsel kombiniert zwei weitere ElevenLabs-Generierungen zu einem gerichteten Magnetimpuls mit leisem Einrasten. Das seitliche Rauschen bleibt den Vorbeifahrten der Zuschauerkamera vorbehalten. Die Auslösung berücksichtigt die Zielspur auch dann, wenn zwischen zwei schnellen Manövern kein Bild mit gerader Fahrt liegt.
+
+Für Sprung, Landung und Absenken wurden drei weitere Klangfamilien mit ElevenLabs Sound Effects v3 erstellt. Beim Absprung steigt der Ton an, beim Absenken fällt er ab. Das Aufrichten hat einen kürzeren, leiseren Impuls. Beim Schluchtensprung klingt der Schub länger aus. Die Landung federt hörbar nach, bei einer erzwungenen Landung ist der Impuls kürzer und härter. Die sieben Varianten teilen sich die Effektbank mit dem Spurwechsel und nutzen die vorhandene Berechnung der Aufprallstärke.
+
+[engine-audio.js](../app/public/vectorfall/engine-audio.js) mischt vier Schleifen für Motor, Turbine, Luftstrom und Überlast. Die zwölf Gleiter unterscheiden sich in Tonhöhe, Turbinenanteil, Abgasstrahl und Resonanz. Schub, Bremsung, Flug und Tunnel verändern den Klang kontinuierlich. Jeder der acht Sektoren hat eine eigene räumliche Kulisse. Beim Wechsel wird nur die neu angeforderte Kulisse nachgeladen und mit der vorherigen überblendet.
+
+[audio.js](../app/public/vectorfall/audio.js) spielt die 60 Signale über eine gemeinsame Stereodatei mit 24 kHz und einen Index in PCM-Frames ab. Maximal zehn kurze Effekte laufen gleichzeitig. Bei hoher Last haben Warnungen und schwere Einschläge Vorrang vor leisen Begleitgeräuschen. Die vier zusätzlichen Triebwerksspuren werden frühestens alle 24 ms neu eingestellt. Bei fehlender Effektbank stehen die bisherigen synthetischen Signale als Rückfall zur Verfügung.
+
+Der lokale Hörraum unter `out/vectorfall/music-production/Effekte.html` enthält 74 Vergleichspaare. Die Fahrtests beginnen mit Magnetflug und Spurwechseln, jeweils mit und ohne Musik. Mit A und B wechselt die Wiedergabe an derselben Stelle zwischen bisherigem und neuem Mix. Die Hörproben und die unkomprimierten Ausgangsdateien sind kein Bestandteil der Spielpakete.
+
 ## Herkunft und Bildgestaltung
 
 | Quelle | Sichtung und Verwendung | Im regulären Paket |
 | --- | --- | --- |
-| Eigene Grafik | Prozedurale Modelle, Plattentexturen, Betriebszeichen, Ausrüster KEST, VOLTA und IRON. Spielkarte und drei Vorschauen sind Renderings der eigenen Szene. | Ja |
-| Eigener Ton | Die Stücke *Clearance* und *Pressure lock* laufen über LANcades vorhandenes Musikmodul. Eigene Synthese für Motor und Warnsignale. | Ja |
+| Eigene Grafik | Prozedurale Modelle, Plattentexturen, Betriebszeichen, Ausrüster KEST, VOLTA und IRON. Spielkarte und acht Vorschauen sind Renderings der eigenen Szene. | Ja |
+| Soundtrack | Neun neue Instrumentalstücke mit ElevenLabs Music v2.5, für VECTOR FALL geschnitten und eingepegelt. Keine Aufnahmen aus den Referenzspielen im Soundtrack. | Ja |
+| Spielton | Neu erzeugte Effekte aus ElevenLabs Sound Effects v3, eigene Synthese und das Ersatzstück *Pressure lock*. | Ja |
 | Three.js | Vorhandenes lokales ES-Modul, Revision 160, MIT-Lizenz. | Ja |
 | Bereitgestellte PS1-Daten, BIOS und private Vergleichsbilder | Nur lokale Analyse. Keine Freigabe zur Weitergabe vorausgesetzt. | Nein |
 | Recomp-Projekte | Abgleich von Konfiguration, Disc-Merkmalen und Importweg. Kein Recomp-Code übernommen. | Nein |
@@ -250,5 +295,5 @@ node tests/vectorfall-browser.cjs ./runtime/LANcade.exe --full-grid
 
 Der Leistungsvergleich setzt lokal installiertes Chrome und für die hier gezeigten Messwerte einen Hardwarekontext voraus. Der zusätzliche Schalter `--before` verwendet eine lokal gesicherte Fassung von `out/vectorfall/before/vectorfall/`. Im normalen Checkout genügt der Test ohne diesen Schalter. Der Rundentest kontrolliert die tatsächlich gezeichneten Pixel während Countdown und Fahrt.
 
-Die Spielbilder landen unter `out/vectorfall/`. Der Szenentest schreibt nur mit dem zusätzlichen Schalter `--covers` die vier WebP-Vorschauen in den Anwendungsordner. Danach ist ein neuer Build erforderlich.
+Die Spielbilder landen unter `out/vectorfall/`. Mit `--covers` aktualisiert der Szenentest Spielkarte und acht WebP-Vorschauen. `--world-covers` aktualisiert nur die fünf neuen Sektoransichten. Danach ist ein neuer Build erforderlich.
 

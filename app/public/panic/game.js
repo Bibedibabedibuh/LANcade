@@ -3,7 +3,7 @@ import {draw,levels,LOSS_MS} from './render.js'
 import {scenery} from './sky.js'
 import {createReport} from './report.js'
 import {sprites} from './art.js'
-import {createMusic} from './music.js'
+import {soundtrack} from './music.js'
 import {createGamepad} from './gamepad.js'
 import {Practice,canPractice} from './practice.js'
 import {SwapFeedback,rescueAtClock,popSounds} from './feedback.js'
@@ -15,15 +15,14 @@ const party=parent.PARTY
 let host=party.host
 const modes=[...$('modes').children]
 const titles=Object.fromEntries(modes.map(b=>[b.dataset.mode,b.textContent]))
-const matchRule='Tausche zwei Steine nebeneinander, um mindestens drei gleiche Symbole waagerecht oder senkrecht abzuräumen.'
 const modeGuides={
-  endless:`Halte den oberen Rand frei, während der Stapel immer schneller steigt. ${matchRule} Mit einer Kette oder mindestens vier Steinen auf einmal stoppst du den Anstieg kurz.`,
-  time:`Sammle in zwei Minuten möglichst viele Punkte. ${matchRule} Bilden nachrutschende Steine eine neue Reihe, startet eine Kette und du erhältst mehr Punkte.`,
-  royale:`Überlebe länger als deine Gegner. ${matchRule} Vierer und Ketten schicken Störblöcke, drei Blitze schicken Metall. Die Pfeile zeigen, wer dich angreift und wen du angreifst. Scheidet dein Ziel aus, übernimmst du dessen Ziel.`,
-  training:`Übe ohne Zeitdruck. ${matchRule} Plane den Tausch so, dass beim Nachrutschen eine weitere Reihe entsteht. So löst du eine Kette aus. Der Stapel steigt nur, wenn du ihn anhebst.`
+  endless:['Eine Kette oder vier Steine auf einmal stoppen den Anstieg kurz.','A chain or a match of four briefly stops the rising stack.'],
+  time:['Ketten bringen zusätzliche Punkte.','Chains earn bonus points.'],
+  royale:['Vierer und Ketten schicken Störblöcke, drei Blitze schicken Metall. Die Pfeile zeigen Angriff und Ziel. Scheidet dein Ziel aus, übernimmst du dessen Ziel.','Fours and chains send garbage. Three lightning tiles send metal. Arrows show attacker and target. If your target is eliminated, you inherit theirs.'],
+  training:['Der Stapel steigt nur, wenn du ihn anhebst.','The stack rises only when you raise it.']
 }
 let state,you,ws,received=0,main,others=[],drag,noticeTimer
-let sound=true,audio,music,lastScore=0,lastCount=0
+let sound=true,audio,lastScore=0,lastCount=0
 const losses=new Map(),reducedMotion=globalThis.LANcadeMotion
 let showResultsAt=0
 let rivalTimer,practice,practiceAt=0
@@ -33,9 +32,10 @@ const swaps=new SwapFeedback()
 function unlock(){
   if(!sound||!window.AudioContext)return
   audio??=new AudioContext()
-  music??=createMusic(audio)
   if(audio.state==='suspended')audio.resume().catch(()=>{})
+  return audio
 }
+const music=soundtrack($('track'),$('nowPlaying'),unlock)
 function note(freq,delay=0,duration=.11,volume=.14,end){
   if(!sound||audio?.state!=='running')return
   const t=audio.currentTime+delay,osc=audio.createOscillator(),gain=audio.createGain()
@@ -54,8 +54,12 @@ window.addEventListener('pointerdown',unlock)
 window.addEventListener('keydown',unlock)
 for(const b of document.querySelectorAll('.sound'))b.onclick=()=>{
   sound=!sound;unlock()
-  if(!sound)music?.(null)
-  for(const button of document.querySelectorAll('.sound'))button.textContent=sound?'Ton an':'Ton aus'
+  if(!sound)music.update(null)
+  music.sync()
+  for(const button of document.querySelectorAll('.sound')){
+    button.textContent=sound?'Ton an':'Ton aus'
+    button.ariaPressed=String(sound)
+  }
   note(660)
 }
 function notice(text){
@@ -127,6 +131,7 @@ function connect(){
     if(changed)$('rescue').hidden=true
     if(changed){
       report.stop()
+      music.phase(state)
       showResultsAt=0
       $('preview').close()
       $('menu').hidden=state.phase!=='waiting'
@@ -163,7 +168,7 @@ function connect(){
     if(practice)setPractice(null)
     $('practice').hidden=true
     pendingMoves=[]
-    music?.(null)
+    music.update(null)
     if(e.code===4002)return notice('Das Spiel ist in einem anderen Tab geöffnet.')
     if(e.code===4001||e.code===4004)return
     notice('Verbindung wird wiederhergestellt …')
@@ -184,7 +189,7 @@ $('fillBots').onclick=()=>bot('fill')
 $('clearBots').onclick=()=>bot('clear')
 $('fast').onclick=()=>send('fast')
 const icons=sprites.slice(1).map(sprite=>sprite.toDataURL())
-const report=createReport({host:()=>host,send,icons,titles,note})
+const report=createReport({host:()=>host,send,icons,titles,note,createScore:music.createScore})
 window.addEventListener('partyreadychange',()=>{
   if(host===party.host)return
   host=party.host
@@ -278,8 +283,9 @@ function menu(){
   const pace=(riseMs(state.startLevel,mode)/1000).toFixed(2)
   $('pace').textContent=english?pace+' s per row':pace.replace('.',',')+' s pro Reihe'
   const guide=$('modeGuide')
-  const help=modeGuides[mode]+(players.length>=3&&['time','royale'].includes(mode)?
-    ' Nach deinem Aus kannst du zuschauen oder ohne Wertung Ketten üben.':'')
+  guide.translate=false
+  const help=modeGuides[mode][english?1:0]+(players.length>=3&&['time','royale'].includes(mode)?
+    (english?' After elimination, watch or practise chains without scoring.':' Nach deinem Aus kannst du zuschauen oder ohne Wertung Ketten üben.'):'')
   if(guide.textContent!==help)guide.textContent=help
   botMenu()
   balanceMenu()
@@ -611,7 +617,7 @@ function move(delay){
 }
 window.addEventListener('blur',releaseControls)
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){releaseControls();music?.(null)}
+  if(document.hidden){releaseControls();music.update(null)}
 })
 window.addEventListener('keyup',e=>{
   endRaise(e.code)
@@ -744,7 +750,7 @@ function frame(now){
   const finalists=state?.phase==='running'&&state.duelAt!=null?state.players.filter(p=>!p.out):[]
   const finale=finalists.length===2
   const focus=main?.out?finalists[0]:main
-  music?.(playing&&focus&&sound&&!document.hidden&&audio.state==='running'?focus:null,finale)
+  music.update(playing&&focus&&sound&&!document.hidden?focus:null,finale)
   if(showResultsAt&&now>=showResultsAt)showResults()
   if(state?.phase==='running'||showResultsAt){
     const age=state.paused?0:Math.min(state.fast?STEP:80,Math.max(0,now-received))*(state.fast?FAST_FORWARD:1)

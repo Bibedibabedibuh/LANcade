@@ -248,14 +248,8 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     }
     if (peer.uid === host.id) {
       if (m.type === 'lobby') {
-        stop()
         onAbort?.()
-        podium.stop()
-        match = null
-        paused = false
-        inputs = {}
-        for (const peer of peers.values()) if (!peer.ws) expire(peer)
-        fillSeats()
+        return returnToLobby()
       }
       if (m.type === 'start' && (!match || match.ended)) {
         podium.stop()
@@ -367,7 +361,17 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort, h
     seats.clear()
     peers.clear()
   }
-  return {
+  function returnToLobby(){
+    stop()
+    podium.stop()
+    match = null
+    paused = false
+    inputs = {}
+    for (const peer of peers.values()) if (!peer.ws) expire(peer)
+    fillSeats()
+    push()
+  }
+  return {returnToLobby,
     debugState:()=>match,
     presentationDone:podium.finished, watch, connect, status, leave, close, updateUser }
 }

@@ -11,7 +11,7 @@ import {launch,specialRound,seekerLock,seekerRound,lockColor} from './special.js
 import {primaryRound,gunPods,maximumBanner} from './primary.js'
 import {bossFrames} from './bosses.js'
 import {detonation} from './finale.js'
-import {label,hudBox} from './pixels.js'
+import {label,hudBox,fieldScale} from './pixels.js'
 const round=Math.round
 const lowEnergy=.3
 // Keep the exact paint on sprites and markers. Raise contrast for small labels.
@@ -287,7 +287,8 @@ function ui(c,state,p,target,keys){
   }else label(c,clock(t),631,17,amber,13,'right')
   const score=String(p.score).padStart(8,'0')
   label(c,score,x,47,'#923c1e',20,'left',117/score.length)
-  const gold=c.createLinearGradient(0,29*c.canvas.height/H,0,45*c.canvas.height/H)
+  const sy=(c.panelHeight||c.canvas.height)/H
+  const gold=c.createLinearGradient(0,29*sy,0,45*sy)
   gold.addColorStop(0,'#ffec9e')
   gold.addColorStop(.46,'#ffbd55')
   gold.addColorStop(.47,'#ffa33c')
@@ -346,7 +347,7 @@ function ui(c,state,p,target,keys){
   label(c,'#  LV PILOT',x,143,frost,9)
   const unit=({survival:'LEBEN',team:'TEAM',boss:'BOSSE'})[s.mode]||'PUNKTE'
   const objective=compact?unit+' '+p.value:unit
-  label(c,objective,630,143,compact?aqua:frost,9,'right',88/objective.length)
+  label(c,objective,622,143,compact?aqua:frost,9,'right',80/objective.length)
   if(keys){
     const top=329-keys.length*10.8
     box(c,x-3,top-1,162,1,'#597080')
@@ -374,10 +375,11 @@ function ui(c,state,p,target,keys){
   upgrades.forEach((name,i)=>{
     const on=w.cursor===i,width=widths[i]-2,base=i===1?1:0
     const level=upgradeValue(w,i)+base,total=upgradeLimit(i)+base
-    if(w.hint?.slot===i&&!p.dead)upgradeHint(c,w,left+width/2)
+    const disabled=on&&level>=total
+    if(w.hint?.slot===i&&!p.dead)upgradeHint(c,w,left+width/2,disabled)
     const color=on?'#102136':level===total?'#64e5ac':level?aqua:frost
-    box(c,left,341,width,17,on?amber:'#081422ed')
-    box(c,left,341,width,.5,on?'#fff5b9':'#54647b')
+    box(c,left,341,width,17,disabled?'#a4a8ae':on?amber:'#081422ed')
+    box(c,left,341,width,.5,disabled?'#e1e4e8':on?'#fff5b9':'#54647b')
     label(c,(i===1?guns[w.weapon]:name).toUpperCase(),left+4,352,on?'#111929':ink,10)
     label(c,level+'/'+total,left+width-4,352,color,10,'right')
     const step=(width-6)/total
@@ -405,8 +407,10 @@ export function drawRanks(c,state,target,keys,cells=rankLayout(state,keys)){
     box(c,l+17,baseline-8,14,9,'#081220')
     label(c,levelNumber(a.stage),l+24,baseline,ink,9,'center')
     if(focus)label(c,'›',l+31,baseline,amber,8)
-    const end=l+(compact?width-4:Math.min(101,156-String(a.value).length*6.3))
-    const room=(wait?end-22:compact?end:l+width-10-String(a.value).length*6.3)-(l+36)
+    // Leave room for the chat tab along the right edge.
+    const scoreX=622,scoreLeft=scoreX-4-String(a.value).length*6.3
+    const end=compact?l+width-4:Math.min(l+101,scoreLeft)
+    const room=(wait?end-22:compact?end:scoreLeft)-(l+36)
     const chars=Array.from(a.name??'')
     const limit=Math.max(1,Math.floor(room/5))
     const name=chars.length>limit&&a.bot>=0?shortLabel(a.name,true,limit):callsign(chars,limit)
@@ -415,7 +419,7 @@ export function drawRanks(c,state,target,keys,cells=rankLayout(state,keys)){
       box(c,end-20,baseline-8,20,9,'#301e31')
       label(c,wait,end-1,baseline,pink,9,'right')
     }
-    if(!compact)label(c,a.value,630,baseline,a.lives===1?pink:a.lives===0?frost:ink,10,'right')
+    if(!compact)label(c,a.value,scoreX,baseline,a.lives===1?pink:a.lives===0?frost:ink,10,'right')
     if(!keys){
       const unit=Math.min(1,(height-9)/9),track=y+height-1-5*unit
       box(c,l+3,track,156*a.distance/max,1,color+'90')
@@ -439,7 +443,7 @@ function levelIntro(c,w,p,time){
   const zoom=1-.28*Math.max(0,1-age/.38)**3
   const pulse=Math.max(0,1-(number-left)/.58)**2
   c.save()
-  c.translate(c.canvas.width/640*232*(1-zoom),c.canvas.height/H*171*(1-zoom))
+  c.translate(fieldScale(c)*232*(1-zoom),c.canvas.height/H*171*(1-zoom))
   c.scale(zoom,zoom)
   c.globalAlpha=fade
   hudBox(c,70,111,324,119,'#061322ed')
@@ -580,7 +584,7 @@ export function cameraOffset(x){
   return inset-round(travel*2*inset)
 }
 function startWorld(c,dx){
-  const scale=c.canvas.width/640
+  const scale=fieldScale(c)
   c.save()
   c.beginPath()
   c.rect(round(inset*scale),0,round((W-inset)*scale)-round(inset*scale),c.canvas.height)
@@ -697,11 +701,12 @@ function ghosts(c,hud,rows,p,target,dx,motion,bullets){
       // The local hull can completely cover a rival at the same coordinates.
       // Keep the actual position intact and put a miniature on the callsign.
       if(stacked){
-        const scale=hud.canvas.width/640
+        const scale=fieldScale(hud)
         hud.save()
         hud.imageSmoothingEnabled=false
         hud.globalAlpha*=.88
-        sprite(hud,'ghost',(x-half+8)*scale,(y-3)*scale,a.ship,.32*scale,0,color,a.stage)
+        const sy=hud.canvas.height/H
+        sprite(hud,'ghost',(x-half+8)*scale,(y-3)*sy,a.ship,.32*Math.min(scale,sy),0,color,a.stage)
         hud.restore()
       }
       label(hud,text,x+(stacked?7:0),y,pilotInk(color),9,'center')
@@ -712,7 +717,7 @@ function ghosts(c,hud,rows,p,target,dx,motion,bullets){
   // The scene and high-resolution callsigns use separate canvases. Reveal
   // hostile rounds through the labels without moving the labels each frame.
   if(hud!==c&&placed.length){
-    const sx=hud.canvas.width/640,sy=hud.canvas.height/H
+    const sx=fieldScale(hud),sy=hud.canvas.height/H
     for(const [,kind,x,y] of bullets){
       const r=kind?12:5
       if(placed.some(a=>Math.abs(a.x-x)<a.half+r&&Math.abs(a.y-3-y)<6+r))
@@ -1212,7 +1217,7 @@ export function animateArrows(motion,markers,now){
 }
 // Rasterize one span per physical scanline to keep shallow lines continuous.
 function connector(c,pin,anchor,ahead,color){
-  const sx=c.canvas.width/640,sy=c.canvas.height/band
+  const sx=fieldScale(c),sy=c.canvas.height/band
   const x0=round((pin+.5)*sx),x1=round(anchor*sx)
   const y0=round((ahead?29:7)*sy)-(ahead?1:0),y1=round(18*sy)-(ahead?1:0)
   const steps=Math.abs(y1-y0),dir=ahead?-1:1,stroke=Math.max(1,round(.7*sx))
@@ -1453,6 +1458,8 @@ function survivalHud(c,{world:w,time,rows,id},p){
   }
 }
 function finishFrame(c,f,mode){
+  const field=c.fieldWidth
+  c.fieldWidth=undefined
   c.save()
   c.globalAlpha=.6*Math.max(0,1-f*5)
   hudBox(c,0,0,640,H,ink)
@@ -1466,4 +1473,5 @@ function finishFrame(c,f,mode){
   hudBox(c,214,158,212,42,'#070d1af0')
   label(c,mode==='survival'?'RUNDENENDE':'ZEIT ABGELAUFEN',320,186,amber,19,'center')
   c.restore()
+  c.fieldWidth=field
 }

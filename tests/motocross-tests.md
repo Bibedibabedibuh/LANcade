@@ -18,10 +18,14 @@ $env:LC_MOTOCROSS_STRESS = '1'
 node --test tests/motocross-replay.test.mjs
 node tests/motocross-starts.cjs runtime/LANcade.exe
 node tests/motocross-tunnel.cjs runtime/LANcade.exe
+node tests/motocross-hud.cjs runtime/LANcade.exe
+node tests/motocross-pursuit.cjs runtime/LANcade.exe
 node tests/motocross-browser.cjs runtime/LANcade.exe
 ```
 
-Ohne EXE-Argument verwenden die drei CJS-Skripte den lokalen Quellstand. Ohne LC_MOTOCROSS_LOG entstehen keine Messdateien. Ein neuer Ausgabeordner hält frühere Protokolle getrennt. LC_MOTOCROSS_STRESS aktiviert die längeren Prüfungen für den aktuellen Prozess und seine Kindprozesse. Für den kurzen Lauf den Wert wieder auf 0 setzen.
+Ohne EXE-Argument verwenden die CJS-Skripte den lokalen Quellstand. Ohne LC_MOTOCROSS_LOG entstehen keine Messdateien. Ein neuer Ausgabeordner hält frühere Protokolle getrennt. LC_MOTOCROSS_STRESS aktiviert die längeren Prüfungen für den aktuellen Prozess und seine Kindprozesse. Für den kurzen Lauf den Wert wieder auf 0 setzen.
+
+Der HUD-Test prüft die fünf Naturgewalten mit vorgegebenen Rennzuständen und den Wechsel in den Zuschauermodus. Der Verfolgungstest wartet im Schwarzwald auf den Erdrutsch und prüft nach dem Ausscheiden die Revanche mit ausgeschalteter Naturgewalt.
 
 ## Protokolle auswerten
 

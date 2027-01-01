@@ -63,7 +63,7 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
    previous=performance.now();carry=frame=0
    onStart?.([...clients.keys()],3000)
   }else if(m.type==='lobby'&&match){
-   show.stop();match=null;series=null;trim();onAbort?.()
+   onAbort?.();return returnToLobby()
   }else if(match)return
   else if(m.type==='set'&&Object.hasOwn(choices,m.key)&&choices[m.key].includes(m.value)){
    options[m.key]=m.value
@@ -144,7 +144,11 @@ export function createGame({host,session,beforeStart,onStart,onChange,onAbort,on
   }
   publish(true)
  }
- return {
+ function returnToLobby(){
+  show.stop();resumeAt=0;match=null;series=null;trim()
+  publish(true)
+ }
+ return {returnToLobby,
    debugState:()=>match,
   presentationDone:show.finished,leaderChanged:()=>publish(true),
   connect(ws,user){

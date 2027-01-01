@@ -362,7 +362,7 @@ async function test(){
     if(tactical){
       for(const f of [h,g]){
         await f.locator('[aria-controls="room-page-help"]').click()
-        await f.locator('details[data-topic=play]:not([open])>summary').click()
+        await f.locator('details[data-topic=special]:not([open])>summary').click()
       }
       await h.locator('#briefing').filter({hasText:target===3?'Sichere A und B':'EVAC'}).waitFor()
       await g.locator('#briefing').filter({hasText:target===3?'Bring die Bombe':'Bewache beide'}).waitFor()
@@ -793,11 +793,11 @@ async function test(){
     await wait(()=>state.seconds===150&&state.target===14)
   }
   await h.locator('.room-tab').last().click()
-  await h.locator('details[data-topic=extra] summary').click()
-  await h.locator('#help').click()
+  await h.locator('[data-topic=options]>summary').click()
+  await h.locator('[data-chapter=weapons]>summary').click()
   assert.equal(await h.locator('#arsenal canvas').count(),10)
   await h.locator('#arsenal').screenshot({path:path.join(shots,'Waffen.png')})
-  await h.locator('#rules button').click()
+  await h.locator('[data-topic=options]>summary').click()
   await h.locator('.room-tab').first().click()
   await host.keyboard.press('F2')
   await host.click('[data-action="slide"] [data-slot="0"]')

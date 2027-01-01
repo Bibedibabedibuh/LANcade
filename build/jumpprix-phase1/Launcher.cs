@@ -9,7 +9,7 @@ using System.Windows.Forms;
 // an application asset. Verification uses a separate, disposable profile.
 static class JumpPrix {
     const string Title = "Jump Prix · Super Mario World";
-    const string DefaultRom = @"C:\Temp\Super Mario World (USA).sfc";
+    static readonly string DefaultRom = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\..\Privatarchiv\Quellen\Super Mario World (USA).sfc"));
     const string RomHash = "0838e531fe22c077528febe14cb3ff7c492f1f5fa8de354192bdff7137c27f5b";
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Core = Path.Combine(Root, "windows");

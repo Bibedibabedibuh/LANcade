@@ -54,7 +54,13 @@ export function camera(canvas){
       y=Math.min(p.y-w*.35,target.y-w*.10)
     }
     if(targeting){w=W;x=W/2}
-    const a=instant||targeting||mode==='tanks'?1:1-Math.exp(-dt*8)
+    if(g.turn&&target&&shot&&g.shots.length>1){
+      const xs=[p.x,...g.shots.map(b=>b.x)]
+      const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...g.shots.map(b=>b.y))
+      w=clamp(Math.max(w,right-left+340,(p.y-top+190)*16/9),normal,W)
+      x=(left+right)/2;y=Math.min(p.y-w*.35,top-w*.1)
+    }
+    const a=instant||targeting||mode==='tanks'||g.turn&&reduced?1:1-Math.exp(-dt*(g.turn?.stage==='intro'?4:8))
     view.w+=(w-view.w)*a;view.h=view.w*9/16
     view.x+=(clamp(x-view.w/2,0,W-view.w)-view.x)*a
     view.x=clamp(view.x,0,W-view.w)

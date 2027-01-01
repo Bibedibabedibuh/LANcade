@@ -98,7 +98,7 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
       if(gate)gate(ws,()=>start(c,ws))
       else start(c,ws)
     }else if(m.type==='lobby'&&!session&&game?.phase==='finished'){
-      show.stop();game=null;broadcast()
+      return returnToLobby()
     }else if(!game){
       const idx=bots.findIndex(b=>b.id===m.id)
       if(m.type==='arena'&&Number.isInteger(m.arena)&&arenas[m.arena]&&(settings.mode<3||m.arena<5))arena=m.arena
@@ -204,7 +204,10 @@ export function createGame({host,session=false,beforePractice,beforeStart,onStar
     for(const c of clients.values()){clearTimeout(c.timer);c.ws?.close(4001)}
     clients.clear()
   }
-  return {
+  function returnToLobby(){
+    show.stop();game=null;broadcast()
+  }
+  return {returnToLobby,
     debugState:()=>game,
     status,watch,connect,close,updateUser,leave,presentationDone:show.finished}
 }

@@ -81,6 +81,7 @@ async function run(){
           return {...gl.info.render,cards}`)
         return route.fulfill({contentType:'text/javascript',body})
       })
+      await require('./vectorfall-artwork.cjs')(page)
       await page.goto('http://localhost:4417/')
       const data=await page.evaluate(probe,{base,mobile})
       assert.deepEqual(errors,[])

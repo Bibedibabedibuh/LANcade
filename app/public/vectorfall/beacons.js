@@ -85,7 +85,7 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
   const bounds={value:new T.Vector4()}
   illuminate(panels,lamps,false,bounds,mobile)
   illuminate(boxMat,lamps,true,bounds,mobile)
-  const opacity={value:0},drive={value:0},atlas=blastAtlas()
+  const opacity={value:0},drive={value:0},over={value:0},atlas=blastAtlas()
   // Three signed values share one small atlas. Black edging stays legible
   // even against a lit panel; its alpha is independent of additive sparks.
   const uptake={value:new T.Vector4()}
@@ -100,7 +100,7 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
   numbers.magFilter=T.LinearFilter
   const shieldHit=new T.Vector4()
   const blend=new T.ShaderMaterial({
-    uniforms:{shieldHit:{value:shieldHit},uptake,numbers:{value:numbers},debris:{value:atlas},exhaust:{value:flame.map},jetOpacity:opacity,drivePulse:drive},
+    uniforms:{shieldHit:{value:shieldHit},uptake,numbers:{value:numbers},debris:{value:atlas},exhaust:{value:flame.map},jetOpacity:opacity,drivePulse:drive,overdrive:over},
     vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false,
     // Premultiplied stream: emissive quads add light, smoke also absorbs it.
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,forceSinglePass:true,
@@ -117,7 +117,7 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
       }`,
     fragmentShader:`
       uniform sampler2D exhaust,debris,numbers;
-      uniform float jetOpacity,drivePulse;
+      uniform float jetOpacity,drivePulse,overdrive;
       uniform vec4 shieldHit;
       uniform vec4 uptake;
       varying vec2 coord;
@@ -128,6 +128,7 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
           vec4 texel=texture2D(exhaust,coord);
           float boost=max(drivePulse,0.),brake=max(-drivePulse,0.);
           vec3 cool=vec3(.025+.44*texel.b,1.,.34+.61*texel.g);
+          cool=mix(cool,vec3(.21+.79*texel.b,.65+.35*texel.g,1.45),overdrive);
           vec3 hot=vec3(1.,.011+.055*texel.b,.019+.025*texel.b);
           vec3 colour=mix(mix(texel.rgb,cool*texel.r,boost),hot*texel.r,brake);
           // Preserve the green / red drive cue over the collection pulse.
@@ -349,7 +350,7 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
       lamp.color.set(tint);lamp.intensity=power*9
       lamp.userData.flux.copy(lamp.color).multiplyScalar(power*1.17)
     }
-    // Place the main halo behind the opaque emblem. Keep the plus cut out.
+    // Place the main halo behind the opaque emblem. Keep the bolt readable.
     // Keep the vertical falloff inside the clear gap next to an arrow.
     const capped=y<1||y>2
     spread(z,x,y,(capped?2.83:4.9)*size,(capped?1.64:4.9)*size,tint,.88*pulse)
@@ -357,7 +358,7 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
     spread(z,x,.13,3.8,.51,tint,(y>2?.24:.68)*pulse)
     if(z-d<48){
       // A thin transparent glass envelope around the opaque, recessed face.
-      mist(z-.303*scale,x,y,.862*scale,.862*scale,0,tint,.58*pulse,27)
+      mist(z-.57*scale,x,y,1.1*scale,1.15*scale,0,tint,.58*pulse,27)
       deck(z-1.54,x,z+1.54,x,2.38,2.38,tint,(y>2?.17:.32)*pulse)
     }
   }
@@ -372,11 +373,11 @@ export function beacons(world,panels,boxMat,flame,mobile=false){
     color.set(tint)
     uptake.value.set(color.r,color.g,color.b,gain)
   }
-  function exhaust(jet,pulse,loss,scar,flicker=0){
+  function exhaust(jet,pulse,loss,scar,flicker=0,active=false){
     if(!jet.visible)return
     jet.updateWorldMatrix(true,false)
     const geo=jet.geometry,n=geo.drawRange.count/6*4,first=stream.count*4
-    opacity.value=flame.opacity;drive.value=pulse
+    opacity.value=flame.opacity;drive.value=pulse;over.value=active?1:0
     for(let i=0;i<n;i++){
       p.fromBufferAttribute(geo.attributes.position,i).applyMatrix4(jet.matrixWorld)
       p.toArray(stream.pos,3*(first+i))

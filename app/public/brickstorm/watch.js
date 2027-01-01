@@ -45,7 +45,7 @@ export function watch(state,focus){
       const previous=new Map(duelIds.map((id,i)=>[id,$('pair').children[i]]))
       const staying=duelIds.filter(id=>ids.includes(id)).map(id=>previous.get(id))
       const leaving=duelIds.filter(id=>!ids.includes(id)).map(id=>previous.get(id).querySelector('canvas'))
-      const change=previous.size&&prepareViewChange(staying,leaving)
+      const change=previous.size&&prepareViewChange(staying,leaving,get)
       duelIds=ids
       $('pair').replaceChildren(...pair.map(p=>{
         if(previous.has(p.id))return previous.get(p.id)

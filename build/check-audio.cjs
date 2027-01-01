@@ -7,7 +7,7 @@ const expected=require('./audio-sha256.json')
 module.exports=function checkAudio(app){
   const root=path.join(app,'public')
   const files=['triggerfriends/foley.wav']
-  for(const [folder,count] of [['party-music',20],['galaxy/raptor-local',27],['triggerfriends/audio',175]]){
+  for(const [folder,count] of [['party-music',11],['galaxy/raptor-local',27],['triggerfriends/audio',175]]){
     const base=path.join(root,folder)
     const entries=fs.readdirSync(base,{recursive:true,withFileTypes:true}).filter(entry=>!entry.isDirectory())
     if(entries.length!==count)throw Error(folder+': '+count+' Audiodateien erwartet')

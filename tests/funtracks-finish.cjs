@@ -53,8 +53,8 @@ async function run(){
       page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
       await page.route('**/*',route=>{
         const url=new URL(route.request().url())
-        const preview=url.pathname.match(/^\/funtracks\/(retro|ignition)\/([0-7])$/)
-        if(preview)return route.fulfill({path:path.resolve('out/funtracks/previews',preview[1]+'-'+preview[2]+'.jpg')})
+        const preview=url.pathname.match(/^\/funtracks\/(retro)\/([0-7])$/)
+        if(preview)return route.fulfill({path:path.resolve('resources/turbo-rally/previews',preview[1]+'-'+preview[2]+'.jpg')})
         const file=path.resolve(base,'.'+url.pathname)
         if(!file.startsWith(base+path.sep)||!fs.existsSync(file))return route.abort()
         if(file.endsWith('index.html'))return route.fulfill({contentType:'text/html',body:fs.readFileSync(file,'utf8').replace(/<script[^>]+src="\/(language|ui).js"><\/script>/g,'')})
@@ -62,7 +62,7 @@ async function run(){
       })
       await page.addInitScript(gl=>{
         if(gl)Object.defineProperty(navigator,'gpu',{value:undefined})
-        window.lcPersonal={graphicsSet:+gl}
+        window.lcPersonal={}
         window.PARTY={watching:true,keys:{action(){}},portrait(){},gameSocket:()=>window.stream={readyState:1,close(){}}}
       },gl)
       await page.goto('http://localhost:38975/funtracks/index.html')

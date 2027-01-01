@@ -8,7 +8,7 @@ const SHIELD = 2000;
 const TURBO=4000;
 const draft=(race,p)=>{
   const gap=race.players.reduce((d,q)=>q.dnf?d:Math.max(d,q.distance-p.distance),0);
-  return (gap>60?35:gap>30?20:gap>10?10:0)*(race.course==='photo'?1.5:1);
+  return (gap>60?35:gap>30?20:gap>10?10:0)*(race.course==='quick'?1.5:1);
 };
 function charge(p,value,wind){
   p.energy=Math.min(100,Math.round((p.energy+value*(1+wind/100))*100)/100);
@@ -34,10 +34,9 @@ function plan(p, elapsed, race) {
   let count, start=first;
   if(fence===0 && crossing-tail>=12*BEAT){
     count=flatRuns[p.flatRun++ % flatRuns.length];
-    if(course==='hell')count=[7,2,6,3,4][p.flatRun%5];
     if(crossing-tail<15*BEAT)count=3;
   }else if(fence<hurdles.length){
-    count=course==='classic'||course==='party'?fenceRuns[fence]:3;
+    count=course==='classic'?fenceRuns[fence]:3;
     // Leave room to switch hands from the last stroke to takeoff.
     const reserve=p.energy>=45&&p.energy<100&&p.hitCount>0?Math.min(650,travel/6):0;
     const last=Math.round((crossing-1100-reserve)/BEAT)*BEAT;
@@ -64,13 +63,13 @@ function plan(p, elapsed, race) {
 export function makeRace(roster, now, start = true, course='classic') {
   const {length:TRACK,interval:BEAT,hurdles}=getCourse(course);
   const DURATION=Math.ceil(TRACK/BASE+20)*1000;
-  const slots=course==='hell'?[1,2,3,4,5,6,7,10,11,14,15,16,17]:[1,2,3,4,5,8,9,10,13,14,15,16,17];
+  const slots=course==='quick'?[1,2,3,4,5,6,7,10,11,14,15,16,17]:[1,2,3,4,5,8,9,10,13,14,15,16,17];
   const beats=slots.map(n=>n*BEAT);
   const startAt = start ? now + 3000 : null;
   return {
     phase: start ? 'countdown' : 'lobby', now, startAt, endAt: start ? startAt + DURATION : null,
     course,trackLength: TRACK, beats, interval: BEAT, window: 95, perfect: 40, hurdles, jump,
-    divine:15, reach:course==='party'?30:18, warning:700, winners: [], places: [[], [], []],
+    divine:15, reach:course==='long'?30:18, warning:700, winners: [], places: [[], [], []],
     players: roster.map(({id, name, avatar, botLevel, online = true,style,persona}, lane) => ({
       id, name, avatar, botLevel, online,style,persona,lane, distance: 0, speed: 0, level: 0, hitCount: 0,
       beats: [...beats], planAt: beats.at(-1)-400, plannedFences: 0, flatRun: 0,
@@ -257,7 +256,7 @@ export function ride(race, id, action, roundTrip = 0) {
       p.combo = beat===p.lastBeat+1 ? p.combo+1 : 1;
       p.bestCombo = Math.max(p.bestCombo,p.combo);
       if(p.combo%8===0){p.bonusAt=now;p.level++}
-      if(p.combo%(race.course==='party'?8:16)===0)p.strikes=Math.min(2,p.strikes+1);
+      if(p.combo%(race.course==='long'?8:16)===0)p.strikes=Math.min(2,p.strikes+1);
       charge(p,(divine?7:perfect?5:2)+(p.combo%8===0?10:0)+(beat===0&&perfect?5:0),draft(race,p));
       p.lastBeat = beat;
       p.lastHitAt = now;

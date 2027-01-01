@@ -682,7 +682,7 @@ export function view(el,road,enabled){
     if(enhanced)effects.update(state,focus,road,cam)
     floorFx?.update(state,road,yaw)
     if(enhanced&&state.players.some(p=>p.horn))cam.flats=hornSprites(state.players,focus,!shot&&!fly?pose:null)
-    if(deluxe||ambient.beams||cam.flats)cam.mask=terrainMask(road)
+    if(deluxe||ambient.graded||cam.flats)cam.mask=terrainMask(road)
     if(deluxe){
       skyLayers??=layeredSky(sky,road)
       cam.light=lightFrame(style,weather,clock,ultra,state.reduced)
@@ -747,7 +747,7 @@ export function view(el,road,enabled){
           const sx=outside?edgeX+(Math.floor(tx)&(edgeSize-1)):tx
           const sy=outside?edgeY+(Math.floor(ty)&(edgeSize-1)):ty
           const rgb=gap?edgeColor:ground[level][((sy>>level)<<(11-level))+(sx>>level)]
-          const shaded=ambient.beams?nightPixel(rgb,(tx-1024)/density,(ty-1024)/density,cam,!gap&&!outside):rgb
+          const shaded=ambient.graded?nightPixel(rgb,(tx-1024)/density,(ty-1024)/density,cam,!gap&&!outside):rgb
           const surface=deluxe&&!gap?surfacePixel(materialPixel(shaded,tx,ty,cam,depth,sx,sy),tx,ty,cam,sx,sy):shaded
           let tone=ultra&&!gap?ultraPixel(surface,rgb,tx,ty,cam,depth,sx,sy):surface
           if(cam.flats&&!gap&&!outside&&cam.mask[Math.floor(ty*maskWidth/2048)*maskWidth+Math.floor(tx*maskWidth/2048)]!==5)
@@ -870,7 +870,7 @@ export function view(el,road,enabled){
     // Apply the weather to solid objects only. Coins, sparks and flames
     // retain their palette, including when a kart occludes its own exhaust.
     function shadeSprite(o){
-      if(!ambient.beams)return
+      if(!ambient.graded)return
       const shade=1-headlightAt(cam,o.viewX??o.x,o.viewY??o.y)*ambient.beams
       if(shade>.01)c.filter='saturate('+(1-shade*Math.min(.55,1-ambient.saturation)).toFixed(2)+') brightness('+
         (1-shade*Math.min(.40,1-ambient.brightness+.14*night)).toFixed(2)+')'
@@ -1402,7 +1402,7 @@ export function view(el,road,enabled){
           else if(drivers?.naturalWidth&&p.driver<8)c.drawImage(drivers,wrap(Math.round(facing*4/Math.PI),8)*64,p.driver*64,64,64,left,top,size,size)
           if(!flat&&!guest&&!star&&p.wheelDark&&wheelArt?.naturalWidth&&p.driver<8)
             c.drawImage(wheelArt,celebrate?640:frame*32,p.driver*32,32,32,left,top,size,size)
-          if(ambient.beams)c.filter='none'
+          if(ambient.graded)c.filter='none'
           if(rimLight){
             c.save()
             c.globalAlpha*=.33*rimLight

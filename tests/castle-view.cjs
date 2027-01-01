@@ -13,6 +13,7 @@ async function checkView(frame,software=false){
  return frame.locator('#roster').evaluate(async(el,{state,software})=>{
   const {Field,ready}=await import('./field.js')
   const {defaults,settings}=await import('./rules.js')
+  const {maxPitch}=await import('./perspective.js')
   const {pick}=await import('./selection.js')
   await ready
   const cv=document.createElement('canvas'),mini=document.createElement('canvas')
@@ -48,7 +49,7 @@ async function checkView(frame,software=false){
      floor=c.canvas.toDataURL()
      effects()
     },...args)
-    for(const angle of [0,28]){
+    for(const angle of [0,maxPitch]){
      f.pitch=angle;f.zoom=angle?1.98:1
      cv.style.width=angle?'946px':'840px'
      draw();draw()

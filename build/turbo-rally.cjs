@@ -7,24 +7,30 @@ const windows='windows-x64/fun_tracks_recomp.exe'
 const android='android-arm64/libturborally.so'
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 
-function raceFiles(manifest){
-  const files=JSON.parse(manifest)
-  if(!Array.isArray(files)||files.length!==261||new Set(files).size!==files.length||
-    files.some(name=>typeof name!=='string'||!/^([A-Z0-9_-]+\/)*[A-Z0-9_-]+\.[A-Z0-9]+$/.test(name)))
+function raceFiles(base=root){
+  const files=JSON.parse(fs.readFileSync(path.join(base,'data.json')))
+  const expected=['CARS/CARS.MSH','CARS/CARS.PLC']
+  for(const name of ['AUSTRIA','BRAZIL','CANADA','CARIB','ICELAND','JAPAN','USA'])
+    for(const ext of ['MSH','PLC','POS','SRF','TRI'])expected.push('LEVELS/'+name+'/'+name+'.'+ext)
+  if(!Array.isArray(files)||files.length!==expected.length||expected.some(name=>!files.includes(name)))
     throw Error('Turbo Rally: ungültige Spieldatenliste')
-  const names=['data.json',...files.map(name=>'data/'+name)]
-  for(const style of ['retro','ignition']){
-    names.push('previews/'+style+'-cover.jpg')
-    for(let i=0;i<8;i++)names.push('previews/'+style+'-'+i+'.jpg')
-  }
+  const names=['data.json','sfx.json','motors.json','previews/retro-cover.jpg',...files.map(name=>'data/'+name)]
+  for(let i=0;i<8;i++)names.push('art/'+i+'.trb','previews/retro-'+i+'.jpg')
   for(let i=0;i<11;i++)names.push('previews/car-'+i+'.png')
   for(let i=2;i<=7;i++)names.push('music/'+i+'.ogg')
-  return names
+  const bank=JSON.parse(fs.readFileSync(path.join(base,'sfx.json')))
+  const effects=Object.values(bank)
+  if(effects.length!==127||new Set(effects).size!==127||
+    Object.keys(bank).filter(id=>/^fx-\d+$/.test(id)).length!==105||
+    Object.keys(bank).filter(id=>/^motor-([0-9]|10)-[01]$/.test(id)).length!==22||
+    effects.some(name=>typeof name!=='string'||!/^sfx\/(?:[A-Z0-9_-]+\/)+[A-Z0-9_-]+\.wav$/.test(name)))
+    throw Error('Turbo Rally: ungültige Effektliste')
+  return names.concat(effects)
 }
 
 function verifyPack(base=root){
   const hashes=JSON.parse(fs.readFileSync(path.join(base,'sha256.json')))
-  const names=raceFiles(fs.readFileSync(path.join(base,'data.json')))
+  const names=raceFiles(base)
   const all=[...names,windows,android,'NOTICES.txt']
   if(Object.keys(hashes).length!==all.length)throw Error('Turbo Rally: unvollständiges Prüfverzeichnis')
   for(const name of all){

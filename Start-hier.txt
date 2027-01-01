@@ -1,4 +1,4 @@
-LANcade 1.33.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
+LANcade 1.34.0 für Windows 10 oder 11 (x64) mit .NET Framework 4.8 und WebView2
 25 Spiele mit bis zu zwölf Spielern auf Windows und Android
 
 LANcade TV für Beamer und Fernseher
@@ -119,9 +119,9 @@ Im Spielraum
 Jedes Spiel öffnet direkt sein Hauptmenü mit allen Einstellungen.
 Über das Tastatursymbol oder F2 änderst du deine Tasten.
 Jedes Spiel hat eigene Lobbymusik. In der Party-Lobby wählst du
-unter „Audio“ zwischen Jazz Lounge und zehn weiteren Musikschleifen.
+unter „Audio“ aus elf Synthwave- und Vaporwave-Titeln von „Neon Nights“.
 „Zufallswiedergabe“ mischt alle elf Titel nach jedem Durchlauf neu.
-Mit „Jazzfassungen“ spielt ein virtuelles Jazzensemble die zehn Titel.
+Ein einzeln ausgewählter Titel läuft in Dauerschleife.
 Mit dem Lautsprecher neben der Tastatur schaltest du für dieses Spiel
 die Lobbymusik ein oder aus. Die Effekte bleiben dabei hörbar.
 Links bearbeitet die Raumleitung „Einstellungen“ und „Regeln“.
@@ -304,6 +304,9 @@ oder startest mit vier Gliedern. Du bist dann 1,5 Sekunden geschützt.
 Deine Sammelsumme bleibt erhalten. Halte R gedrückt oder klicke auf
 deinen Platz, um die Rangliste zu vergrößern. Allein spielen kannst
 du mit „+ Bot“ oder „Auffüllen“.
+Bei „Last Cable Working“ (LMS) starten alle mit 1, 3 oder 5 Leben.
+Jeder ungeschützte Crash kostet ein Leben. Mit dem letzten Leben
+scheidest du aus und schaust zu. Das letzte Kabel gewinnt ohne Zeitlimit.
 In der Lobby wählt der Host die Arena und die Siegbedingung. Bei offenen
 Wänden verbinden markierte Durchgänge auf gegenüberliegenden Seiten jeweils
 eine Kachel. Die Regel „Wormholes“ verbindet gleichfarbige Tunnelöffnungen.
@@ -382,7 +385,11 @@ den Schild. Lücken beenden die Fahrt auch mit Schild. WebGL 2 erforderlich.
 
 SIEGEREHRUNG IN ALLEN 23 SPIELEN
 Alle Grundplätze erscheinen gemeinsam. Gewertete Boni folgen automatisch
-und zeigen Änderungen der Rangfolge. Bei reinen Ehrentiteln erscheint der
+und zeigen Änderungen der Rangfolge. Ein Countdown zeigt den Wechsel an.
+Für die Grundwertung gibt es mindestens 7,6 Sekunden, für die Boni mindestens
+10 Sekunden. Die Raumleitung kann sofort weiterklicken. In der Party-Session
+führt der Endstand zur nächsten Runde oder zur Gesamtwertung.
+Bei reinen Ehrentiteln erscheint der
 Endstand direkt. „Deine Runde“ zeigt deinen Platz. „Alle Auszeichnungen“
 und „Statistik“ öffnen die Details. In der Party-Session zeigt der Endstand
 deine Session-Punkte, den Prio-Faktor und das nächste Spiel.
@@ -685,10 +692,9 @@ BRICKSTORM
    mehrerer Titel werden addiert und können Plätze ändern. „Statistik“ zeigt
    alle 23 Titel und die Rundenwerte. Ein Stern markiert die Titelgewinner.
 9. Unter „Arenen“ wählt der Host eine von acht Bildkarten.
-   Unter „Deine Einstellungen“ wählst du Genre und Soundtrack.
-   „Zufällig“ spielt pro Runde ein Stück aus dem gewählten Genre.
-   „Tetris“ enthält drei Remixe, „Modern“ acht Arenastücke und
-   „Passend zur Arena“. Im Spiel regelt „Audio“ Musik und Effekte.
+   Unter „Deine Einstellungen“ wählst du bei „Soundtrack“ einen der
+   drei Tetris-Remixe A, B oder C. „Zufällig“ wählt pro Runde einen
+   der drei Titel. Im Spiel regelt „Audio“ Musik und Effekte.
 10. In den Spieloptionen kann der Host Fever, Comeback und Finale einzeln
     ein- und ausschalten. Standardmäßig sind alle drei aktiv.
     Drei Abräumzüge in Folge starten Fever mit 10 Sekunden doppelten
@@ -784,7 +790,8 @@ GALAXY BRAWL
    Shift links oder die rechte Maustaste zündet die
    Spezialwaffe. Die Leertaste löst eine Nova aus.
 4. Sammle goldene Doppelpfeile und bestätige das gewünschte Upgrade mit Enter.
-   Volle Felder werden übersprungen. Bei Vollausbau gibt es 250 Punkte.
+   Jede Kapsel rückt die Auswahl genau ein Feld weiter. Bei MAX hat Enter
+   keine Wirkung. Sind alle Felder voll, gibt es 250 Punkte pro Kapsel.
    Slot 6 zeigt bis zu fünf Novas. Beim Abschuss verlierst du rund 35 %
    der Ausbaustufen, auf Bullet Hell 50 %. Dein Nova-Vorrat halbiert sich.
    Nach dem Neustart hast du acht Sekunden für die Bergung am Abschussort.

@@ -2,11 +2,14 @@ import {botLevels as levels} from '../bot-levels.js'
 import {registerRoomSettings} from '../room-settings.js'
 import {rosterBots} from '../bot-controls.js'
 import {chaosOptions,availableEvents} from './chaos-options.js'
+import {eventDisplay} from './chaos-vfx.js'
 import {logo,piece} from './art.js'
-import {powers,selfPowers,enabledPowers,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,FAST_SPEED,events,FEVER_GOAL,FEVER_MS,OUTRO_MS} from './pieces.js'
+import {powers,selfPowers,enabledPowers,MAX_HANDICAP,COUNTER_MS,FLIGHT_MS,FAST_SPEED,events,FEVER_GOAL,FEVER_MS,OUTRO_MS,CHANCE_MS,RISE_INTERVAL,FINAL_MS,LOSS_MS} from './pieces.js'
 import {queue,draw} from './render.js'
+import {drawFinish,LAUNCH_MS,overdrive} from './phase-vfx.js'
+import {prepareWeather} from './weather.js'
 import {watchPad,menuAction} from './gamepad.js'
-import {play,tone,intensity,powerSound,coreSound,countdown,fanfare,setMusicArena} from './music.js'
+import {play,tone,intensity,powerSound,coreSound,countdown,fanfare} from './music.js'
 import {arenaPicker,showArena} from './arenas.js'
 import {ranking} from './rank.js'
 import {titles} from './standings.js'
@@ -110,14 +113,23 @@ function showScoreChoice(){
   $('continueScore').textContent=english?'Keep playing for a high score':'Für den Highscore weiterspielen'
   scorePrompt.showModal()
 }
+function setLoss(p,elapsed){
+  if(!p.out)return
+  // The outgoing duel board fades out within 420 ms. Keep the survivor's
+  // movement and the spectator hand-off independent of the effect.
+  p.lossMs=finale&&!watching&&p.id!==focusId?420:LOSS_MS
+  p.loss=Math.min(1,Math.max(0,elapsed-p.eliminated)/p.lossMs)
+}
 function finishAnimation(){
   const overlay=$('roundFinish'),start=performance.now()-OUTRO_MS-state.report.elapsed
-  const motion=!globalThis.LANcadeMotion?.matches
   if(overlay.hidden){
     if(!$('play').hidden)settleDuel()
     overlay.hidden=false
     const age=OUTRO_MS+state.report.elapsed
-    overlay.style.setProperty('--age',-age+'ms')
+    if(english){
+      overlay.querySelector('b').textContent='Round over'
+      overlay.querySelector('span').textContent='Standings'
+    }
     fanfare(true,age)
   }
   function frame(){
@@ -126,8 +138,9 @@ function finishAnimation(){
       state.report.elapsed=elapsed-OUTRO_MS
       return endScreen()
     }
-    if(motion&&!$('play').hidden){
-      for(const p of state.players)if(p.out)p.loss=Math.min(1,(state.elapsed-p.eliminated+elapsed)/700)
+    drawFinish(overlay,elapsed,!globalThis.LANcadeMotion.matches,overdrive())
+    if(!$('play').hidden){
+      for(const p of state.players)setLoss(p,state.elapsed+elapsed)
       if(watching){
         for(const field of $('pair').querySelectorAll('canvas'))draw(field,player(field.dataset.id))
       }else{
@@ -154,7 +167,6 @@ function connect(){
     cancelAnimationFrame(outroFrame)
     state=msg
     showArena(msg.options.arena)
-    setMusicArena(msg.options.arena)
     if(changed){
       stop()
       stopReport()
@@ -162,14 +174,14 @@ function connect(){
       clearAttack()
       aimLaser(null)
       $('audio').close()
-      $('guide').close();$('settingGuide').close();$('cancel').close()
+      $('guide').close();$('cancel').close()
       $('menu').hidden=state.phase!=='waiting'
       $('roundFinish').hidden=true
       $('play').hidden=state.phase!=='running'&&!keepField
       $('results').hidden=true
       clearTimeout(calloutTimer)
       $('callout').hidden=true
-      play(state.phase==='running',state.options.arena)
+      play(state.phase==='running')
       if(state.phase==='running')setup()
     }
     showScoreChoice()
@@ -255,17 +267,10 @@ function powerSettings(o,editable){
   return pool.length>0
 }
 // The same explanations are available by hover and keyboard.
-const tips=$('settingGuide').querySelector('dl')
 for(const entry of document.querySelectorAll('#setup .choices button, #settings label, #options label[data-tip]')){
   const control=entry.control||entry
   control.dataset.tip=entry.dataset.tip
   control.setAttribute('aria-description',entry.dataset.tip)
-  if(entry.closest('#powerChoices'))continue // Already listed in the power-up guide.
-  tips.append(node('dt',entry.textContent.trim()),node('dd',entry.dataset.tip))
-}
-$('settingTips').onclick=()=>{
-  $('settingGuide').showModal()
-  tips.scrollTop=0
 }
 $('difficulty').replaceChildren(...levels.map((text,i)=>new Option(text,i)))
 $('difficulty').value=1
@@ -385,6 +390,7 @@ const controllable=()=>main?.id===you&&!main.out
 function setup(){
   lastCount=undefined
   hasPowers=powerSettings(state.options,false)&&state.options.rules==='storm'
+  if(hasPowers)prepareWeather()
   $('fever').hidden=!state.options.fever
   eventKey=''
   main=player(you)||state.players[0]
@@ -419,6 +425,7 @@ function layout(){
   others=list.map(p=>{
     const b=node('button'),c=node('canvas'),name=node('span'),score=node('span')
     c.width=finale?360:120;c.height=2*c.width
+    c.dataset.id=p.id
     b.className='rival'
     name.className='player-name'
     b.append(name,c,score)
@@ -453,6 +460,7 @@ function showEvents(){
     tone(e.warning?76:88,.1,.25)
   }
   eventKey=key
+  eventDisplay($('eventBar'),$('eventIcon'),e)
   $('eventBar').classList.toggle('warning',!!e?.warning)
   $('eventBar').classList.toggle('active',!!e&&!e.warning)
   label($('eventName'),e?.name||'Chaosmodus')
@@ -465,26 +473,38 @@ function update(){
   attackSignals(state)
   main=player(focusId)
   const target=player(main.target),team=o.goal==='team',me=controllable()
-  for(const p of players)p.loss=p.out?Math.min(1,(elapsed-p.eliminated)/900):0
+  const active=players.filter(p=>!p.out)
+  const duel=active.length===2&&!!state.finalists
+  for(const p of players){
+    setLoss(p,elapsed)
+    p.chaos=state.chaos
+    p.opening=elapsed<LAUNCH_MS?elapsed:null
+    p.showCount=watching||p.id===focusId
+    p.finalTime=duel&&state.finalists.includes(p.id)?elapsed:null
+    p.riseIn=state.sudden?state.riseIn:null
+  }
   if(prior.id===you&&!prior.out&&main.out){stop();aimLaser(null);watchAt=performance.now()+1050}
   const enterWatch=watchAt&&performance.now()>=watchAt
   if(enterWatch){watching=true;watchAt=null}
   if(state.sudden&&!wasSudden){announce('SUDDEN DEATH');wasSudden=true;tone(43,0,.7,.06,'square')}
   const t=seconds(o.minutes*60000-Math.max(0,elapsed)),count=Math.max(0,seconds(-elapsed))
   if(lastCount!==count&&(count||lastCount>0))countdown(count)
+  if(lastCount>0&&!count&&!watching&&elapsed<LAUNCH_MS)announce(english?'GO!':'LOS!','launch')
   lastCount=count
   label($('timer'),state.sudden?'▲ '+seconds(state.riseIn)+' s':Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
   $('timer').classList.toggle('sudden',state.sudden)
+  if(state.sudden)$('timer').style.setProperty('--until-rise',state.riseIn/RISE_INTERVAL)
   label($('round'),watching?'Live':(main.id!==you?'Zuschauen':'Runde '+state.round)+(team?' · '+teamName[main.team]:''))
-  const active=players.filter(p=>!p.out)
   const enterDuel=!finale&&isFinal()&&!watching&&active.length===2
-    ?prepareDuel(portrait.matches):null
+    ?prepareDuel(portrait.matches,player):null
   if(isFinal()!==finale)layout()
   const solo=settleDuel()
-  const duel=active.length===2&&!!state.finalists
+  $('round').classList.toggle('crowned',duel)
   if(duel){
     const remaining=state.finalIn
-    label($('round'),'Finale'+(remaining!=null&&remaining<=o.minutes*60000-elapsed?' · '+seconds(remaining)+' s':''))
+    const timed=remaining!=null&&remaining<=o.minutes*60000-elapsed
+    $('round').style.setProperty('--until-final',timed?remaining/FINAL_MS:1)
+    label($('round'),'Finale'+(timed?' · '+seconds(remaining)+' s':''))
   }
   if(state.scoreChoice)label($('round'),(english?'Decision · ':'Entscheidung · ')+seconds(state.scoreChoice.ms)+' s')
   showEvents()
@@ -496,10 +516,14 @@ function update(){
     const threat=p.warning||p.incoming
     return threat&&threat.ms<=460&&(p.critical||height(p)+(threat.rows||0)>=19||threat.item==='Tausch')
   })
-  intensity(watching?Math.max(0,...active.map(height)):height(main),duel,
-    watching?Math.max(0,...active.map(p=>p.combo)):main.combo,state.sudden,decisive,!watching&&!!main.fever)
+  intensity(watching?Math.max(0,...active.map(height)):height(main),
+    watching?Math.max(0,...active.map(p=>p.combo)):main.combo,decisive,!watching&&!!main.fever)
   ranking(state,focusId,watching)
+  // Use the rank button's slot for Live until the spectator view takes
+  // over. A new navigation row would move the well during the fracture.
+  if(watchAt)$('showRanks').hidden=true
   $('watch').hidden=me
+  $('watch').classList.toggle('handoff',!!watchAt)
   label($('watch'),watching?'Einzelansicht':'Live')
   $('arena').hidden=watching
   $('spectator').hidden=!watching
@@ -508,7 +532,7 @@ function update(){
   playerName($('focusName'),main)
   $('focusName').hidden=finale||main.id===you&&!main.handicap
   if(finale)playerName($('finalName'),main)
-  $('fast').hidden=!host||players.some(p=>!p.out&&p.cpu===undefined)
+  $('fast').hidden=!!watchAt||!host||players.some(p=>!p.out&&p.cpu===undefined)
   label($('fast'),state.fast?'Normaltempo':'Bots vorspulen · '+FAST_SPEED+'×')
   $('fast').setAttribute('aria-pressed',state.fast)
   $('timer').dataset.speed=state.fast?' · '+FAST_SPEED+'×':''
@@ -546,10 +570,13 @@ function update(){
   if(main.chance){
     if(!prior.chance){tone(60);tone(60,.18)}
     const {rows,ms}=main.chance
+    $('chance').style.setProperty('--chance-left',ms/CHANCE_MS)
     label($('chance').lastElementChild,rows+(rows===1?' Reihe':' Reihen')+' · '+remaining(ms))
   }
   $('banner').hidden=!count&&!main.out
-  label($('banner'),count||'Ausgeschieden')
+  $('banner').classList.toggle('counting',!!count)
+  $('banner').classList.toggle('eliminated',!!main.out)
+  label($('banner'),count||(main.out?'Ausgeschieden':''))
   const found=main.pickup?.items
   const released=main.pickup&&main.pickup.n!==prior.pickup?.n
   const notice=found?(!found.length?'Inventar voll':'✦ + '+(found.length===1?found[0]:found.length+' Extras')):
@@ -561,6 +588,9 @@ function update(){
   if(hasPowers)label($('coreHint'),main.core>=0?'Magischer Kern · Reihe abräumen':
     main.untilCore===1?'Kern im nächsten Stein':'Kern in '+main.untilCore+' Steinen')
   for(const k of ['score','lines','level','combo'])label($(k),main[k].toLocaleString('de-DE'))
+  $('combo').classList.toggle('linked',main.combo>1)
+  $('combo').classList.toggle('surge',main.combo>=4)
+  $('counter').classList.toggle('partial',!!(main.anim.counter&&main.partialCounter&&incoming?.rows))
   $('hold').disabled=!me||main.held
   if(!solo)$('target').hidden=!target
   if(target){
@@ -576,6 +606,7 @@ function update(){
     $('effects').dataset.key=effects.join()
     $('effects').replaceChildren(...effects.map(s=>node('span',s)))
   }
+  $('slots').classList.toggle('jackpot',!!main.anim.jackpot)
   if(o.rules==='storm')main.inventory.forEach((v,i)=>{
     const b=$('slots').children[i]
     b.disabled=!me||!v
@@ -597,24 +628,26 @@ function update(){
   }
   if(main.lines>prior.lines){
     if(!released){tone(76);tone(83,.06);tone(88,.12,.25)}
-    if(main.flash?.perfect)announce('PERFECT CLEAR! +'+main.flash.bonus)
-    else if(main.combo>1)announce('COMBO ×'+main.combo)
+    if(main.flash?.perfect)announce('PERFECT CLEAR! +'+main.flash.bonus,'perfect')
+    else if(main.combo>1)announce('COMBO ×'+main.combo,main.combo>=4?'surge':'linked')
     else if(main.flash?.total>=4)announce('STORM ×'+main.flash.total)
     else if(main.flash?.waves>1)announce('KETTE ×'+main.flash.waves)
   }
   else if(!released&&main.score>prior.score+1)tone(47)
   if(main.anim.rewind&&!prior.anim.rewind)announce('ZEITSPRUNG!')
   if(main.anim.rescue&&!prior.anim.rescue)announce('GERETTET!')
-  if(main.countered>prior.countered&&incoming?.rows&&!main.flash?.perfect)announce('KONTER −'+(main.countered-prior.countered))
+  if(main.countered>prior.countered&&!main.flash?.perfect){
+    announce('KONTER −'+(main.countered-prior.countered),main.partialCounter?'partial':'counter')
+  }
   if(main.fever&&!prior.fever&&!main.flash?.perfect)announce('FEVER ×2')
   if(main.anim.comeback&&!prior.anim.comeback){
-    announce('COMEBACK · −2 REIHEN')
+    announce('COMEBACK · −2 REIHEN','recovered')
     tone(76);tone(81,.1);tone(88,.2,.4)
   }
   draw($('field'),main,true,column)
   label($('previewLabel'),main.blackout?'Stromausfall':'Vorschau')
   $('preview').classList.toggle('blackout',main.blackout)
-  queue($('next'),main.next,main.untilCore,main.nextCore,finale&&portrait.matches)
+  queue($('next'),main.next,main.untilCore,main.nextCore,finale&&portrait.matches,main)
   queue($('hold').querySelector('canvas'),[main.hold],1,main.holdCore)
   for(const {id,b,c,name,score} of others){
     const p=player(id),enemy=!team||p.team!==main.team,chosen=id===main.target
@@ -646,6 +679,7 @@ function cycleField(step){
   focus(live[index].id)
 }
 $('watch').onclick=()=>{
+  watchAt=null
   if(watching)focus(state.finalists&&player(focusId)?.out?state.finalists.find(id=>!player(id).out)||focusId:focusId)
   else{watching=true;resetWatch();update()}
 }
@@ -666,11 +700,12 @@ $('field').onpointerdown=e=>{
   const rect=$('field').getBoundingClientRect()
   shoot(Math.floor((e.clientX-rect.left)*10/rect.width),e.timeStamp)
 }
-function announce(text){
+function announce(text,kind=''){
   clearTimeout(calloutTimer)
+  $('callout').dataset.kind=kind
   label($('callout'),text)
   $('callout').hidden=false
-  if(!globalThis.LANcadeMotion?.matches)animateCallout()
+  if(overdrive()&&!globalThis.LANcadeMotion?.matches)animateCallout()
   calloutTimer=setTimeout(()=>$('callout').hidden=true,1050)
 }
 function animateCallout(){
@@ -729,7 +764,9 @@ function bindings(){
   if(padMenu&&padWatch){
     const menu=id=>party.keys.padLabel('brickstormMenu',id)
     const watch=id=>party.keys.padLabel('brickstormWatch',id)
-    $('padNavigation').textContent='Feld wechseln mit '+[menu('previous'),menu('down'),menu('slot1'),menu('slot2')].join(', ')+
+    $('padNavigation').textContent=document.documentElement.lang==='en'?
+      'Move between fields with '+[menu('previous'),menu('down'),menu('slot1'),menu('slot2')].join(', ')+'. Change values with '+menu('left')+' or '+menu('right')+'. Confirm with '+menu('up')+', close with '+menu('ccw')+', start with '+menu('start')+'.':
+      'Feld wechseln mit '+[menu('previous'),menu('down'),menu('slot1'),menu('slot2')].join(', ')+
       '. Wert ändern mit '+menu('left')+' oder '+menu('right')+'. Bestätigen mit '+menu('up')+', schließen mit '+menu('ccw')+
       ', starten mit '+menu('start')+'.'
     $('padSpectator').textContent='Mit '+watch('left')+' und '+watch('right')+' wechselst du zwischen aktiven Spielfeldern. '+

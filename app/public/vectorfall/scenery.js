@@ -2,7 +2,7 @@ import {tile as tex} from './art.js'
 
 const {sin,cos,PI}=Math
 const white='#fffdf4',steel='#888e9e',ink='#1b2032',rust='#c64b31'
-export const seam=['#bce3ed','#ffae52','#afade8']
+export const seam=['#bce3ed','#ffae52','#afade8','#ffab52','#55fcff','#28ffe7','#9e83ff','#ffdb66']
 // The first run retains the familiar tunnel entrance. Subsequent spans
 // vary in length and openness. All decisions use absolute track metres,
 // independent of speed, camera position, LOD and pool eviction.

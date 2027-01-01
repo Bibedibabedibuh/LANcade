@@ -12,7 +12,12 @@
 <option value="standard">Last Pilot Standing</option><option value="pure">Pure Skill</option>
 <option value="hard">Hardcore</option><option value="solo">Endless Solo</option></select></label>
 <label id="sectorRow">Startsektor<select id="sector"><option value="-1">Zufall</option>
-<option value="0">Metroplex</option><option value="1">Foundry</option><option value="2">Meltdown</option></select></label>
+<option value="0">Metroplex</option><option value="1">Foundry</option><option value="2">Meltdown</option>
+<option value="3">Polar Rift</option>
+<option value="4">Tidal Lock</option>
+<option value="5">Solar Spine</option>
+<option value="6">Orbital Relay</option>
+<option value="7">Canopy Run</option></select></label>
 <img id="sectorPreview" alt="" src="0.webp">
 <div class="host-fields" id="tuning">
 <label>Tempo<select id="tempo"><option value="85">85 %</option><option value="100">100 %</option><option value="115">115 %</option></select></label>
@@ -21,6 +26,7 @@
 <label><input type="checkbox" id="repeat"> Seed wiederholen</label>
 </div>
 <p id="vfControls"></p><p id="vfMode"></p>
+<div id="vfPowers" translate="no"></div>
 <div id="pilot"></div><b id="count" class="lc-count"></b><div id="roster"></div>
 <div id="bots"><button id="add">+ Bot</button><button id="fill">Auffüllen</button><button id="clear">Alle Bots entfernen</button></div>
 <div id="waiting"></div><button id="start" class="lc-start" disabled>Runde starten</button>
@@ -41,9 +47,12 @@
   <button id="outer" type="button"><b id="routeB"></b><small id="levelB"></small><span id="riskB"></span><span class="pack" id="packB"></span></button>
  </div>
  <div id="warning"></div><div id="feedback" role="status"></div><div id="prompt"></div><div id="following"></div>
- <div class="bottom left"><b id="shield"></b><meter id="power" min="0" max="100"></meter><small id="charge"></small></div>
+ <div class="bottom left" id="energyPanel"><b id="shield"></b><div id="energyTrack"><meter id="power" min="0" max="100" aria-labelledby="charge"></meter><i id="costMark" hidden></i></div><small id="charge"></small><span id="gain"></span></div>
  <div class="bottom middle" id="velocity"><b id="speed"></b> km/h</div>
- <div class="bottom right"><b id="ability"></b><small id="controls"></small></div>
+ <div class="bottom right" id="powerPanel">
+  <div class="vf-choice"><b id="ability"></b><span id="powerState"></span></div>
+  <span id="purpose"></span><small id="controls"></small>
+ </div>
  <button type="button" id="skipBots" hidden>Bot-Finale überspringen</button>
  <button id="followNow" hidden>Finale verfolgen</button>
  <div id="camera" hidden>

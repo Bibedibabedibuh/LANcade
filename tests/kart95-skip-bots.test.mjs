@@ -4,7 +4,7 @@ import {EventEmitter} from 'node:events'
 import {createGame} from '../app/games/kart95/index.mjs'
 import {step} from '../app/games/kart95/race.mjs'
 import {installPacks} from '../app/games/kart95/packs.mjs'
-import {cupBoardMs} from '../app/public/kart95/track.js'
+import {cupBoardMs,victoryMs} from '../app/public/kart95/track.js'
 
 installPacks(process.env.LANCADE_KART95_PACKS||'app/kart95-packs',new Map())
 
@@ -110,6 +110,20 @@ for(const mode of ['race','series','cup'])test(mode+' finishes bots with regular
   g.skip(0,1)
   assert.ok(!g.game.debugState().fastForward)
   assert.equal(g.reports.length,0)
+})
+
+for(const format of [0,1,2,3])test('Race format '+format+' reserves the closing shot before bonus points',t=>{
+  const g=room(t,{format,bonusAwards:true},format===3?3:1)
+  g.advance(8000)
+  g.race.players[0].drifts=999
+  if(format!==1)g.race.end=g.race.tick+120
+  for(let i=0;i<60&&g.state.phase==='running';i++)g.advance(1000)
+  assert.equal(g.state.phase,'finished')
+  if(format===1)assert.ok(g.state.players.find(p=>p.survived)?.rank===1)
+  if(format>=2)assert.equal(g.state.teams.length,format)
+  assert.ok(g.state.baseResult?.length)
+  assert.ok(g.state.report.elapsed< -victoryMs+200)
+  assert.equal(g.state.report.step,0)
 })
 
 test('A disconnected racer blocks skipping until the reconnect window expires',t=>{

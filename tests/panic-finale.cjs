@@ -20,6 +20,7 @@ async function run(){
   const page=await browser.newPage({viewport:{width:1280,height:800},hasTouch:true,userAgent:'Chrome LANcadeHandheld/1'})
   page.setDefaultTimeout(7500)
   const errors=[],sent=[]
+  await require('./room-audio.cjs').instrument(page)
   page.on('pageerror',err=>{errors.push(err.message);console.error(err)})
   let socket,you='0'
   await page.routeWebSocket('**/socket/panic',ws=>{
@@ -37,6 +38,10 @@ async function run(){
     assert.ok(socket&&socket!==old)
   }
   await waitSocket()
+  await el('track').evaluate(s=>{
+    s.value='lakitu-s-stage'
+    s.dispatchEvent(new Event('change'))
+  })
   let round=1
   const names=['Kim','Jo','Lea','Ben','Ella','Tom','Max','Lia','Will','Liz','Finn','Mo']
   function snapshot(active,count=4,mode='royale'){
@@ -88,6 +93,17 @@ async function run(){
   send(snapshot([0,1,2,3]))
   await el('field').waitFor()
   await page.locator('iframe').focus()
+  await page.keyboard.press('Shift')
+  const signal=()=>el('field').evaluate(()=>window.roomSignal())
+  await page.waitForTimeout(500)
+  assert.equal(await signal(),true,'music during play')
+  assert.equal(await el('nowPlaying').textContent(),"Lakitu's Stage")
+  send({...snapshot([0,1,2,3]),paused:true})
+  await page.waitForTimeout(550)
+  assert.equal(await signal(),false,'pause mutes all sustained notes')
+  send(snapshot([0,1,2,3]))
+  await page.waitForTimeout(450)
+  assert.equal(await signal(),true,'music resumes')
   const clicks=()=>el('field').evaluate(c=>c.clicks)
   await el('field').evaluate(c=>{
     const start=OscillatorNode.prototype.start
@@ -278,6 +294,8 @@ async function run(){
   send({...snapshot([1]),phase:'finished',duelAt:22800,duelIds:['1','2'],awards:[],
     report:{round,awards:[],elapsed:0,step:0,unlock:0}})
   await el('reportMeta').filter({hasText:'Jo gegen Lea · 0,7 s'}).waitFor()
+  await page.waitForTimeout(1250)
+  assert.equal(await signal(),true,'music continues beneath ceremony cues')
   assert.ok(await el('task').isHidden())
   assert.deepEqual(sent.filter(m=>m.type==='input'),[])
   assert.deepEqual(errors,[])

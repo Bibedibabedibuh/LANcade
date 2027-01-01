@@ -7,7 +7,8 @@ import { RaceMusic } from './music.js'
 import { raceCommentary } from './commentary.js'
 import {showPhoto} from './photo.js'
 import {personas,personaLabel} from './personas.js'
-import {courses} from './courses.js'
+import {courses,getCourse,restoredCourse} from './courses.js'
+import {registerRoomSettings} from '../room-settings.js'
 import {clearsJump,jumpGrade,jumpPosition,jumpStops} from './jump.js'
 import {distanceAfter,pace,timeToFence} from './pace.js'
 import {ruleMs,samePlace,beatCue} from './timing.js'
@@ -262,7 +263,8 @@ function keys(){
   $('padClose').dataset.pad=race('jump')
   text($('padInstruction'),en?'Tap '+race('crop')+' ten times as briefly as possible.':
     'Drücke '+race('crop')+' zehnmal möglichst kurz.')
-  text($('botHint'),menu('left')+'/'+menu('right')+' · Stärke   '+menu('addBot')+' · Hinzufügen   '+menu('jump')+' · Letzten Bot entfernen')
+  $('botHint').translate=false
+  text($('botHint'),menu('left')+'/'+menu('right')+(en?' · Difficulty   ':' · Stärke   ')+menu('addBot')+(en?' · Add   ':' · Hinzufügen   ')+menu('jump')+(en?' · Remove last bot':' · Letzten Bot entfernen'))
   text($('padHint'),race('crop')+' für Gerte, '+race('jump')+' für Sprung, '+race('left')+'/'+race('right')+
     ' für Seitenhiebe. Taktprobe mit '+menu('crop')+'.')
   for(const [button,key] of Object.entries({nextAward:'crop',skipReport:'crop',reportBack:'jump',details:'details',again:'start'})){
@@ -387,6 +389,7 @@ window.addEventListener('keydown',event=>{
   const key=party?.keys?.action('galopp',event.code)
   if(actions.includes(key))showPad(false)
   if(!document.body.classList.contains('playing')){
+    if(event.target.name==='course')return
     if(state?.phase==='lobby'&&event.target!==timingEnabled&&key==='crop'&&(practice!==null||event.target===$('listen'))){
       event.preventDefault()
       if(!event.repeat)rehearse()
@@ -413,36 +416,47 @@ for(const key of actions){
   button.addEventListener('contextmenu',event=>event.preventDefault())
 }
 $('start').onclick=()=>send({type:'start'})
-const courseTips={
-  classic:['Fünf Schläge, Pause, drei Schläge.','Five beats, rest, three beats.'],
-  quick:['Kurzer Sprint mit zwei Hürden.','Short sprint over two hurdles.'],
-  long:['Ruhiger Takt auf der Langstrecke.','Steady beat over a long distance.'],
-  rails:['Alle 70 Meter eine Hürde ab Meter 470.','Hurdles every 70 metres from 470 m.'],
-  night:['Flutlicht und Neonspuren.','Floodlights and neon trails.'],
-  party:['Alle 8 Treffer ein Seitenhieb, 30 m Reichweite.','One whip charge every 8 hits, 30 m range.'],
-  hell:['Wechselnde Serien mit bis zu sieben Schlägen.','Varying patterns of up to seven beats.'],
-  photo:['50 % mehr Windschattenbonus.','50% stronger drafting bonus.']
-}
-for(const course of courses){
-  const option=new Option(course.names[Number(en)],course.id)
-  option.dataset.tip=courseTips[course.id][Number(en)]
-  $('course').add(option)
-}
-$('course').onchange=()=>send({type:'course',id:$('course').value})
+registerRoomSettings('galopp',{
+  defaults:()=>({}),read:()=>({}),
+  // The shared menu calls the adapter before selecting the saved radio.
+  apply(values){if(values.course)values.course=restoredCourse(values.course)}
+})
+const courseInputs=courses.map(course=>{
+  const card=document.createElement('label')
+  const input=document.createElement('input')
+  input.type='radio'
+  input.name='course'
+  input.value=course.id
+  input.setAttribute('aria-description',course.tips[Number(en)])
+  input.onchange=()=>send({type:'course',id:course.id})
+  const image=new Image()
+  image.alt=course.landscape[Number(en)]
+  image.decoding='async'
+  image.onerror=()=>{image.hidden=true}
+  image.src=new URL('./neon/'+course.scene+'.png',import.meta.url)
+  const title=document.createElement('strong')
+  title.textContent=course.names[Number(en)]
+  const stats=document.createElement('span')
+  stats.textContent=course.length+' m · '+60000/course.interval+' BPM'
+  card.dataset.tip=course.tips[Number(en)]
+  card.append(input,image,title,stats)
+  $('courseCards').append(card)
+  return input
+})
 function showCourse(host){
   $('course').disabled=!host||!live
-  $('course').value=state.course
+  for(const input of courseInputs)input.checked=input.value===state.course
   const bpm=60000/state.interval+' BPM'
   if(practice===null)text($('listen').lastElementChild,bpm)
   if($('courseMap').dataset.course===state.course)return
   $('courseMap').dataset.course=state.course
-  text($('event'),state.trackLength+' m · '+bpm+' · '+state.hurdles.length+(en?' hurdles':' Hürden'))
+  text($('event'),state.hurdles.length+(en?' hurdles':' Hürden'))
   $('courseMap').replaceChildren(...state.hurdles.map(m=>{
     const rail=document.createElement('i')
     rail.style.left=m/state.trackLength*100+'%'
     return rail
   }))
-  text($('courseHint'),courseTips[state.course][Number(en)])
+  text($('courseHint'),getCourse(state.course).tips[Number(en)])
 }
 $('addBot').onclick=()=>send({type:'bot',action:'add',level:Number($('botLevel').value)})
 const difficulty=level=>$('botLevel').options[level]?.text
@@ -485,7 +499,7 @@ window.addEventListener('lancadepersonalchange',publishPortrait)
 const raceBadge=document.createElement('div')
 raceBadge.className='race-badge'
 raceBadge.append(document.createElement('i'),document.createElement('span'))
-$('hud').append(raceBadge)
+$('position').prepend(raceBadge)
 function panel(){
   publishPortrait()
   const host=state.hostId===id
@@ -556,6 +570,12 @@ function panel(){
 // Follow a lane locally. Each rider has a different rhythm chart, even
 // though the race clock is shared. Never send camera input to the server.
 function follow(focus,reset=false){
+  if(raceBadge.dataset.index!==String(focus.portrait||0)){
+    raceBadge.dataset.index=focus.portrait||0
+    badge(raceBadge.firstChild,focus)
+    raceBadge.firstChild.hidden=!focus.portrait
+  }
+  text(raceBadge.lastChild,raceName(focus))
   if(focusId!==focus.id){
     markerMap.get(focusId)?.classList.remove('you')
     rankRows.get(focusId)?.setAttribute('aria-pressed','false')
@@ -569,7 +589,6 @@ function follow(focus,reset=false){
   const distance=focus.distance
   music.stage=distance>=state.trackLength-150?4:distance>=state.trackLength*.6875?3:
     distance>=state.trackLength*.4375?2:distance>=state.trackLength*.1875?1:0
-  music.neon=state.course==='night'
   music.intensity=focus.turboUntil>state.now?3:focus.perfectRun>=8?2:focus.perfectRun>=4?1:0
   music.sync(origin,state.interval,music.stage===4?2:music.stage>=2?1:0,reset,state.beats)
 }
@@ -687,6 +706,8 @@ function snapshot(next){
   const before=state
   received=performance.now()
   state=next
+  music.neon=state.course==='rails'
+  if(before?.course!==state.course)track.selectCourse?.(state.course)
   if(before?.startAt!==state.startAt){
     localStroke=null
     duelFence=parriedSide=skippedImpact=null
@@ -704,13 +725,6 @@ function snapshot(next){
     if(before?.phase==='lobby')timing.reset()
   }
   watching=!player
-  const portrait=player?.portrait
-  raceBadge.hidden=!portrait||player.finishAt!=null
-  if(portrait&&raceBadge.dataset.index!==String(portrait)){
-    raceBadge.dataset.index=portrait
-    badge(raceBadge.firstChild,player)
-    text(raceBadge.lastChild,raceName(player))
-  }
   const wasWatching=watchList.length>0
   watchList=playing&&(watching||player.finishAt!=null)
     ?state.players.filter(p=>!p.dnf&&p.finishAt==null):[]
@@ -844,6 +858,7 @@ function controls(focus,now,hot,group){
   const blocked=state.phase!=='race'||stun||kick||!live
   const turbo=$('turbo'),remaining=focus.turboUntil-now
   turbo.disabled=blocked||focus.energy<100||remaining>0
+  turbo.classList.toggle('draft',!!focus.wind)
   const charge=remaining>0?remaining/40:focus.energy
   turbo.style.setProperty('--charge',Math.floor(charge)+'%')
   turbo.classList.toggle('boost',remaining>0)
@@ -868,7 +883,7 @@ function controls(focus,now,hot,group){
   jump.classList.toggle('near',ms<1900)
   const approaching=available&&(takeOff||group.rest&&ms<1650&&ms>=state.jump.late)
   text(buttons.jump,cleared?jumpLabels[focus.jumpGrade]:crash?(en?'Missed!':'Gerissen!'):age(now,focus.jumpAt)<state.jump.duration?(en?'Airborne':'In der Luft'):
-    takeOff?(en?'Jump!':'Spring!'):toFence<80?'In '+Math.ceil(toFence)+' m':focus.nextHurdle===0?(en?'From ':'Ab ')+state.hurdles[0]+' m':focus.cleared+' / '+state.hurdles.length)
+    takeOff?(en?'Jump!':'Spring!'):obstacle!=null?Math.max(0,Math.ceil(toFence))+' m':focus.cleared+' / '+state.hurdles.length)
   visible(jumpCue,approaching)
   if(approaching){
     const grade=takeOff&&jumpGrade(ms)
@@ -885,6 +900,7 @@ function controls(focus,now,hot,group){
     const defend=focus.incoming?.side===side
     const phase=defend&&defensePhase(focus.incoming,now)
     $(side).classList.toggle('warn',defend)
+    $(side).classList.toggle('opponent',!!target)
     $(side).classList.toggle('parry',phase==='parry'||phase==='counter')
     $(side).disabled=blocked||(focus.incoming?!defend||focus.incoming.tried:
       !focus.strikes||age(now,focus.attackAt)<900||!target||!!protectedNow)
@@ -945,6 +961,10 @@ function overlay(focus,now,{elapsed,hot,approach}){
   text($('field'),' / '+state.players.length)
   text($('speed'),String(Math.round(Math.max(0,focus.speed)*3.6)))
   text($('level'),'Stufe '+focus.level)
+  const boost=focus.turboUntil-now
+  const charge=Math.floor(boost>0?boost/40:focus.energy)
+  text($('chargeValue'),boost>0?(boost/1000).toFixed(1)+' s':charge+' %')
+  $('chargeValue').closest('.pace').style.setProperty('--charge',charge+'%')
   const metres=watchList.length?state.players[focus.lane].distance:focus.distance
   text($('metres'),Math.floor(metres)+' / '+state.trackLength+' m')
   const count=Math.ceil(-elapsed/state.interval)
@@ -964,8 +984,8 @@ function overlay(focus,now,{elapsed,hot,approach}){
     lamps[i].classList.toggle('lit',n<=focus.lastBeat&&n>focus.lastBeat-focus.combo)
     lamps[i].classList.toggle('beat',n===nextBeat&&hot)
   }
-  text($('phrase'),group.done?(en?'Home stretch':'Zielgerade'):group.rest?(en?'Rest':'Pause'):group.count===10?'Finale':group.count+(en?' beats':'er'))
-  text($('chain'),group.rest&&!group.done?(en?'Next ':'Dann ')+group.count+'×':focus.combo?(en?'Streak ×':'Serie ×')+focus.combo:60000/state.interval+' BPM')
+  text($('phrase'),group.done?(en?'Home stretch':'Zielgerade'):group.rest?(en?'Rest':'Pause'):60000/state.interval+' BPM')
+  text($('chain'),group.rest&&!group.done?(en?'Next ':'Dann ')+group.count+'×':focus.combo?(en?'Streak ×':'Serie ×')+focus.combo:group.done?'':group.count===10?'Finale':group.count+'×')
   $('pulse').style.visibility=globalThis.lcPersonal?.pulse===false?'hidden':''
   $('pulse').classList.toggle('fire',focus.combo>=8||group.count===10)
   $('pulse').classList.toggle('rest',group.rest)
@@ -1001,10 +1021,14 @@ function overlay(focus,now,{elapsed,hot,approach}){
     const side=target.lane<attacker.lane?'left':'right'
     $('impact').classList.toggle('flip',side==='right')
     text(impactLabel,side==='right'?attacker.name+' → '+target.name:target.name+' ← '+attacker.name)
-    replay(impactCanvas,{...attacker,attackSide:side},target,age(now,target.stunAt)*980/replayMs)
+    const source={...attacker,attackSide:side},ms=age(now,target.stunAt)*980/replayMs
+    if(track.replay)track.replay(impactCanvas,target,ms,source)
+    else replay(impactCanvas,source,target,ms)
   }else if(crash){
     text(impactLabel,crash.name+' · '+(en?'Replay':'Zeitlupe'))
-    replayFence(impactCanvas,crash,age(now,crash.crashAt)/replayMs)
+    const progress=age(now,crash.crashAt)/replayMs
+    if(track.replay)track.replay(impactCanvas,crash,progress*980)
+    else replayFence(impactCanvas,crash,progress)
   }
 }
 let lastDraw=0,lastFrame=0,frameMs=1000/60
@@ -1042,9 +1066,9 @@ function render(t){
     speed:pace(p,now),distance:Math.min(state.trackLength,distanceAfter(p,state.now,dt))})}
   const focus=frame.players.find(p=>p.id===focusId)??frame.players[0]
   if(active){
-    // The leading hoof plants on frame 6 of 18. Only the followed horse
+    // The leading hoof plants at 1/3 of the stride. Only the followed horse
     // uses the beat clock. Other lanes retain their individual cadences.
-    focus.stride=((Math.max(0,elapsed)%state.interval)/state.interval+6/18)%1
+    focus.stride=((Math.max(0,elapsed)%state.interval)/state.interval+1/3)%1
     if(focus.id===id&&localStroke&&display-localStroke.time<600&&focus.attackAt===localStroke.attack){
       focus.swingAge=display-localStroke.time
       focus.pending=focus.lastHitAt===localStroke.hit&&focus.missAt===localStroke.miss
@@ -1085,6 +1109,7 @@ function connect(){
     if(practice!==null)stopPractice()
     timing.reset()
     $('start').disabled=true
+    $('course').disabled=true
     if(code>=4001&&code<=4004){
       stopping=true
       notice(code===4002?'Das Rennen ist in einem anderen Tab aktiv.':'Rennen geschlossen. Zurück zur Party-Lobby.')

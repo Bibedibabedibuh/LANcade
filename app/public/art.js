@@ -1,18 +1,18 @@
-// Lobby illustrations. All drawing is local, including avatars and the arcade skyline.
 const $=s=>document.querySelector(s)
+// Numeric player slots still provide colours for the party brawl.
 const swatches=[
- ['Löwe','#ff5e43','#ab2841','#ffbc39','#fff1ac'],
- ['Byte','#62efff','#188fca','#c4faff','#fff'],
- ['Mika','#f690cf','#a34495','#ffd3e9','#fff'],
- ['Geist','#baa4ff','#764fcb','#7858d2','#fff'],
- ['Ninja','#9d88ef','#6755ab','#ff435f','#ffec7f'],
- ['Frosch','#88f164','#2bb779','#f7fc94','#fff'],
- ['Fuchs','#ff9e38','#d05328','#fff7bf','#fff'],
- ['Kosmo','#f4f4ff','#8d99ce','#6adaff','#fff'],
- ['Rex','#29ecaf','#0993a0','#fff495','#fff'],
- ['Keks','#dc9055','#9d4f42','#ffe3ad','#fff'],
- ['Vampir','#9f8ce6','#49418b','#f34385','#fafaff'],
- ['Pixel','#ffe448','#ff8a43','#f7546d','#fff']
+ ['#ff5e43','#ab2841'],
+ ['#62efff','#188fca'],
+ ['#f690cf','#a34495'],
+ ['#baa4ff','#764fcb'],
+ ['#9d88ef','#6755ab'],
+ ['#88f164','#2bb779'],
+ ['#ff9e38','#d05328'],
+ ['#f4f4ff','#8d99ce'],
+ ['#29ecaf','#0993a0'],
+ ['#dc9055','#9d4f42'],
+ ['#9f8ce6','#49418b'],
+ ['#ffe448','#ff8a43']
 ]
 // Keep the chosen colour on the portrait. Lift only the text on dark panels.
 function playerInk(color){
@@ -39,7 +39,7 @@ function tintPlayer(el,color){
   return el
 }
 function avatarFor(player){
-  const fallback=()=>tintPlayer(avatarSprite(player.avatar),player.profileColor)
+  const fallback=()=>tintPlayer(initialsAvatar(player),player.profileColor)
   if(!player.avatarUrl)return fallback()
   const img=new Image()
   img.alt=''
@@ -48,52 +48,22 @@ function avatarFor(player){
   img.src=player.avatarUrl
   return tintPlayer(img,player.profileColor)
 }
-function avatarSprite(index=0){
-  const n=index%swatches.length
-  const cv=document.createElement('canvas');cv.width=22;cv.height=22
-  const c=cv.getContext('2d'),[,a,b,d,f]=swatches[n],bg='#090d21',face='#112039'
-  const r=(x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h)}
-  const m=(x,y,w,h,t)=>{r(x,y,w,h,t);r(22-x-w,y,w,h,t)}
-  const body=(t,l)=>{
-    m(5,18,5,4,bg);m(6,19,3,2,l);r(5,13,12,7,bg);r(6,14,10,5,l);r(6,14,10,3,t)
-    m(2,14,4,5,bg);m(3,14,2,4,l);m(3,14,2,2,t);r(9,15,4,3,d);r(10,15,2,1,f)
-  }
-  const head=(t,l)=>{
-    r(5,3,12,13,bg);r(3,5,16,9,bg);r(4,4,14,11,bg)
-    r(5,5,12,9,l);r(4,6,14,7,l);r(6,4,10,7,t);r(4,6,14,5,t);r(5,5,12,7,t)
-  }
-  const eyes=(t=bg,y=8)=>{m(7,y,2,3,t);m(7,y,1,1,f)}
-  const ears=(t,inside)=>{m(3,1,3,7,bg);m(6,2,1,5,bg);m(7,3,1,3,bg);m(4,2,1,4,t);m(5,3,1,3,t);m(6,4,1,2,t);m(4,4,1,2,inside)}
-  const visor=()=>{r(5,7,12,5,face);r(6,6,10,7,face);m(7,8,2,3,d);m(7,8,1,1,f)}
-  body(a,b);head(a,b)
-  switch(n){
-    case 0:
-      m(3,2,5,5,bg);m(4,3,3,3,d);m(5,4,2,2,b)
-      m(2,7,3,6,a);m(2,12,3,2,b);m(4,14,3,2,b);r(6,6,10,7,d);r(5,7,12,5,d)
-      r(7,5,8,2,d);r(9,5,2,2,a);r(8,10,6,4,f);eyes();r(10,10,2,2,bg);r(9,13,4,1,b);break
-    case 1:
-      r(10,0,2,4,b);r(9,0,4,2,d);m(1,7,3,6,bg);m(2,8,2,4,d);visor();r(10,11,2,1,a);break
-    case 2: case 6:
-      ears(a,b);r(6,11,10,3,d);r(8,10,6,2,d);eyes();r(10,10,2,1,bg);m(5,11,2,1,n===2?'#ff4876':d);break
-    case 3:
-      r(4,11,14,10,bg);r(5,11,12,9,a);r(4,12,14,5,a);m(2,11,3,3,f);m(6,19,2,2,b);r(10,18,2,3,b)
-      r(9,13,4,2,b);r(7,4,6,1,f);eyes();break
-    case 4:
-      r(2,5,18,3,d);r(1,3,3,2,d);r(0,8,3,2,d);r(5,8,12,4,face);m(7,9,2,2,f);r(8,14,7,2,d);break
-    case 5:
-      m(4,1,5,6,bg);m(5,2,3,6,a);m(6,3,2,3,bg);m(6,3,1,1,f);r(6,10,10,4,d);r(8,9,6,2,bg);m(5,9,2,1,'#ff8480');break
-    case 7:
-      m(2,7,2,5,b);r(6,6,10,7,'#224574');r(5,7,12,5,'#224574');r(7,7,3,2,d);r(6,9,2,1,d);r(13,11,2,1,b);r(9,15,4,2,face);break
-    case 8:
-      r(7,1,3,3,d);r(12,1,3,3,d);m(2,6,2,3,d);eyes();r(6,11,10,3,face);m(7,11,2,2,f);r(10,12,2,1,'#ed5f6b');break
-    case 9:
-      m(3,1,5,5,bg);m(4,2,3,4,a);m(5,3,2,2,b);r(7,10,8,4,d);eyes();r(10,10,2,2,bg);break
-    case 10:
-      ears(b,d);m(0,5,4,2,b);m(1,7,3,2,b);eyes(d);r(7,11,8,2,face);m(8,11,1,2,f);m(5,14,3,4,d);break
-    case 11:
-      r(3,7,16,2,bg);m(5,8,5,3,face);m(6,8,2,1,f);r(9,12,4,1,bg);m(2,7,2,6,d);r(5,3,12,1,d);break
-  }
-  cv.className='avatar';cv.setAttribute('aria-hidden','true');return cv
+function initialsAvatar(player){
+  const cv=document.createElement('canvas')
+  cv.className='avatar';cv.setAttribute('aria-hidden','true')
+  cv.width=cv.height=96
+  const c=cv.getContext('2d')
+  c.fillStyle='#141e35'
+  c.beginPath();c.arc(48,48,47,0,Math.PI*2);c.fill()
+  c.fillStyle=playerInk(player.profileColor||swatches[player.avatar]?.[0]||'#89ffee')
+  c.font='bold 43px sans-serif';c.textAlign='center';c.textBaseline='middle'
+  c.fillText(guestInitials(player.name),48,51,80)
+  return cv
+}
+function guestInitials(name){
+  const words=(name||'').trim().split(/[ ._-]+/).filter(Boolean)
+  const letters=words.length>1?words.map(w=>[...w][0]):[...words[0]||'']
+  return letters.slice(0,2).join('').toUpperCase()||'Aa'
 }
 function skyline(canvas){
   const c=canvas.getContext('2d'),w=560,h=94;canvas.width=w;canvas.height=h

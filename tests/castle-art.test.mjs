@@ -14,22 +14,28 @@ import {columns,library,libraryIcon,drawSymbol,skillSymbols,skillSymbol,equipmen
  relicSymbols,mercenarySymbol,curseSymbols,counterSymbols,commandSymbols,auraSymbols,resourceSymbols} from '../app/public/castle/symbols.js'
 import {direction,appearance} from '../app/public/castle/motion.js'
 
-test('BNE-Atlanten decken alle Posen, Ausbaustufen, Geschütze und Porträts ab',()=>{
+test('HD-Atlanten und Übersicht decken alle Posen, Ausbaustufen, Geschütze und Porträts ab',()=>{
  for(const [name,w,h] of [
   ['actors',8*5*80,5*12*80],['faces',8*64,4*64],['portrait',14*46,14*38],['goods',8*46,38],['goods-hd',8*138,114],
-  ['forts',5*160,4*160],['structures',16*128,12*128],['weapons',5*64,5*64],['effects',35*72,21*72]
+  ['forts',5*160,4*160],['structures',16*128,5*128],['weapons',5*64,5*64],['effects',16*72,15*72]
  ]){
   const buf=readFileSync(new URL('../app/public/castle/art/'+name+'.png',import.meta.url))
-  assert.equal(buf.readUInt32BE(16),w,name)
-  assert.equal(buf.readUInt32BE(20),h,name)
+  const factor=name==='actors'?.5:name==='goods'?1:2
+  assert.equal(buf.readUInt32BE(16),w*factor,name)
+  assert.equal(buf.readUInt32BE(20),h*factor,name)
+ }
+ for(let i=0;i<37;i++){
+  const page=readFileSync(new URL('../app/public/castle/art/company/'+i+'.png',import.meta.url))
+  assert.equal(page.readUInt32BE(16),5*160)
+  assert.equal(page.readUInt32BE(20),12*160)
  }
 })
-test('Symbolbibliothek erhält die Galerienummern und das native Raster von 46 × 38 Pixeln',()=>{
+test('Symbolbibliothek erhält die Galerienummern und das HD-Raster von 92 × 76 Pixeln',()=>{
  const ids=library.map(([id])=>id)
  assert.deepEqual(ids,[1079,1040,1041,1042,1043,1082,1083,1012,1013,1014,1017,1087,1088,1018,1019,1180,1181,1112,1113,1114,1115,1116,1117,1118])
  const png=readFileSync(new URL('../app/public/castle/art/symbols.png',import.meta.url))
- assert.equal(png.readUInt32BE(16),columns*46)
- assert.equal(png.readUInt32BE(20),Math.ceil(ids.length/columns)*38)
+ assert.equal(png.readUInt32BE(16),columns*92)
+ assert.equal(png.readUInt32BE(20),Math.ceil(ids.length/columns)*76)
  assert.equal(new Set(ids.map(id=>libraryIcon(id))).size,ids.length)
  assert.equal(libraryIcon(1020),'')
 })
@@ -40,8 +46,8 @@ test('Die 40 neuen Motive behalten die Belegungscodes und teilen sich ein Raster
  assert.deepEqual(updated.map(c=>c.id).sort((a,b)=>a-b),ids)
  assert.equal(new Set(updated.map(c=>c.y*c.cols+c.x)).size,ids.length)
  for(const c of updated){
-  assert.equal(png.readUInt32BE(16),c.cols*46)
-  assert.equal(png.readUInt32BE(20),c.rows*38)
+  assert.equal(png.readUInt32BE(16),c.cols*92)
+  assert.equal(png.readUInt32BE(20),c.rows*76)
   assert.ok(c.x<c.cols&&c.y<c.rows&&([12,35,209].includes(c.id)||entries.some(e=>e.id===c.id)))
   assert.match(libraryIcon(c.id),/crests/)
  }
@@ -166,8 +172,8 @@ test('Patch enthält alle Einzelbilder mit vollständigen Zeilen und Spalten',()
  for(const [id,n,w,h] of sprites){
   const cols=n===196?14:n%5===0?5:1
   const png=readFileSync(new URL('../app/public/castle/art/patch/'+id+'.png',import.meta.url))
-  assert.equal(png.readUInt32BE(16),w*cols,id)
-  assert.equal(png.readUInt32BE(20),n/cols*h,id)
+  assert.equal(png.readUInt32BE(16),w*cols*(id.startsWith('portrait-')?2:1),id)
+  assert.equal(png.readUInt32BE(20),n/cols*h*(id.startsWith('portrait-')?2:1),id)
  }
 })
 test('Aufgewertete Sprites gelten nur für passende Helden und Elitegegner',()=>{
@@ -180,5 +186,13 @@ test('Aufgewertete Sprites gelten nur für passende Helden und Elitegegner',()=>
   assert.equal(appearance(base,{},false),base)
   assert.equal(appearance(base,{boss:true},false),skin)
   assert.equal(appearance(base,{elite:true},false),skin)
+ }
+})
+
+test('Alle 37 HD-Kostüme haben fünf Richtungen und zwölf Posen',()=>{
+ for(let i=0;i<37;i++){
+  const buf=readFileSync(new URL('../app/public/castle/art/company/'+i+'.png',import.meta.url))
+  assert.equal(buf.readUInt32BE(16),5*160)
+  assert.equal(buf.readUInt32BE(20),12*160)
  }
 })

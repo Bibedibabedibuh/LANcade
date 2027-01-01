@@ -25,10 +25,11 @@ const hook=registerHooks({load(url,context,next){
     }else Object.assign(drivers[0],frame.fixture)
     const dynamic=`)
     .replace('let ticks=0,','let ticks=200+frame.tick,')
-    .replace('const reply=frame({cars,','const reply=frame({contact:drivers[0].lastContact,cars,')
+    .replace('const reply=frame({cars,','const reply=frame({contact:drivers[0].lastContact,driver:drivers[0],cars,')
   return module
 }})
 const {launch,available}=await import('../app/games/funtracks/engine.mjs')
+const {projectMotion}=await import(host)
 hook.deregister()
 
 const driveTest=available?test:test.skip
@@ -292,6 +293,41 @@ for(const speed of [55,105,155])driveTest('Ramp trajectory and recovery at '+spe
     assert.ok(n<220)
     return 4
   })
+})
+
+driveTest('Bridge rails reproduce original yaw response and signed exit speed on both sides',async()=>{
+  // Model 0, coasting. Medians from two edges on each of tracks 0–6.
+  // Yaw rate after two 72 Hz steps, longitudinal speed after four.
+  const cases=[
+    [90,45,-62.73,38.71],
+    [150,30,-119.88,111.35],
+    [210,65,-195.96,17.97],
+    [150,90,0,-29.06]
+  ]
+  const rad=Math.PI/180
+  for(const side of [-1,1]){
+    const [x0,,z0]=position(main[53],side*radius)
+    const [x1,,z1]=position(main[54],side*radius)
+    const tangent=Math.atan2(z1-z0,x1-x0)
+    for(const [speed,degrees,spin,exit] of cases){
+      // Place the leading probe a quarter of one step inside the rail.
+      const a=degrees*rad,yaw=tangent+side*a
+      const reach=(Math.cos(a)*(side<0?20.9:19.8)+Math.sin(a)*39.6)*(1+speed/220)
+      const d=reach+Math.sin(a)*speed/3.6*21.76/72/4
+      const x=(x0+x1)/2+side*d*Math.sin(tangent),z=(z0+z1)/2-side*d*Math.cos(tangent)
+      const point=projectMotion(53.5,false,null,x,z)
+      const label=speed+' km/h, '+degrees+'°, side '+side
+      await drive({...point,yaw,speed},0,false,(p,n,{driver})=>{
+        if(!n)return 0
+        if(n===1){
+          assert.ok(p[7]&16,label+' missing impact')
+          assert.ok(Math.abs(side*driver.yawRate/rad-spin)<9,label+' yaw rate')
+          return 0
+        }
+        assert.ok(Math.abs(driver.speed-exit)<1,label+' exit speed '+driver.speed)
+      })
+    }
+  }
 })
 
 driveTest('Grazing the viaduct keeps momentum and heading, a steeper strike gives a larger impulse',async()=>{

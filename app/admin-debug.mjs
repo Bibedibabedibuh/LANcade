@@ -61,14 +61,15 @@ const games={
   },
   castle:{
     players:s=>s.teams.flatMap(t=>t.heroes),
-    stats:p=>({Gold:p.gold,HP:p.hp,Mana:p.mp}),
+    stats:(p,s)=>({Gold:p.gold,HP:p.hp,Mana:p.mp,Tempo:s.tempo??1}),
     actions:[
       action('+1.000 Gold','+1,000 gold',p=>{p.gold+=1000}),
       action('Held heilen & Mana füllen','Restore health & mana',p=>{
         if(p.dead)return false
         p.hp=p.max;p.mp=p.cap
       }),
-      action('Burg reparieren','Repair castle',(p,s)=>{const team=s.team(p.id);team.hp=team.maxHp})
+      action('Burg reparieren','Repair castle',(p,s)=>{const team=s.team(p.id);team.hp=team.maxHp}),
+      ...[1,2,4,8,16,32].map(n=>action('Spieltempo für alle · '+n+'×','Game speed for all · '+n+'×',(_,s)=>{s.tempo=n}))
     ]
   },
   chaosconquer:{

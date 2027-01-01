@@ -18,6 +18,10 @@
 #include "game/simulation/car_simulation_runtime.h"
 #include "game/application/race_participant.h"
 #include "game/application/update_frame_and_race_timers.h"
+#include "game/application/application_main_window.h"
+#include "game/application/race_session.h"
+#include "game/simulation/update_car_physics_state.h"
+#include "game/simulation/update_car_track_collision_state.h"
 #include "game/application/update_race_cars.h"
 #include "game/application/update_script_player_animation.h"
 #include "game/application/update_script_player_object_transforms.h"
@@ -176,33 +180,52 @@ static void read_bytes(void *dest,unsigned size){
 // Alpine supplies the road contacts in place of the loaded level's spatial
 // queries. Keep the native bodies, drivetrain, controls and 72 Hz integrator
 // alive for the entire race. Car contacts run in Alpine world space.
-extern double g_car_motion_slot_weights[30],g_race_car_update_accumulator;
 typedef struct {
-    double keys,yaw,speed,pitch,roll,surface[4],charge,flags,x,y,z;
+    double keys,yaw,speed,road_yaw,charge,flags,x,y,z;
     FtCarBarrierSegment edges[5];
 } AlpineInput;
 static AlpineInput in[SEATS];
 static double peak_hit[SEATS];
+// Probe modes sent by alpine-contact.mjs: full, half, half after a wall.
+enum { ALPINE_FULL=0, ALPINE_HALF=1, ALPINE_WALL=2 };
+typedef struct {double heights[4],surface[4],probe_mode;} AlpineGround;
+static AlpineGround ground[SEATS];
+enum { ALPINE_PROBE=1, ALPINE_FRAME=2 };
 
-// Use the same reduced outline and impulse as a loaded course, at each
-// integration substep. Keep the strongest contact for the 28 ms sound cue.
-void lc_alpine_barrier(int i){
-    FtSimCarBody *b=&g_car_motion_base[i];
-    int count=(int)in[i].flags>>16;
-    if(count>0 && count<=5)
-        ft_app_resolve_car_barrier_contact((FtCarContactBody *)b,in[i].edges,count);
-    if(b->impact_speed>peak_hit[i])peak_hit[i]=b->impact_speed;
-    b->impact_speed=0;
+// One batched query for the entire grid at the actual integration positions.
+// The host owns the terrain triangles. No client can submit a contact.
+void lc_alpine_probe(void){
+    double query[1+4*SEATS]={ALPINE_PROBE};
+    for(int i=0;i<total;i++){
+        FtSimCar *c=&g_car_state_base[i];
+        double *p=query+1+4*i;
+        p[0]=c->position_x;p[1]=c->position_z;p[2]=c->heading_rad;p[3]=c->speed_kmh;
+    }
+    send_bytes(query,(1+4*total)*sizeof(double));
+    read_bytes(ground,total*sizeof(*ground));
 }
+void lc_alpine_contacts(int i,double *heights){
+    FtSimCar *c=&g_car_state_base[i];
+    c->uses_close_probes=ground[i].probe_mode!=ALPINE_FULL;
+    c->has_wall_contact=ground[i].probe_mode==ALPINE_WALL && c->nearby_border_edge_count>0;
+    for(int j=0;j<4;j++){
+        int surface=(int)ground[i].surface[j];
+        if(surface<0||surface>=30)_Exit(28);
+        c->wheel_surface_codes[j]=surface;
+        heights[j]=-ground[i].heights[j];
+    }
+}
+double lc_camera_heading(int i){return in[i].road_yaw+1.5707963267949;}
+int lc_scripted_height(int i){return (int)in[i].flags & 5;}
+
 static void alpine_loop(void){
-    typedef struct {double dx,dz,yaw,speed,charge,boost,skid,rpm,yaw_rate,hit;} Output;
-    Output out[SEATS];
+    typedef struct {double dx,dz,yaw,speed,charge,boost,skid,rpm,yaw_rate,hit,pitch,roll,cam_x,cam_z,height,tilt,view,lift,airborne;} Output;
+    struct {double kind; Output cars[SEATS];} out={ALPINE_FRAME};
     FtSimCarBody initial[SEATS];
+    int scripted[SEATS]={0};
     memcpy(initial,g_car_motion_base,total*sizeof(*initial));
     lc_alpine=1;
     humans=total;
-    g_race_start_countdown_time=-1;
-    g_race_car_update_accumulator=.25;
     for(int tick=0;;tick++){
         read_bytes(in,total*sizeof(AlpineInput));
         for(int i=0;i<total;i++){
@@ -210,7 +233,11 @@ static void alpine_loop(void){
             peak_hit[i]=0;
             FtSimCar *c=&g_car_state_base[i];
             FtSimCarBody *b=&g_car_motion_base[i];
-            int flags=(int)a.flags,model=field[i].vehicle_id;
+            int flags=(int)a.flags;
+            int count=flags>>16;
+            if(count<0||count>5)_Exit(28);
+            c->nearby_border_edge_count=count;
+            memcpy(c->nearby_border_edges,a.edges,count*sizeof(*a.edges));
             field[i].control_type=0;
             keys[i]=(unsigned char)a.keys;
             if(flags&(1|4|16))keys[i]|=16;
@@ -223,6 +250,13 @@ static void alpine_loop(void){
                 c->forced_skid_frames=c->is_rear_skidding=c->is_front_skidding=0;
                 c->turbo_mode=c->turbo_frames=c->previous_turbo_request=0;
                 c->engine_overrev_frames=c->engine_overrev_bonus=0;
+                c->pitch_rad=c->roll_rad=0;
+                if(!tick){
+                    FtSimCarCamera *cam=FT_SIM_CAR_CAMERA(i);
+                    cam->yaw_rad=a.yaw;cam->rear_yaw_rad=a.yaw+3.1415926535898;
+                    cam->distance=400;cam->height=a.y+400;
+                    cam->terrain_height_offset=cam->pitch_tenth_deg=0;
+                }
             }
             double u=cos(a.yaw),v=sin(a.yaw);
             if(!tick||(flags&3)||fabs(a.speed-b->forward_speed_mps*3.6)>.0001){
@@ -236,38 +270,53 @@ static void alpine_loop(void){
             c->front_axle_x=a.x+u*c->front_axle_distance;c->front_axle_z=a.z+v*c->front_axle_distance;
             c->rear_axle_x=a.x-u*c->rear_axle_distance;c->rear_axle_z=a.z-v*c->rear_axle_distance;
             b->heading_rad=c->heading_rad=a.yaw;
-            c->pitch_rad=a.pitch;c->roll_rad=a.roll;
-            c->position_y=c->ground_height=a.y;
-            c->is_airborne=(flags&4)!=0;
+            if(!tick || scripted[i] || lc_scripted_height(i)){
+                c->position_y=a.y;
+                c->ground_height=a.y-5.0;
+                c->velocity_y=c->airborne_pitch_rate_rad=0;
+                c->is_airborne=(flags&4)!=0;
+                c->landing_frames=0;
+            }
+            scripted[i]=lc_scripted_height(i);
+            ft_sim_update_car_pair_averages(i);
             c->race_time_s=tick*.028;
             c->speed_kmh=fabs(a.speed);
             c->turbo_charge=a.charge;
             if(flags&8)c->turbo_mode=c->turbo_frames=0;
-            double grip=0;
-            for(int j=0;j<4;j++){
-                int surface=(int)a.surface[j];
-                if(surface<0||surface>=30)_Exit(28);
-                c->previous_wheel_surface_codes[j]=c->wheel_surface_codes[j];
-                c->wheel_surface_codes[j]=surface;
-                grip+=g_car_motion_slot_weights[surface];
-            }
-            c->grip=grip*.25;
-            b->grip_coefficient=c->grip*g_sim_computer_car_power_by_model[model];
-            b->friction_coefficient=b->grip_coefficient*g_sim_computer_difficulty_power[g_sim_opponent_configuration_index];
         }
-        ft_app_update_race_cars(28*.036);
+        // Continue both native clocks from the green frame, including the
+        // occasional extra half-step and extra 36 Hz control update.
+        g_application_clock_milliseconds+=28;
+        g_app_simulation_frame_delta=ft_app_compute_frame_delta();
+        ft_app_update_race_cars(g_app_simulation_frame_delta);
+        for(int i=0;i<total;i++){
+            g_app_active_race_participant_index=i;
+            ft_sim_update_car_camera();
+            ft_sim_process_active_car_effect_set0();
+        }
+        g_race_simulation_step_accumulator+=g_app_simulation_frame_delta;
+        while(g_race_simulation_step_accumulator>1.0){
+            for(int i=0;i<total;i++){
+                g_app_active_race_participant_index=i;
+                ft_app_update_active_participant_controls();
+            }
+            g_race_simulation_step_accumulator-=1.0;
+        }
         for(int i=0;i<total;i++){
             FtSimCar *c=&g_car_state_base[i];
             FtSimCarBody *b=&g_car_motion_base[i];
-            g_app_active_race_participant_index=i;
-            ft_sim_process_active_car_effect_set0();
-            ft_app_update_active_participant_controls();
-            out[i]=(Output){c->position_x-in[i].x,c->position_z-in[i].z,c->heading_rad,b->forward_speed_mps*3.6,
-                c->turbo_charge,c->turbo_mode,c->is_front_skidding||c->is_rear_skidding,c->engine_rpm_percent,
-                b->yaw_rate_rad,peak_hit[i]};
+            FtSimCarCamera *cam=FT_SIM_CAR_CAMERA(i);
+            int rear=keys[i]&128;
+            out.cars[i]=(Output){c->position_x-in[i].x,c->position_z-in[i].z,c->heading_rad,b->forward_speed_mps*3.6,
+                c->turbo_charge,c->turbo_mode,c->is_front_skidding||c->is_rear_skidding,(int)c->engine_rpm_percent*2,
+                b->yaw_rate_rad,peak_hit[i],c->pitch_rad,c->roll_rad,
+                (rear?cam->rear_view_x:cam->chase_x)-c->position_x,(rear?cam->rear_view_z:cam->chase_z)-c->position_z,
+                cam->height+cam->extra_height,cam->pitch_tenth_deg+cam->base_pitch_tenth_deg,
+                rear?cam->rear_yaw_tenth_deg:cam->yaw_tenth_deg,
+                scripted[i]?0:fmax(0,c->position_y-c->ground_height-5.0),!scripted[i]&&c->is_airborne};
             b->impact_speed=0;
         }
-        send_bytes(out,total*sizeof(Output));
+        send_bytes(&out,sizeof(double)+total*sizeof(Output));
     }
 }
 static const int *meshes[MAX_MESH];
@@ -279,40 +328,15 @@ static int *reserve_words(int n){
     return asset+used_words-n;
 }
 static int blend[MAX_PAGE];
-// Fit the indexed blend tables to source-over RGBA using two backgrounds.
-// The transparent cutout and opaque variants retain the native palette.
-static void page_colors(int mode){
-    const unsigned char *pal=g_level_color_file_buffer+8;
-    const unsigned char *table=mode==2?g_race_world_render_data:mode==3?g_world_color_blend_table:NULL;
-    unsigned char rgba[256][4];
-    int lo=0,hi=0,dark=766,light=-1;
-    for(int i=0;i<256;i++){
-        int y=pal[3*i]+pal[3*i+1]+pal[3*i+2];
-        if(y<dark){dark=y;lo=i;}
-        if(y>light){light=y;hi=i;}
-    }
-    for(int i=0;i<256;i++){
-        // Type 9 stores foam density in the index, not an RGB palette
-        // entry. The general blend lookup erases the entire spray sheet.
-        if(mode==4){
-            rgba[i][0]=200;rgba[i][1]=238;rgba[i][2]=255;
-            rgba[i][3]=i>63?220:(unsigned char)(i*3);
-            continue;
-        }
-        memcpy(rgba[i],pal+i*3,3);
-        rgba[i][3]=(i||!mode)?255:0;
-        if(!table||dark==light)continue;
-        const unsigned char *a=pal+3*table[i*256+lo],*b=pal+3*table[i*256+hi];
-        int alpha=255-(b[0]+b[1]+b[2]-a[0]-a[1]-a[2])*255/(light-dark);
-        for(int k=0;k<3;k++)if(alpha<a[k]-pal[lo*3+k])alpha=a[k]-pal[lo*3+k];
-        alpha=alpha>255?255:alpha<0?0:alpha;
-        rgba[i][3]=alpha;
-        if(alpha)for(int k=0;k<3;k++){
-            int v=(255*a[k]-(255-alpha)*pal[3*lo+k])/alpha;
-            rgba[i][k]=v<0?0:v>255?255:v;
-        }
-    }
-    send_bytes(rgba,sizeof(rgba));
+// Mesh commands refer to 64 KiB-aligned page addresses. Reserve address
+// space for those references only. The client owns the baked RGBA pixels.
+void lc_texture_slots(void){
+    static unsigned char slots[32*65536];
+    static const int first[]={0,17,29,24,25,26,27,28,30};
+    unsigned char *base=(unsigned char *)(((uintptr_t)slots+65535)&~(uintptr_t)65535);
+    for(int i=0;i<9;i++)g_race_level_texture_addresses[i]=base+first[i]*65536;
+    g_race_level_texture_size=17*65536;
+    ft_render_resource_declare(FT_RENDER_RESOURCE_TEXTURE_PAGES,base,31*65536,FT_RENDER_OWNER_PERMANENT,0);
 }
 static int page_index(const unsigned char *set,unsigned int offset,int mode){
     if(!set)return -1;
@@ -365,7 +389,10 @@ void lc_explosion(int i){
     if(i>=0&&i<total)explosions[i]++;
 }
 void lc_impact(int i){
-    if(i>=0&&i<total)impact[i]=1;
+    if(i<0||i>=total)return;
+    if(lc_alpine){
+        peak_hit[i]=fmax(peak_hit[i],g_car_motion_base[i].impact_speed);
+    }else impact[i]=1;
 }
 // The harvester in the first course has only scenery faces (79/80).
 // The other moving hazards use the original 300-series contact surfaces.
@@ -494,6 +521,9 @@ static void reference_frame(double delta){
 }
 #endif
 void lc_render(double delta){
+    // Let the same native countdown establish the integrator phase on all
+    // tracks. The host draws Alpine's own starting grid during this time.
+    if(getenv("LANCADE_ALPINE") && g_race_start_countdown_time>=0)return;
 #ifdef LC_CONTACT_TEST
     reference_frame(delta);
 #endif
@@ -623,14 +653,13 @@ void lc_render(double delta){
         bytes=g_sim_track_segment_count*sizeof(route[0]);
     }
     int extra=!alpine && expanded && bytes?g_sim_track_segment_count*sizeof(edges[0]):0;
-    int header[]={bytes+extra+sizeof(status)+sizeof(cameras)+768+(page_count-prev)*(65536+1024)+used_words*4+objects*32,page_count-prev,used_words,objects};
+    int header[]={bytes+extra+sizeof(status)+sizeof(cameras)+(page_count-prev)*4+used_words*4+objects*32,page_count-prev,used_words,objects};
     send_bytes(header,sizeof(header));
     send_bytes(status,sizeof(status));
     send_bytes(cameras,sizeof(cameras));
-    send_bytes(g_level_color_file_buffer+8,768);
     for(int j=prev;j<page_count;j++){
-        page_colors(blend[j]);
-        send_bytes(pages[j],65536);
+        unsigned int id=(unsigned int)((pages[j]-g_race_level_texture_addresses[0])/65536)*8u+blend[j];
+        send_bytes(&id,4);
     }
     send_bytes(asset,used_words*4);
     send_bytes(poses,objects*32);

@@ -2,14 +2,15 @@
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict')
 const out=path.resolve(__dirname,'../out/vectorfall',process.env.VECTORFALL_PROBE_DIR||'')
 const base=process.argv.includes('--before'),mobile=process.argv.includes('--android-layout')
-const districts=process.argv.includes('--districts')
+const districts=process.argv.includes('--districts'),worlds=process.argv.includes('--worlds')
 const dir=path.join(out,districts?'district-probe':'probe',base?'before':'after')
 const pub=path.resolve(__dirname,'../app/public')
 const source=path.join(base?path.join(out,'before'):pub,'vectorfall')
-async function measure(starts){
+async function measure(starts,worlds){
   const {scene}=await import('./vectorfall/scene.js')
-  const {course,pilot}=await import('./vectorfall/rules.js')
+  const {course,pilot,sectors}=await import('./vectorfall/rules.js')
   const canvas=document.querySelector('canvas'),s=scene(canvas),ctx=canvas.getContext('webgl2')
+  if(s.ready&&!await s.ready)throw Error('Missing world artwork')
   const ext=ctx.getExtension('WEBGL_debug_renderer_info')
   const result={gpu:ext&&ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL),runs:[]}
   const frame=()=>new Promise(requestAnimationFrame)
@@ -43,9 +44,11 @@ async function measure(starts){
     s.close()
     return result
   }
-  for(const [quality,count,sector] of [[0,0,0],[0,1,0],[0,3,0],[0,3,1],[0,3,2],[1,3,2],[2,3,2]]){
-    const r={tempo:100,sector:(sector+2)%3,mode:'standard',protect:15,events:true}
+  const profiles=worlds?sectors.map((_,i)=>[2,3,i]):[[0,0,0],[0,1,0],[0,3,0],[0,3,1],[0,3,2],[1,3,2],[2,3,2]]
+  for(const [quality,count,sector] of profiles){
+    const r={tempo:100,sector:(sector+sectors.length-7%sectors.length)%sectors.length,mode:'standard',protect:15,events:true}
     const track=course(31415,r)
+    if(track(28).sector!==sector)throw Error('wrong benchmark sector')
     const me=pilot({ship:3,profileColor:'#ed3025'},6,r)
     const others=[-1,1,-1].slice(0,count).map((x,i)=>({...pilot({ship:3},i,r),x,to:x,air:i===2?18:0}))
     const draw=t=>s.render({t,r,track,me,others,prefs:{quality,retro:false}})
@@ -82,6 +85,7 @@ async function run(){
   }
   for(const sub of ['vectorfall','triggerfriends'])fs.mkdirSync(path.join(dir,sub),{recursive:true})
   fs.copyFileSync(path.join(pub,'triggerfriends/three.module.min.js'),path.join(dir,'triggerfriends/three.module.min.js'))
+  for(const file of fs.readdirSync(source).filter(f=>/^(vista-[3-7]\.webp|nature\.png)$/.test(f)))fs.copyFileSync(path.join(source,file),path.join(dir,'vectorfall',file))
   for(const f of fs.readdirSync(source).filter(f=>f.endsWith('.js')&&!['audio.js','client.js','ui.js'].includes(f))){
     let js=fs.readFileSync(path.join(source,f),'utf8')
     if(f==='scene.js'){
@@ -94,7 +98,7 @@ async function run(){
     }
     fs.writeFileSync(path.join(dir,'vectorfall',f),js)
   }
-  fs.writeFileSync(path.join(dir,'index.html'),'<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#111"><canvas style="width:100vw;height:100vh"></canvas><script type=module>window.probe=('+measure.toString()+')('+JSON.stringify(districts?starts:null)+');probe.then(r=>console.log("VFRESULT "+JSON.stringify(r))).catch(e=>console.log("VFERROR "+e.stack))</script>')
+  fs.writeFileSync(path.join(dir,'index.html'),'<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#111"><canvas style="width:100vw;height:100vh"></canvas><script type=module>window.probe=('+measure.toString()+')('+JSON.stringify(districts?starts:null)+','+worlds+');probe.then(r=>console.log("VFRESULT "+JSON.stringify(r))).catch(e=>console.log("VFERROR "+e.stack))</script>')
   if(process.argv.includes('--prepare'))return
   const browser=await require('playwright').chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--use-angle=d3d11']})
   try{
@@ -103,6 +107,7 @@ async function run(){
     page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
     await page.route('**/*',route=>{
       const file=new URL(route.request().url()).pathname
+      if(/^\/vectorfall\/(vista-[3-7]\.webp|nature\.png)$/.test(file))return route.fulfill({path:path.join(dir,file)})
       if(!/^\/(index\.html|(?:vectorfall|triggerfriends)\/[\w.-]+\.js)$/.test(file))return route.abort()
       return route.fulfill({path:path.join(dir,file),contentType:file.endsWith('.js')?'text/javascript':'text/html'})
     })
@@ -114,9 +119,9 @@ async function run(){
       assert.ok(result.runs.every(r=>r.maxCalls<=32&&r.triangles>0))
     }else if(!base){
       assert.ok(result.runs.every(r=>r.maxCalls<=32))
-      if(mobile)assert.deepEqual(result.runs.map(r=>r.w),[960,960,960,960,960,640,1280])
+      if(mobile&&!worlds)assert.deepEqual(result.runs.map(r=>r.w),[960,960,960,960,960,640,1280])
     }
-    fs.writeFileSync(path.join(out,(districts?'districts-':'')+(mobile?'windows-android-layout-':'windows-')+(base?'before':'after')+'.json'),JSON.stringify(result,null,2))
+    fs.writeFileSync(path.join(out,(districts?'districts-':worlds?'worlds-':'')+(mobile?'windows-android-layout-':'windows-')+(base?'before':'after')+'.json'),JSON.stringify(result,null,2))
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

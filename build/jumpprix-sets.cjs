@@ -85,7 +85,7 @@ function complete(name,q,g){
   }
 }
 module.exports=function importSets({rom,characters,poses,fire,flight,moves,walkers,addresses,gfx,capes,playerGfx}){
-  const source=process.argv[4]||process.env.LANCADE_JUMPPRIX_SPRITES||'C:/Temp/SMW/JumpPrix'
+  const source=process.argv[4]||process.env.LANCADE_JUMPPRIX_SPRITES||path.resolve(__dirname,'../Privatarchiv/Quellen/SMW/JumpPrix')
   const sets=JSON.parse(execFileSync(process.env.LANCADE_PYTHON||'python',
     [path.join(__dirname,'jumpprix-sets.py'),source],{maxBuffer:1024*1024}))
   const imported=new Set(),header=['// Generated from local player archives.']

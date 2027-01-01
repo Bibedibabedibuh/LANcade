@@ -7,6 +7,18 @@ import {sectors,hazardNodes,main,position,tunnel} from '../app/public/funtracks/
 import {tunnelArt,tunnelBake,tunnelLights,tunnelLightOffset,uniformFloats} from '../app/public/funtracks/alpine-tunnel.js'
 import {trafficLights} from '../app/public/funtracks/alpine-traffic.js'
 import {raceDevice} from '../app/public/funtracks/gpu.js'
+import {driverLabel} from '../app/public/funtracks/broadcast.js'
+
+test('Race and spectator labels only use a slot number when names are hidden',t=>{
+  globalThis.window={lcPersonal:{names:true}}
+  t.after(()=>{delete globalThis.window})
+  const driver={slot:11,name:'Pilot'}
+  assert.equal(driverLabel(driver),'Pilot')
+  driver.team=2
+  assert.equal(driverLabel(driver),'T2 · Pilot')
+  window.lcPersonal.names=false
+  assert.equal(driverLabel(driver),'T2 · #12')
+})
 
 test('Turbo Rally uses a ready GPU and falls back when a device is unavailable',async()=>{
   const device={}
@@ -426,11 +438,12 @@ test('All seven Turbo Rally packs retain stable native IDs, distinct swatches an
   assert.equal(islandPack(7),null)
 })
 
+import {redraw} from '../tools/funtracks/retro-paint.mjs'
 import {retroMaterials} from '../app/public/funtracks/retro.js'
 test('Retro Mix processes unnamed and late pages, preserving alpha, tile edges and paint masks',()=>{
   const base=new Uint8Array(256*256*4)
   for(let i=0;i<65536;i++)base.set([112,86,60,i%7?255:0],4*i)
-  const scene=retroMaterials(0),vehicle=base.slice(),a=base.slice(),b=base.slice()
+  const scene=retroMaterials(0,redraw),vehicle=base.slice(),a=base.slice(),b=base.slice()
   scene.register(120591259,undefined,vehicle)
   assert.deepEqual(vehicle,base)
   scene.register(941,undefined,a)
@@ -609,6 +622,28 @@ test('Event lights follow the impact location, cool down and leave no light on r
   assert.ok(u[294]>u[292])
   fx.lights(u,2.4,500,0,0)
   assert.ok(u.slice(288).every(v=>v===0))
+})
+
+test('Night explosions illuminate a wider area and cool down at the impact point',()=>{
+  const p=new Int32Array(56),fx=raceEffects(6),u=new Float32Array(uniformFloats)
+  p[1]=100
+  fx.tick(p,1,0)
+  p[15]=256
+  fx.tick(p,1,.028)
+  fx.lights(u,.028,100,0,0)
+  const day=u.slice(288,296)
+  u[19]=1
+  fx.lights(u,.028,100,0,0)
+  const peak=u.slice(288,296)
+  assert.ok(peak[3]>day[3]&&peak[4]>day[4]&&peak[7]>0)
+  p[1]=600
+  fx.tick(p,1,.59)
+  fx.lights(u,.59,600,0,0)
+  assert.equal(u[288],100)
+  assert.ok(u[289]>peak[1]&&u[292]>0&&u[292]<peak[4])
+  assert.ok(u[294]/u[292]<peak[6]/peak[4])
+  fx.lights(u,1,600,0,0)
+  assert.ok(u.slice(288,352).every(v=>v===0))
 })
 
 test('One native strike lights five ticks once, then the image recovers',()=>{

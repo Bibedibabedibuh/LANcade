@@ -10,7 +10,7 @@ import {readFileSync as file,writeFileSync as write} from 'node:fs'
 const {PNG}=createRequire(import.meta.url)('pngjs')
 const hash=data=>createHash('sha256').update(data).digest()
 const dir='out/jumpprix/wasm/'
-const rom=file(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
+const rom=file(process.env.LANCADE_SMW_ROM||new URL('../Privatarchiv/Quellen/Super Mario World (USA).sfc',import.meta.url))
 const mod=await WebAssembly.compile(file(dir+'world.wasm'))
 const game=machine(mod,{rom,hash})
 for(let t=1;t<=1990;t++)game.step(bootPad(t))

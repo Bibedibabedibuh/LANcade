@@ -1,0 +1,549 @@
+[
+  {
+    "original_track_id": 2,
+    "original_path": "resources/turbo-rally/music/2.ogg",
+    "original_hash": "06bfe4fa10d7565ad14c0cf468ae2e98a79788bbccedf849bde968e20c6f4e93",
+    "original_duration": 308.227,
+    "usage_context": [
+      "Moosebit Falls"
+    ],
+    "observed_style": "Elektro-Rock",
+    "observed_tempo": {
+      "approx_bpm": 113,
+      "candidates": [
+        [
+          56.5,
+          0.684
+        ],
+        [
+          150.6,
+          0.669
+        ],
+        [
+          113.1,
+          0.608
+        ],
+        [
+          90.4,
+          0.603
+        ]
+      ]
+    },
+    "character_summary": "Rauer Saitenklang über federndem Beat. Die neue Gitarre tritt schärfer hervor, im dünneren Zwischenteil bleibt dem Motor Platz.",
+    "new_track_id": 2,
+    "new_title": "Timberline Torque",
+    "master_path": "out/funtracks/music-remaster/master/2.wav",
+    "master_hash": "4b38816f0fa7c83898b6415720c65b3ff6560b055d4c36d1e58554e8bee7626c",
+    "mp3_path": "out/funtracks/music-remaster/master/2.mp3",
+    "mp3_hash": "314d3de63f8fb6b47562c74fa7cbdefb8b698b62c7d72c5e3796410c011a6eb6",
+    "runtime_path": "resources/turbo-rally/music/2.ogg",
+    "runtime_hash": "f3251d0937804b0fa9bb1391aa7110793c3bcc55d34eac756e2ca8fd54ce7461",
+    "new_duration": 296.796125,
+    "effective_bpm": {
+      "estimate_grid": 113,
+      "calculated_from_edit_bars": 113.2090252189108,
+      "bars": 140,
+      "exact_performance_bpm": null
+    },
+    "loop_points": {
+      "first_frame": 0,
+      "end_exclusive": 14246214,
+      "sample_rate": 48000
+    },
+    "cue_ids": [
+      "/funtracks/music/0"
+    ],
+    "format": "Ogg Opus 48 kHz stereo 112 kbps constrained VBR",
+    "production_method": "OpenAI Sound, instrumental generation and extension, local edit and mastering",
+    "takes": [
+      20,
+      21,
+      22,
+      23
+    ],
+    "tool_version": "Sound skill 1.0.25, underlying model revision unspecified, FFmpeg 6.1.1",
+    "prompt_reference": "03-PRODUCTION-BRIEFINGS.md · 2",
+    "rights_status": "05-RIGHTS-AND-CREDITS.md",
+    "relative_loudness": {
+      "old_LUFS": -17.7,
+      "new_LUFS": -17.3,
+      "new_dBTP": -1.6,
+      "new_LRA": 3,
+      "mixer_gain": 0.59
+    },
+    "qa_score": {
+      "Charakter": 4,
+      "Eigenständigkeit": 5,
+      "Mix": 4,
+      "Spielidentität": 5,
+      "Profil": 4,
+      "SFX": 4,
+      "Technik": 5
+    },
+    "qa_evidence": [
+      "06-QA-REPORT.md",
+      "out/funtracks/music-remaster/compare/2.json",
+      "out/funtracks/music-remaster/benchmark.json",
+      "out/funtracks/music-remaster/cycles.json",
+      "out/funtracks/music-remaster/compare/exe0.json"
+    ],
+    "exception": null
+  },
+  {
+    "original_track_id": 3,
+    "original_path": "resources/turbo-rally/music/3.ogg",
+    "original_hash": "b77f32335d25e49b95d16fb892baaf9e18cda53a76c66920ce658d7d79b2dbc7",
+    "original_duration": 422.6,
+    "usage_context": [
+      "Gold Rush ’88"
+    ],
+    "observed_style": "Breakbeat",
+    "observed_tempo": {
+      "approx_bpm": 117,
+      "candidates": [
+        [
+          93.6,
+          0.643
+        ],
+        [
+          117.1,
+          0.632
+        ],
+        [
+          78,
+          0.631
+        ],
+        [
+          58.5,
+          0.609
+        ]
+      ]
+    },
+    "character_summary": "Der luftige Breakbeat bleibt. Tiefere Toms und wechselnde Akzente tragen mehr von der langen Form als die hellen Becken.",
+    "new_track_id": 3,
+    "new_title": "Prospector Shuffle",
+    "master_path": "out/funtracks/music-remaster/master/3.wav",
+    "master_hash": "6f397f13e9e59ed876e5c55f0dd71673e67e1feb56e59d3b6707752adef74ba2",
+    "mp3_path": "out/funtracks/music-remaster/master/3.mp3",
+    "mp3_hash": "c4bf7dba660d930f6ea71ea5e37cfac15ef24f402f94b5e027e5c7489efb147c",
+    "runtime_path": "resources/turbo-rally/music/3.ogg",
+    "runtime_hash": "0c2e731d8cca72412f44b61d3c7a8fa68679b700c955f6e316493778a0a28f8e",
+    "new_duration": 410.8788333333333,
+    "effective_bpm": {
+      "estimate_grid": 117,
+      "calculated_from_edit_bars": 116.8227616170704,
+      "bars": 200,
+      "exact_performance_bpm": null
+    },
+    "loop_points": {
+      "first_frame": 0,
+      "end_exclusive": 19722184,
+      "sample_rate": 48000
+    },
+    "cue_ids": [
+      "/funtracks/music/1"
+    ],
+    "format": "Ogg Opus 48 kHz stereo 112 kbps constrained VBR",
+    "production_method": "OpenAI Sound, instrumental generation and extension, local edit and mastering",
+    "takes": [
+      30,
+      31,
+      32,
+      33,
+      34
+    ],
+    "tool_version": "Sound skill 1.0.25, underlying model revision unspecified, FFmpeg 6.1.1",
+    "prompt_reference": "03-PRODUCTION-BRIEFINGS.md · 3",
+    "rights_status": "05-RIGHTS-AND-CREDITS.md",
+    "relative_loudness": {
+      "old_LUFS": -15,
+      "new_LUFS": -16.9,
+      "new_dBTP": -1.9,
+      "new_LRA": 4.4,
+      "mixer_gain": 0.59
+    },
+    "qa_score": {
+      "Charakter": 4,
+      "Eigenständigkeit": 5,
+      "Mix": 4,
+      "Spielidentität": 4,
+      "Profil": 5,
+      "SFX": 4,
+      "Technik": 5
+    },
+    "qa_evidence": [
+      "06-QA-REPORT.md",
+      "out/funtracks/music-remaster/compare/3.json",
+      "out/funtracks/music-remaster/benchmark.json",
+      "out/funtracks/music-remaster/cycles.json",
+      "out/funtracks/music-remaster/compare/exe1.json"
+    ],
+    "exception": null
+  },
+  {
+    "original_track_id": 4,
+    "original_path": "resources/turbo-rally/music/4.ogg",
+    "original_hash": "c2e64883ed0c7239ed84b3409dec19fab0c6083c2042b34080cba385093ed180",
+    "original_duration": 305.547,
+    "usage_context": [
+      "Snakebyte Island"
+    ],
+    "observed_style": "Tropischer Funk",
+    "observed_tempo": {
+      "approx_bpm": 114,
+      "candidates": [
+        [
+          57,
+          0.639
+        ],
+        [
+          76,
+          0.623
+        ],
+        [
+          114,
+          0.572
+        ],
+        [
+          65.2,
+          0.43
+        ]
+      ]
+    },
+    "character_summary": "Der federnde Offbeat bleibt sonnig. Die Percussion ist stärker, die hohe Melodie zurückhaltender.",
+    "new_track_id": 4,
+    "new_title": "Mango Slalom",
+    "master_path": "out/funtracks/music-remaster/master/4.wav",
+    "master_hash": "2132abd8b5c660cd62c6311ddba1075d198d8670daddad0da91ab11bcab15779",
+    "mp3_path": "out/funtracks/music-remaster/master/4.mp3",
+    "mp3_hash": "8c4dc31a77df7191ce1242af33dfba85fdb6b3d87bdcafcde2f842fed50afbb1",
+    "runtime_path": "resources/turbo-rally/music/4.ogg",
+    "runtime_hash": "48b17bd10a2156cc3c722caae2acae7b999e79bf98bdd98aff7db5596aafb157",
+    "new_duration": 294.7364166666667,
+    "effective_bpm": {
+      "estimate_grid": 114,
+      "calculated_from_edit_bars": 114.00016455380896,
+      "bars": 140,
+      "exact_performance_bpm": null
+    },
+    "loop_points": {
+      "first_frame": 0,
+      "end_exclusive": 14147348,
+      "sample_rate": 48000
+    },
+    "cue_ids": [
+      "/funtracks/music/2"
+    ],
+    "format": "Ogg Opus 48 kHz stereo 112 kbps constrained VBR",
+    "production_method": "OpenAI Sound, instrumental generation and extension, local edit and mastering",
+    "takes": [
+      40,
+      41,
+      42,
+      43
+    ],
+    "tool_version": "Sound skill 1.0.25, underlying model revision unspecified, FFmpeg 6.1.1",
+    "prompt_reference": "03-PRODUCTION-BRIEFINGS.md · 4",
+    "rights_status": "05-RIGHTS-AND-CREDITS.md",
+    "relative_loudness": {
+      "old_LUFS": -15.2,
+      "new_LUFS": -17,
+      "new_dBTP": -1.6,
+      "new_LRA": 2.7,
+      "mixer_gain": 0.59
+    },
+    "qa_score": {
+      "Charakter": 4,
+      "Eigenständigkeit": 5,
+      "Mix": 4,
+      "Spielidentität": 5,
+      "Profil": 4,
+      "SFX": 5,
+      "Technik": 5
+    },
+    "qa_evidence": [
+      "06-QA-REPORT.md",
+      "out/funtracks/music-remaster/compare/4.json",
+      "out/funtracks/music-remaster/benchmark.json",
+      "out/funtracks/music-remaster/cycles.json",
+      "out/funtracks/music-remaster/compare/exe2.json"
+    ],
+    "exception": null
+  },
+  {
+    "original_track_id": 5,
+    "original_path": "resources/turbo-rally/music/5.ogg",
+    "original_hash": "c7e98a8ff11e2e93e2c7485837049bcb77616ebf638cebc82d8f90e7b7b9c27a",
+    "original_duration": 278.787,
+    "usage_context": [
+      "Lost Pixel Ruins",
+      "Alpine Overdrive"
+    ],
+    "observed_style": "Percussion und Acid",
+    "observed_tempo": {
+      "approx_bpm": 129,
+      "candidates": [
+        [
+          64.5,
+          0.769
+        ],
+        [
+          85.9,
+          0.681
+        ],
+        [
+          128.8,
+          0.63
+        ],
+        [
+          173.9,
+          0.32
+        ]
+      ]
+    },
+    "character_summary": "Die Handtrommeln führen zum bewegten Filterbass. Der Wechsel ist weniger extrem, der Rhythmus bleibt im Feld besser greifbar.",
+    "new_track_id": 5,
+    "new_title": "Switchback Current",
+    "master_path": "out/funtracks/music-remaster/master/5.wav",
+    "master_hash": "648027a7c6f68d013d4c027707fe008ff262ec4641f933f75ea5b947195cef29",
+    "mp3_path": "out/funtracks/music-remaster/master/5.mp3",
+    "mp3_hash": "a48bd7a00350bfdc99d793665ca71c9dec38400f4baa5619e6d7350f0c3ffa2f",
+    "runtime_path": "resources/turbo-rally/music/5.ogg",
+    "runtime_hash": "5c3fbaca093b89eabc8c0b6287ee78727e8bbcec8384366f3b2e0dd2a9351a30",
+    "new_duration": 266.04597916666665,
+    "effective_bpm": {
+      "estimate_grid": 129,
+      "calculated_from_edit_bars": 129.0002581790569,
+      "bars": 143,
+      "exact_performance_bpm": null
+    },
+    "loop_points": {
+      "first_frame": 0,
+      "end_exclusive": 12770207,
+      "sample_rate": 48000
+    },
+    "cue_ids": [
+      "/funtracks/music/3",
+      "/funtracks/music/7"
+    ],
+    "format": "Ogg Opus 48 kHz stereo 112 kbps constrained VBR",
+    "production_method": "OpenAI Sound, instrumental generation and extension, local edit and mastering",
+    "takes": [
+      54,
+      55,
+      56,
+      50
+    ],
+    "tool_version": "Sound skill 1.0.25, underlying model revision unspecified, FFmpeg 6.1.1",
+    "prompt_reference": "03-PRODUCTION-BRIEFINGS.md · 5",
+    "rights_status": "05-RIGHTS-AND-CREDITS.md",
+    "relative_loudness": {
+      "old_LUFS": -16.6,
+      "new_LUFS": -17,
+      "new_dBTP": -2.1,
+      "new_LRA": 2.9,
+      "mixer_gain": 0.59
+    },
+    "qa_score": {
+      "Charakter": 4,
+      "Eigenständigkeit": 5,
+      "Mix": 4,
+      "Spielidentität": 4,
+      "Profil": 5,
+      "SFX": 4,
+      "Technik": 5
+    },
+    "qa_evidence": [
+      "06-QA-REPORT.md",
+      "out/funtracks/music-remaster/compare/5.json",
+      "out/funtracks/music-remaster/benchmark.json",
+      "out/funtracks/music-remaster/cycles.json",
+      "out/funtracks/music-remaster/compare/exe3.json",
+      "out/funtracks/music-remaster/compare/exe7.json"
+    ],
+    "exception": "Geringere Lautheitsspanne, Hörabnahme empfohlen."
+  },
+  {
+    "original_track_id": 6,
+    "original_path": "resources/turbo-rally/music/6.ogg",
+    "original_hash": "54bf0529c65ba629b4f530d776bdf7e3e20d05fd13cb31a2b8e62a5927d6656a",
+    "original_duration": 293.147,
+    "usage_context": [
+      "Yodel Peaks ’94",
+      "Cape Thor 16-Bit"
+    ],
+    "observed_style": "Gitarrenrock mit Halftime-Puls",
+    "observed_tempo": {
+      "approx_bpm": 154,
+      "candidates": [
+        [
+          76.9,
+          0.703
+        ],
+        [
+          153.6,
+          0.617
+        ],
+        [
+          102.3,
+          0.545
+        ],
+        [
+          61.5,
+          0.513
+        ]
+      ]
+    },
+    "character_summary": "Schwerer Backbeat und schnelle Unterteilung. Kürzere, funkigere Gitarrenakzente und ein dichterer Verlauf ersetzen den langen Ausklang.",
+    "new_track_id": 6,
+    "new_title": "Basalt Clutch",
+    "master_path": "out/funtracks/music-remaster/master/6.wav",
+    "master_hash": "44cae518d41c7d1beadf3650974e1d6f180a14ffecc1fc73d4371d12ceda854d",
+    "mp3_path": "out/funtracks/music-remaster/master/6.mp3",
+    "mp3_hash": "e87dc2c302b6abbf05180d9edc377a1a4a38ab047e9835f418ba8ba240bd2797",
+    "runtime_path": "resources/turbo-rally/music/6.ogg",
+    "runtime_hash": "e95b7c3e97977ca42842e08168432334d4b6ede6bfa7669b547a11aeccb931b9",
+    "new_duration": 280.59260416666666,
+    "effective_bpm": {
+      "estimate_grid": 154,
+      "calculated_from_edit_bars": 153.95986693341362,
+      "bars": 180,
+      "exact_performance_bpm": null
+    },
+    "loop_points": {
+      "first_frame": 0,
+      "end_exclusive": 13468445,
+      "sample_rate": 48000
+    },
+    "cue_ids": [
+      "/funtracks/music/4",
+      "/funtracks/music/5"
+    ],
+    "format": "Ogg Opus 48 kHz stereo 112 kbps constrained VBR",
+    "production_method": "OpenAI Sound, instrumental generation and extension, local edit and mastering",
+    "takes": [
+      64,
+      65,
+      66,
+      24
+    ],
+    "tool_version": "Sound skill 1.0.25, underlying model revision unspecified, FFmpeg 6.1.1",
+    "prompt_reference": "03-PRODUCTION-BRIEFINGS.md · 6",
+    "rights_status": "05-RIGHTS-AND-CREDITS.md",
+    "relative_loudness": {
+      "old_LUFS": -17.6,
+      "new_LUFS": -17.4,
+      "new_dBTP": -3.3,
+      "new_LRA": 1.3,
+      "mixer_gain": 0.59
+    },
+    "qa_score": {
+      "Charakter": 4,
+      "Eigenständigkeit": 5,
+      "Mix": 4,
+      "Spielidentität": 5,
+      "Profil": 5,
+      "SFX": 4,
+      "Technik": 5
+    },
+    "qa_evidence": [
+      "06-QA-REPORT.md",
+      "out/funtracks/music-remaster/compare/6.json",
+      "out/funtracks/music-remaster/benchmark.json",
+      "out/funtracks/music-remaster/cycles.json",
+      "out/funtracks/music-remaster/compare/exe4.json",
+      "out/funtracks/music-remaster/compare/exe5.json"
+    ],
+    "exception": "Geringere Lautheitsspanne, Hörabnahme empfohlen."
+  },
+  {
+    "original_track_id": 7,
+    "original_path": "resources/turbo-rally/music/7.ogg",
+    "original_hash": "f4a53f2ec58bb74cd6f42e12edf9fc535891ccb4f91473d61abc1308f62796cc",
+    "original_duration": 336.133,
+    "usage_context": [
+      "Tokyo Bullet EX"
+    ],
+    "observed_style": "Digitaler Funk",
+    "observed_tempo": {
+      "approx_bpm": 119,
+      "candidates": [
+        [
+          158.5,
+          0.584
+        ],
+        [
+          95.2,
+          0.558
+        ],
+        [
+          68.1,
+          0.517
+        ],
+        [
+          59.5,
+          0.496
+        ]
+      ]
+    },
+    "character_summary": "Kurze Tastenakzente, präziser Bass und später ein deutlicherer Lead. Die etwas dunklere Farbe passt zur Stadt bei Nacht.",
+    "new_track_id": 7,
+    "new_title": "Midnight Relay",
+    "master_path": "out/funtracks/music-remaster/master/7.wav",
+    "master_hash": "f7fc07906d925cbf0d97cee2fae304a160be639f088edb25dbc20266076ac114",
+    "mp3_path": "out/funtracks/music-remaster/master/7.mp3",
+    "mp3_hash": "c0dc829487696628eb1eefd55a1675b907788ce4685a36836f1268662d8559f4",
+    "runtime_path": "resources/turbo-rally/music/7.ogg",
+    "runtime_hash": "8c7eed67854de43d0d509610743148a84fae56e030be82573d2da6a4b58b52cd",
+    "new_duration": 321.79935416666666,
+    "effective_bpm": {
+      "estimate_grid": 119,
+      "calculated_from_edit_bars": 119.32901512323058,
+      "bars": 160,
+      "exact_performance_bpm": null
+    },
+    "loop_points": {
+      "first_frame": 0,
+      "end_exclusive": 15446369,
+      "sample_rate": 48000
+    },
+    "cue_ids": [
+      "/funtracks/music/6"
+    ],
+    "format": "Ogg Opus 48 kHz stereo 112 kbps constrained VBR",
+    "production_method": "OpenAI Sound, instrumental generation and extension, local edit and mastering",
+    "takes": [
+      70,
+      71,
+      72,
+      73
+    ],
+    "tool_version": "Sound skill 1.0.25, underlying model revision unspecified, FFmpeg 6.1.1",
+    "prompt_reference": "03-PRODUCTION-BRIEFINGS.md · 7",
+    "rights_status": "05-RIGHTS-AND-CREDITS.md",
+    "relative_loudness": {
+      "old_LUFS": -17.7,
+      "new_LUFS": -17.1,
+      "new_dBTP": -1.8,
+      "new_LRA": 2,
+      "mixer_gain": 0.59
+    },
+    "qa_score": {
+      "Charakter": 4,
+      "Eigenständigkeit": 5,
+      "Mix": 4,
+      "Spielidentität": 5,
+      "Profil": 4,
+      "SFX": 5,
+      "Technik": 5
+    },
+    "qa_evidence": [
+      "06-QA-REPORT.md",
+      "out/funtracks/music-remaster/compare/7.json",
+      "out/funtracks/music-remaster/benchmark.json",
+      "out/funtracks/music-remaster/cycles.json",
+      "out/funtracks/music-remaster/compare/exe6.json"
+    ],
+    "exception": null
+  }
+]

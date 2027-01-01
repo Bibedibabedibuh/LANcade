@@ -54,7 +54,8 @@ export function islandPack(track=2,retro=null){
   let replaced=0
   function register(bytes,rgba){
     let h=0
-    for(const n of bytes)h=Math.imul(h^n,16777619)>>>0
+    if(typeof bytes==='number')h=bytes
+    else for(const n of bytes)h=Math.imul(h^n,16777619)>>>0
     names.push(layouts.get(h))
     retro?.register(h,layouts.get(h),rgba)
   }

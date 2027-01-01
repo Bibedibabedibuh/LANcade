@@ -7,7 +7,7 @@ const cache=new Map()
 function exposure(theme,kind,keep){
  const key=theme*64+(keep?32:0)+kind
  if(cache.has(key))return cache.get(key)
- const size=keep?160:128,row=keep?theme:kind===6?8+theme:theme*2
+ const size=keep?160:128,row=keep?theme:kind===6||kind===1?8+theme:theme*2
  const tile=document.createElement('canvas')
  tile.width=tile.height=size
  const g=tile.getContext('2d')

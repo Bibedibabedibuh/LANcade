@@ -5,7 +5,7 @@ import {machine,bootPad} from '../app/public/jumpprix/machine.js'
 import {areaFor,travel} from '../app/public/jumpprix/territories.js'
 import {startZone,zoneStep} from '../app/public/jumpprix/zones.js'
 
-const rom=readFileSync(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
+const rom=readFileSync(process.env.LANCADE_SMW_ROM||new URL('../Privatarchiv/Quellen/Super Mario World (USA).sfc',import.meta.url))
 const mod=await WebAssembly.compile(readFileSync('out/jumpprix/wasm/world.wasm'))
 const hash=d=>createHash('sha256').update(d).digest('hex')
 const game=machine(mod,{rom,hash:d=>Buffer.from(hash(d),'hex')})

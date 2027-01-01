@@ -156,7 +156,7 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
       return broadcast()
     }
     if(!state&&m.type==='bot')return configure(m)
-    if(m.type==='lobby'){report.stop();state=null;return broadcast()}
+    if(m.type==='lobby'){return returnToLobby()}
     if(m.type!=='start'||!worldCore||!lineup().length)return
     const ws=c.ws
     function start(){
@@ -249,7 +249,11 @@ export function createGame({host,session=false,onChange,beforeStart,onStart,onRe
     for(const c of seats.values()){clearTimeout(c.timer);clearTimeout(c.retry);c.ws?.close(4001)}
     seats.clear()
   }
-  return {
+  function returnToLobby(){
+    world?.stop();world=null
+    report.stop();state=null;broadcast()
+  }
+  return {returnToLobby,
     debugState:()=>world,
     connect,watch,leave,close,status,updateUser,leaderChanged:()=>broadcast(),presentationDone:report.finished}
 }

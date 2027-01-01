@@ -19,6 +19,23 @@ function front(view){
  const phase=Math.max(0,Math.min(1,elapsed/50))
  return [wave>1?forecast(land,wave-1):{kind:'clear',strength:0},forecast(land,wave),phase*phase*(3-2*phase)]
 }
+// One continuous weather state for material response, gusts and precipitation.
+export function surfaceWeather(view){
+ const [a,b,t]=front(view)
+ const weight=kind=>+(a.kind===kind)*a.strength*(1-t) + +(b.kind===kind)*b.strength*t
+ const rain=weight('rain'),snow=weight('snow'),mist=weight('mist')
+ const phase=((view.state.tick+183)%237)
+ const flash=!view.reduced.matches&&rain>.78&&phase<6?rain*(phase<2?.36:phase===4?.18:.04):0
+ return {rain,snow,mist,flash,wind:.25+rain+snow*.5+weight('dust')*.7}
+}
+// The return stroke and its echo share a flash ID, even across a view switch.
+export function thunderCue(view){
+ if(!view.conditions?.flash)return
+ const front=Math.floor((view.state.tick+183)/237)
+ if(front===view.lastThunder)return
+ view.lastThunder=front
+ return {delay:230+front*173%430,rate:.82+front*7%5*.055}
+}
 function random(seed){
  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 }
@@ -34,7 +51,7 @@ function stamp(key,w,h,paint){
 }
 // Periodic, layered value noise. Both edges share their samples so the cloud
 // banks can drift over the entire map without seams or repeating puff outlines.
-function bank(kind,depth){
+export function bank(kind,depth){
  return stamp(kind+depth,256,256,c=>{
   const rng=random(8421+depth*207)
   const field=new Float32Array(256*256)

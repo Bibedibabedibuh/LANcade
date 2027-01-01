@@ -270,6 +270,7 @@ async function run(){
         .replace('if(!target||target.width','globalThis.aaProbe=samples;if(!target||target.width')
       return r.fulfill({contentType:'text/javascript',body})
     })
+    await require('./vectorfall-artwork.cjs')(page)
     await page.goto('http://localhost:4417/')
     let result
     try{result=await page.evaluate(probe,{visual,count,mobile,quick:flag('quick'),flags:versions,isolated})}

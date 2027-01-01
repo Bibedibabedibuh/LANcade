@@ -15,7 +15,7 @@ from reference import replay, rgb555
 
 here = Path(__file__).resolve().parent
 game = here.parents[1] / 'out/jumpprix/Phase-1'
-rom = Path(sys.argv[1] if len(sys.argv) > 1 else 'C:/Temp/Super Mario World (USA).sfc').resolve()
+rom = Path(sys.argv[1] if len(sys.argv) > 1 else here.parents[1] / 'Privatarchiv/Quellen/Super Mario World (USA).sfc').resolve()
 library = game / 'windows/snes9x_libretro.dll'
 script = here / 'input.txt'
 count = 6901

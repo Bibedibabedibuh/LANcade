@@ -465,7 +465,7 @@ void main(){
   vec3 surface=pixel.rgb*material.z;
   float k=material.w<.5?floor(textureLod(surfaceMask,at,0.).r*255.+.5):0.;
   float light=0.;
-  if(lighting.z>0.&&k<8.){
+  if((lighting.y<1.||lighting.z>0.)&&k<8.){
     vec3 spill=vec3(0.);
     for(int i=0;i<lightCount;i++){
       vec2 rel=world-lamps[i].xy;

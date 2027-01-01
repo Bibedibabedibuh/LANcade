@@ -191,9 +191,8 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
       else if(msg.type==='start')start()
       else if(msg.type==='trainingResult'&&mode==='training'&&phase==='running')return finish()
       else if(msg.type==='reset'&&!session&&phase!=='waiting'){
-        onAbort?.();podium.stop()
-        players=[];phase='waiting';places=[];elapsed=0;paused=false;fast=false
-        trimBots()
+        onAbort?.()
+        return returnToLobby()
       }else if(msg.type==='pause'&&phase==='running'&&solo()&&elapsed>=0){
         paused=!paused
         if(paused)for(const p of players)p.board.raising=false
@@ -272,7 +271,13 @@ export function createGame({broadcastView,beforeStart,onStart,onPause,onAbort,ho
     if(explicit)quit(id)
     broadcast(true)
   }
-  return {
+  function returnToLobby(){
+    podium.stop()
+    players=[];phase='waiting';places=[];elapsed=0;paused=false;fast=false
+    trimBots()
+    broadcast(true)
+  }
+  return {returnToLobby,
     debugState:()=>({players,elapsed}),
     presentationDone:podium.finished,leaderChanged:broadcast,
     watch(ws,user){

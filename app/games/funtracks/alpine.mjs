@@ -1,7 +1,7 @@
 import {nitroField,alpineBottles} from './nitro.mjs'
 import {main,bypass,sample,position,angle,count,sectors,meshBase,jump,landing,radius,hazard,hazardNodes,branches,branchAt,trailWidth,bridge,traffic,oncoming,slideStart,springStart,passEvent,mobileCount,guardRail,openDeck,rampRise,timberLip} from '../../public/funtracks/alpine.js'
 import {trailHeight,grassReach} from '../../public/funtracks/alpine-land.js'
-import {wheelContacts,grassHeight,prepareValley,inputStride,writeBarriers} from './alpine-contact.mjs'
+import {wheelContacts,grassHeight,prepareValley,inputStride,motionStride,writeBarriers} from './alpine-contact.mjs'
 import {crash,recover,recoveryPose,recoveryEffects,recoverySlots} from './alpine-recovery.mjs'
 import {draftStep} from './draft.mjs'
 import {trapCount,trapOffset} from '../../public/funtracks/alpine-traps.js'
@@ -30,7 +30,7 @@ function gridData(s,n){
     }
     end=first+len
   }
-  return {ids,meshes:s.meshes.subarray(0,end*4),pages:s.pages.subarray(0,pages*66560)}
+  return {ids,meshes:s.meshes.subarray(0,end*4),pages:s.pages.subarray(0,pages*4)}
 }
 
 // The two paths cover different distances per node. At an open junction,
@@ -61,22 +61,36 @@ function crossing(index,side,short,branch){
   }
 }
 
-// Same follow geometry and 28 ms smoothing as ft_sim_update_car_camera.
-// Alpine has no CD camera hints. Look further down the next switchback.
-function chaseCamera(p,r,y,rear,countdown){
-  const c=p.cam,k=countdown?25:10
-  const back=c.distance*(rear?-.5:.5)
-  const x=p.x-Math.cos(c.yaw)*back,z=p.z-Math.sin(c.yaw)*back
-  c.yaw=angle(c.yaw+angle(p.yaw-c.yaw)*.125)
-  const ahead=sample(p.index+3,p.short)
-  const bend=100*Math.sin(c.yaw-r.yaw)**2
-  const offset=Math.min(170,Math.abs(angle(ahead.yaw-r.yaw))*230)+Math.min(75,p.speed*.38)
-  c.height??=y+400
+// Invert position(sample(index), side) locally. The centreline is linear
+// between nodes but its normal rotates. Integrating lane coordinates instead
+// of the car's world position causes a lateral pull in tight bends.
+export function projectMotion(index,short,branch,x,z){
+  let at=index
+  for(let n=0;n<6;n++){
+    const r=sample(at,short)
+    const side=(z-r.z)*r.dx-(x-r.x)*r.dz
+    const along=(x-r.x)*r.dx+(z-r.z)*r.dz
+    if(Math.abs(along)<1e-7)return {index:at,side}
+    const path=short?bypass:main,i=(Math.floor(at)%count+count)%count
+    const a=path[i],b=path[(i+1)%count]
+    const span=(b.x-a.x)*r.dx+(b.z-a.z)*r.dz-side*r.turn
+    const next=at+along/Math.max(24,span)
+    // Outside a branch the next sample belongs to a different road.
+    if(short){
+      const local=next-Math.floor(index/count)*count
+      if(local>=branch.to||local<branch.from)return {index:next,side}
+    }
+    at=next
+  }
+  const r=sample(at,short)
+  return {index:at,side:(z-r.z)*r.dx-(x-r.x)*r.dz}
+}
+
+function chaseCamera(p,y){
+  const c=p.cam
   c.tilt+=p.recovery?(150-c.tilt)/30:-.02*c.tilt
-  c.pitch+=((c.height-400-y)*.5+bend*3-Math.atan(r.grade)*deg*.2-c.pitch)/k
-  c.height=Math.max(y+200,c.height+(400+2*bend+y+offset-c.height)/k)
-  c.distance+=(400-2*bend-c.distance)*.1
-  return [x,c.height,z,420+c.pitch+c.tilt,900-c.yaw*deg+(rear?1800:0),200,164,25]
+  return [p.x+(c.x??-200*Math.cos(p.yaw)),Math.max(y+200,c.height??y+400),
+    p.z+(c.z??-200*Math.sin(p.yaw)),(c.pitch??420)+c.tilt,c.view??900-p.yaw*deg,200,164,25]
 }
 
 
@@ -86,10 +100,11 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
   const nitro=boostMode==='expanded'?nitroField(alpineBottles()):null
   let previousKeys=Buffer.alloc(12)
   const grid=gridData(s,total),wake=Buffer.alloc(12)
+  grid.pages=s.atlas.pack(grid.pages,true)
   const route=Buffer.from(Int32Array.from(main.flatMap(({x,z},i)=>[x,z,bypass[i].x,bypass[i].z])).buffer)
   const drivers=s.cars.map(({model,corners},i)=>({
     model,corners,i,index:-(90+Math.floor(i/2)*113)/main.at(-1).len,side:i%2?54:-54,
-    speed:0,yaw:0,cam:{yaw:0,pitch:0,distance:400,tilt:0,height:null},auto:i>=models.length,charge:100,boost:0,
+    speed:0,yaw:0,cam:{tilt:0},auto:i>=models.length,charge:100,boost:0,
     laps:0,rank:i+1,place:0,crashes:0,impact:0,flat:0,lift:0
   }))
   const dynamic=total*5+sectors
@@ -104,6 +119,17 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
   let ticks=0,elapsed=0,places=0,closed=false,timer,deadline=performance.now()
   function stop(){closed=true;if(interval)clearTimeout(timer);else clearImmediate(timer)}
   const input=new Float64Array(total*inputStride)
+  const ground=new Float64Array(total*9)
+  function probe(query){
+    for(const p of drivers){
+      const k=4*p.i
+      const hit=wheelContacts(p,query[k],query[k+1],p.ground,obstacles,query[k+2],query[k+3],p.rails)
+      ground.set(hit.heights,9*p.i)
+      ground.set(hit.codes,9*p.i+4)
+      ground[9*p.i+8]=hit.probeMode
+    }
+    return ground
+  }
   function prepare(p,key){
     const road=sample(p.index,p.short)
     const airborne=!!(p.flight||p.lift||p.leap||p.descent)
@@ -123,16 +149,26 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
     // Native step flags: reset, realign, airborne, cancel turbo, flattened.
     // The high byte carries the slipstream strength.
     const offset=p.i*inputStride
-    const edges=disabled||airborne?0:writeBarriers(p,input,offset+14)
+    const edges=disabled||airborne?0:writeBarriers(p,input,offset+9)
+    p.rails=edges?input.subarray(offset+9,offset+9+4*edges):null
     const flags=(disabled?1:0)|(p.realign?2:0)|(airborne?4:0)|(!p.boost?8:0)|(p.flat?16:0)|(wake[p.i]<<8)|(edges<<16)
     p.realign=false
-    const {pitch,roll,codes}=p.lastContact
-    input.set([disabled?0:key,p.yaw,p.speed,pitch,roll,...codes,p.charge,flags,p.x,p.y,p.z],offset)
+    input.set([disabled?0:key,p.yaw,p.speed,road.yaw,p.charge,flags,p.x,p.y,p.z],offset)
     p.key=key
   }
   function update(p,motion){
     const key=p.key
     const {i}=p
+    const n=i*motionStride
+    p.pitch=motion[n+10]
+    p.roll=motion[n+11]
+    p.cam.x=motion[n+12]
+    p.cam.z=motion[n+13]
+    p.cam.height=motion[n+14]
+    p.cam.pitch=motion[n+15]
+    p.cam.view=motion[n+16]
+    p.suspension=motion[n+17]
+    p.airborne=!!motion[n+18]
     if(key&32)p.auto=true
     p.out=!!(key&16)
     if(p.out||p.place)return
@@ -145,10 +181,10 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
     if(p.descent&&++p.descent>23)p.descent=0
     if(p.flat>0)p.flat--
     if(p.lift>0)p.lift--
-    const road=sample(p.index,p.short),local=p.index-p.laps*count
-    const auto=p.auto,n=i*10
+    const local=p.index-p.laps*count
+    const auto=p.auto
     const dx=motion[n],dz=motion[n+1]
-    let heading=angle(motion[n+2]-road.yaw)
+    p.yaw=motion[n+2]
     p.speed=motion[n+3]
     if(p.flat)p.speed=Math.min(p.speed,tops[p.model]*.39)
     p.charge=motion[n+4]
@@ -163,19 +199,19 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
     }
     // Project the integrated displacement, including lateral tyre slip,
     // onto the current lane. Only a landing or contact changes momentum.
-    p.side+=dz*road.dx-dx*road.dz
+    const projected=projectMotion(p.index,p.short,p.branch,p.x+dx,p.z+dz)
+    p.side=projected.side
     if(p.shove){
       p.side+=p.shove
       p.shove=Math.abs(p.shove)<.5?0:p.shove*.86
     }
-    let step=(dx*road.dx+dz*road.dz)/Math.max(24,road.len-road.turn*p.side)
+    let step=projected.index-p.index
     if(!p.short){
       const branch=branches.find(b=>local<b.from&&local+step>=b.from)
       if(branch&&!auto&&p.side*branch.side>70){
         p.branch=branch
         p.short=true
         p.side-=branch.side*106
-        heading*=.32
       }
     }
     // Measure the exact fraction of the tick spent beyond the lip. Test
@@ -184,7 +220,6 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
     if(p.flight){
       const f=p.flight
       f.time+=dt
-      p.speed=f.speed
       const height=t=>bypass[jump].y+1.31*f.speed*t-222*t*t
       f.y=height(f.time)
       if(local<landing&&local+step>=landing){
@@ -202,17 +237,14 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
     if(changing){
       p.side=clamp(p.side+p.branch.side*106,-132,132)
       p.short=false
-      heading*=.32
     }
     const node=Math.floor(local+step)
     const edge=laneLimit(local+step,p.short,p.branch,p.side)
     if(!p.short&&openDeck(node)&&p.side>0){
       if(p.side>radius){p.drop=1;p.speed=p.boost=0}
     }else if(p.joining&&p.short&&p.side>edge){
-      p.realign=true
       p.side=Math.max(edge,p.side-12)
       p.joining--
-      heading=Math.min(heading,0)
     }else if(Math.abs(p.side)>edge){
       const branch=branchAt(local+step)
       const lane=!auto&&!p.flight&&!changing&&crossing(local+step,p.side,p.short,branch)
@@ -230,14 +262,10 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
           const width=p.short?trailWidth(local+step,p.branch):radius
           p.side=sign*Math.min(Math.abs(p.side),width-4)
         }else{
-          // Keep the earlier fork check, but let the outside tyres use the
-          // full shoulder. Only remove outward slip at the end of the bank.
+          // Limit the centre to authored terrain without overwriting the
+          // native steering angle, yaw rate or lateral velocity.
           const bank=p.short?edge:Math.max(edge,radius-12)
-          if(Math.abs(p.side)>bank){
-            p.side=sign*bank
-            heading=sign*Math.min(0,sign*heading)
-            p.realign=true
-          }
+          if(Math.abs(p.side)>bank)p.side=sign*bank
         }
       }
     }else p.joining=0
@@ -254,10 +282,6 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
         p.crossed=true
       }
     }
-    const next=sample(p.index,p.short)
-    const forkTurn=p.short&&local<p.branch.from
-    if(changing||forkTurn)p.realign=true
-    p.yaw=angle(road.yaw+heading+(changing||forkTurn?angle(next.yaw-road.yaw):0))
   }
   function tick(){
     if(closed)return
@@ -293,10 +317,10 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
         const rise=p.short?0:rampRise(local,p.side)
         let y=p.short?trailHeight(p.branch,x,z,base):base+rise
         if(!p.short&&Math.abs(p.side)>radius&&grassReach(local,Math.sign(p.side)))y=grassHeight(x,z)??y
+        p.ground=y
         const contact=p.lastContact=wheelContacts(p,x,z,y,obstacles)
-        if(rise)r.grade+=(rampRise(local+.05,p.side)-rampRise(local-.05,p.side))/(.1*r.len)
         const flight=p.lift/46
-        let air=p.flight?p.flight.y-y:600*flight*(1-flight)
+        let air=p.flight?p.flight.y-y:flight?600*flight*(1-flight):p.suspension??0
         if(p.descent)air=Math.max(0,250-.5*p.descent**2-clearance[model])
         if(p.flight)r.grade=(1.31*p.flight.speed-444*p.flight.time)/Math.max(100,p.flight.speed*6.05)
         if(p.leap){
@@ -308,7 +332,7 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
         if(p.drop)air=-.78*p.drop*p.drop
         let height=y+air+clearance[model]
         if(p.flight?.missed||p.drop>=28)crash(p,x,height,z)
-        if(!p.recovery&&!p.descent&&!p.out&&!p.place&&!p.flight&&!p.lift&&!p.drop&&!p.leap){
+        if(!p.recovery&&!p.descent&&!p.out&&!p.place&&!p.flight&&!p.lift&&!p.drop&&!p.leap&&!p.airborne){
           if(obstacles&&p.short)traps.contact(p,ticks,elapsed,local,x,z)
           else p.mud=false
           if(obstacles&&!p.short)for(const [j,point] of hazards.entries()){
@@ -349,11 +373,11 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
         p.x=x;p.y=height;p.z=z
         effects.draw(p,ticks)
         const speed=Math.floor(Math.abs(p.speed))
-        const flags=(p.flight||p.lift||p.drop||p.leap||p.descent||p.recovery?1:0)|(p.skid?2:0)|(key&8?4:0)|(p.boost?8:0)|(p.impact>0?16:0)|
+        const flags=(p.flight||p.lift||p.drop||p.leap||p.descent||p.recovery||p.airborne?1:0)|(p.skid?2:0)|(key&8?4:0)|(p.boost?8:0)|(p.impact>0?16:0)|
           (key&4?64:0)|(p.recovery?128:0)|(contact.codes[0]<<8)|(speed<<16)|(model<<26)
         if(p.impact>0)p.impact--
         const progress=clamp(Math.floor((p.index/count-p.laps)*1000),0,999)
-        const rpm=clamp(Math.round(p.rpm??12),1,199)
+        const rpm=clamp(p.rpm??1,1,199)
         const status=(p.recovery?1:0)|(p.flat?2:0)|(p.mud?4:0)|(p.shove?8:0)
         for(let j=0;j<6;j++){
           const k=(j<5?5*i+j:poses.length/8-total+i)*8
@@ -362,7 +386,7 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
           const pitch=p.leap||p.flight?-Math.atan(r.grade):contact.pitch
           poses.set([j===5&&(p.drop||p.flight&&local<landing)?-1:grid.ids[i][j],x,j===5?y+2:height,z,j===5?0:roll,p.yaw*deg,pitch*deg,tag],k)
         }
-        cameras.set(chaseCamera(p,r,height,key&128,start>=0),i*8)
+        cameras.set(chaseCamera(p,height),i*8)
         cars.push({model,laps:p.laps,ms:p.ms??elapsed,place:p.place,speed,rank:p.rank,
           charge:Math.floor(p.charge),draft:wake[i],turbo:+!!p.boost})
       }
@@ -381,7 +405,7 @@ export function alpineRace(s,{models,total,botLevels,lapCount,obstacles,slipstre
         }
         if(slipstream)draftStep(wake,cars,bytes,keys)
         for(const p of drivers)prepare(p,keys[p.i])
-        return advance(input,motion=>{
+        return advance(input,probe,motion=>{
           if(closed)return
           try{
             for(const p of drivers)update(p,motion)

@@ -10,7 +10,7 @@ import {controller} from '../app/games/jumpprix/bot.mjs'
 import {position,gains} from '../app/games/jumpprix/world.mjs'
 import {domination} from '../app/games/jumpprix/domination.mjs'
 
-const rom=readFileSync(process.env.LANCADE_SMW_ROM||'C:/Temp/Super Mario World (USA).sfc')
+const rom=readFileSync(process.env.LANCADE_SMW_ROM||new URL('../Privatarchiv/Quellen/Super Mario World (USA).sfc',import.meta.url))
 const mod=await WebAssembly.compile(readFileSync('out/jumpprix/wasm/world.wasm'))
 const seed=machine(mod,{rom,hash:d=>createHash('sha256').update(d).digest()})
 for(let t=1;t<=1990;t++)seed.step(bootPad(t))

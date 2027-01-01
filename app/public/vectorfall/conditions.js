@@ -5,12 +5,19 @@ import {inside} from './scenery.js'
 // Environmental cues have no collision volume. Even during a shutdown
 // only the marked gates in rules.js can inflict damage.
 export const weatherNames={
+  snow:'Schneefall|Snowfall',aurora:'Polarlicht|Aurora',frost:'Eisnebel|Freezing fog',
+  tide:'Flutstrom|Tidal surge',deep:'Tiefsee|Deep water',sonar:'Sonar|Sonar',
+  dust:'Sandflug|Blowing sand',sun:'Sonnensturm|Solar storm',mirage:'Hitzeflimmern|Heat haze',
+  orbit:'Orbitalflug|Orbital flight',eclipse:'Erdschatten|Eclipse',relay:'Signalfeuer|Relay beacons',
+  spray:'Gischt|Spray',monsoon:'Monsun|Monsoon',flood:'Hochwasser|High water',
   rain:'Starkregen|Downpour',dusk:'Dämmerung|Dusk',night:'Nachtverkehr|Night traffic',
   blackout:'Notstrom|Emergency lighting',steam:'Heißdampf|Hot steam',fire:'Hochöfen|Blast furnaces',
   sparks:'Funkenregen|Sparks',shutdown:'Notabschaltung|Shutdown',field:'EM-Feld|EM field',
   plasma:'Plasmaentladung|Plasma discharge',evac:'Evakuierung|Evacuation',overload:'Reaktoralarm|Reactor alarm'
 }
-const cycles=[['rain','dusk','night','blackout'],['steam','sparks','fire','shutdown'],['field','plasma','evac','overload']]
+const cycles=[['rain','dusk','night','blackout'],['steam','sparks','fire','shutdown'],['field','plasma','evac','overload'],
+  ['snow','aurora','frost','blackout'],['tide','sonar','deep','shutdown'],['dust','mirage','sun','blackout'],
+  ['orbit','relay','eclipse','overload'],['spray','rain','monsoon','flood']]
 const {sin,PI}=Math
 export function condition(b,time,events,motion=true){
   if(!events||time<3600)return
@@ -20,9 +27,9 @@ export function condition(b,time,events,motion=true){
   const blend=smooth(clamp(Math.min(local,BLOCK-local)/85,0,1))
   const power=blend*(critical?1:disaster?.9:.73)
   const pulse=motion?.65+.35*sin(time*.089):.71
-  const rain=kind==='rain'||b.sector===0&&disaster
+  const rain=kind==='rain'||kind==='monsoon'||kind==='flood'||b.sector===0&&disaster
   const alarm=kind==='overload'||kind==='shutdown'||kind==='blackout'||critical
-  const dim=kind==='blackout'?.82:kind==='night'?.69:kind==='shutdown'?.66:kind==='dusk'?.38:.16
+  const dim=kind==='eclipse'||kind==='deep'?.55:kind==='blackout'?.82:kind==='night'?.69:kind==='shutdown'?.66:kind==='dusk'?.38:.16
   // Keep dusk and night across block seams until the city is left.
   const day=b.sector===0?smooth(clamp((slot+local/BLOCK-.85)/1.7,0,1))*smooth(clamp((BLOCK*4-slot*BLOCK-local)/90,0,1)):0
   const light=1-Math.max(power*dim,day*.58),red=power*(alarm?pulse*.37:kind==='dusk'?.33:0)
@@ -44,6 +51,21 @@ export function incidents(c,path,part,fx,d,t,compact,motion){
       }
     }
     if(inside(z))continue
+    if(scenario>=3){
+      const phase=((clock+j*13)%140)/140
+      const tone=[0,0,0,0x81efff,0x3cdeff,0xff9944,0x998fff,0xc0f4e3][scenario]
+      if(kind==='sonar'||kind==='relay'||kind==='orbit'||kind==='aurora'||kind==='overload'){
+        fx.spread(z,x,5.2,4,2,tone,.71*fade*pulse)
+        fx.beam(z,x,10,-s*1.35,1,1,1.36,tone,.26*fade*pulse)
+      }else if(scenario!==6){
+        fx.mist(z,x+s*phase*2,1+phase*2,9,3.4,.15*s,tone,.22*fade*sin(PI*phase))
+        if(motion&&(rain||kind==='snow'))for(let i=0;i<(compact?3:7);i++){
+          const a=(phase*3+i*.14)%1
+          fx.mist(z+i,x+s*(i%4-1),10-a*10,rain?.06:.21,rain?1.64:.21,-.19,tone,.52*fade*sin(PI*a))
+        }
+      }
+      continue
+    }
     if(scenario===0){
       if(rain){
         fx.mist(z,x,1.08,6.6,2.1,.07,0xc0eaff,.21*fade)
@@ -85,7 +107,7 @@ export function incidents(c,path,part,fx,d,t,compact,motion){
     }
   }
   // Civilian air lanes and evacuation traffic stay outside both guardrails.
-  if(kind==='evac'||kind==='night'||disaster&&kind==='overload'){
+  if(scenario<3&&(kind==='evac'||kind==='night'||disaster&&kind==='overload')){
     for(let i=0;i<3;i++){
       const z=d+14+(clock*.71+i*38)%114,s=i===1?-1:1
       if(inside(z))continue

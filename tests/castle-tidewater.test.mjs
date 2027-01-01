@@ -166,8 +166,8 @@ test('Alle 32 Figuren haben endliche Todesfolgen. Skelette zerfallen ohne Schlag
   const phases=Array.from({length:150},(_,i)=>deathPhase(row,i*100))
   assert.ok(phases.every(p=>p.pose>=0&&p.pose<12))
   assert.equal(phases.at(-1).opacity,0)
-  if(row===7)assert.ok(phases.every(p=>[1,4,7,11].includes(p.pose)&&(p.body===null||p.body>=10)))
-  if([16,17,22,23,25].includes(row))assert.deepEqual([...new Set(phases.map(p=>p.pose))],[9,10,11])
+  if(row===7)assert.ok(phases.every(p=>p.body===null||p.body>=10))
+  assert.deepEqual([...new Set(phases.map(p=>p.pose))],[9,10,11])
  }
 })
 

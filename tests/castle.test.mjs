@@ -81,7 +81,10 @@ test('Gemeinsame Forschung, Akademie, Händler und sechs Inventarplätze',()=>{
 test('Belohnungen, Aufstieg, Lebenskristalle und 10 Sekunden Wiederbelebung',()=>{
  const b=start(3,{wait:90}),t=b.teams[0],[h,a,d]=t.heroes
  Object.assign(d,{dead:60,hp:0,x:h.x,y:h.y})
+ h.combatTicks=80
  b.reward(t,{boss:true,experience:180});b.reward(t,{boss:true,experience:180})
+ assert.equal(a.xp,540)
+ assert.equal(a.points,0)
  assert.equal(h.gold,a.gold);assert.equal(d.gold,460);assert.equal(d.xp,0)
  assert.equal(h.points,3)
  for(let i=0;i<3;i++)b.command(h.id,{type:'attr',i})

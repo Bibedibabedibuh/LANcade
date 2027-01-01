@@ -10,7 +10,7 @@ Das prägende Element von MT 1.93 ist die Vorbereitung auf eine bekannte nächst
 
 ## Was tatsächlich untersucht wurde
 
-Lokale Datei `C:\Temp\WarCraft 2\Enfos_MT_V193.w3x`, 1.354.045 Bytes, Kartenkopf MT Edition 1.93. Ausgewertet wurden das eingebettete JASS-Skript, Texte, Spielkonstanten, Gelände, Begehbarkeit und die Objektänderungen für 218 Einheiten, 379 Fähigkeiten und 97 Gegenstände. Objektzahlen umfassen auch Varianten und Hilfsobjekte. Zeilenangaben beziehen sich auf `scripts/war3map.j` mit normalisierten Zeilenenden. Ein Apostrophwert wie `'d'` steht im Skript für 100, `$FA` für 250.
+Lokale Datei `Privatarchiv\Quellen\WarCraft 2\Enfos_MT_V193.w3x`, 1.354.045 Bytes, Kartenkopf MT Edition 1.93. Ausgewertet wurden das eingebettete JASS-Skript, Texte, Spielkonstanten, Gelände, Begehbarkeit und die Objektänderungen für 218 Einheiten, 379 Fähigkeiten und 97 Gegenstände. Objektzahlen umfassen auch Varianten und Hilfsobjekte. Zeilenangaben beziehen sich auf `scripts/war3map.j` mit normalisierten Zeilenenden. Ein Apostrophwert wie `'d'` steht im Skript für 100, `$FA` für 250.
 
 Die [Versionsseite des MT-Teams](https://www.hiveworkshop.com/threads/enfos-ts-mt-edition-1-93.81150/) dokumentiert für den 30. Oktober 2011 unter anderem Überarbeitungen bei Abklingzeiten, Zaubereffekten und Zufallsauswahl sowie den neuen Modus Perfection. Der [spätere MT-Guide](https://enfosmtguide.com/) und die bisher verwendete TSUV-Datei sind getrennte Referenzen. Die Zahlen in diesem Bericht stammen aus der lokalen 1.93-Datei und dem aktuellen Spielcode. Warcraft III wurde für diese Analyse nicht gestartet. Skriptzeiten sind Sollzeiten, keine gemessenen Echtzeitwerte. Aus dem Dateibefund folgt keine Rangfolge der beliebtesten oder am besten ausbalancierten Versionen.
 

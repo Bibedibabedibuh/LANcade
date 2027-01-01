@@ -1,8 +1,9 @@
 // The race runs in metres with +Y up. Scenery is cached in looping layers,
 // while the ground, ramps and wheels use exactly the simulation coordinates.
 import {createRider,ground, RADIUS, WHEELBASE, LENGTH, checkpoints, obstacles, jumps,
-  water,tunnel,target,between,
-  bridges,deepSnow,snowballs,ballX,springs,iceFields,avalanche,gust,recovery,startMark} from './physics.js'
+  water,tunnel,target,between,crevasses,
+  bridges,deepSnow,snowballs,ballX,springs,iceFields,gust,recovery,startMark} from './physics.js'
+import {drawDisaster} from './disaster.js'
 import {tile,noise,path,shape,line,circle,fade} from './vector.js'
 import {landscapes} from './landscapes.js'
 import {paintSubsoil} from './terrain.js'
@@ -132,6 +133,38 @@ function barrier(g,x,y,w,rotation){
   for(let u=-.45;u<w;u+=.47)shape(g,'#ffcb25',[u,.26,u+.22,.26,u+.41,.02,u+.19,.02])
   g.restore()
 }
+function fracture(g,{start,end},bottom){
+  const y=-ground(start),v=-ground(end),floor=Math.max(bottom+2,v+9)
+  // The cut removes the snow cap. Distant ice sits below the two broken edges.
+  const depth=fade(g,y,Math.max(y,v)+4,'#3188ad','#153356','#061628')
+  const edge=[]
+  const n=Math.ceil((end-start)*1.6)
+  for(let i=0;i<=n;i++){
+    const u=i/n
+    edge.push(start+(end-start)*u,y+(v-y)*u+.3+noise(start+i)*.44+Math.sin(u*Math.PI)*.65)
+  }
+  shape(g,depth,[...edge,end,floor,start,floor])
+  for(let i=0;i<n;i++){
+    const x=edge[i*2],h=edge[i*2+1],b=edge[i*2+2],k=edge[i*2+3],mid=x+(b-x)*noise(i+9)
+    shape(g,'#276281',[x,h,b,k,mid,h+1+noise(i)*2.5])
+    shape(g,'#61c4e7',[x,h,b,k,mid,h+.35+noise(i)*.83])
+    shape(g,'#adf0ff',[x,h,b,k,mid,(h+k)/2+.12])
+  }
+  for(const [x,side,top] of [[start,1,y],[end,-1,v]]){
+    g.save();g.translate(x,top);g.scale(side,1)
+    shape(g,'#12304e',[-.22,.16,0,0,.4,1.35,.17,2,1.3,4,.85,5,1.85,floor-top,-.22,floor-top])
+    shape(g,'#3596bd',[-.08,.1,0,0,.38,1.35,.14,2,.81,4.2,-.12,3])
+    shape(g,'#98ebff',[-.21,.1,0,0,.2,.77,.1,1.5,-.35,.61])
+    shape(g,'#efffff',[-.81,0,.04,-.04,.2,.53,-.2,.26])
+    for(let i=0;i<4;i++){
+      const u=i*.2-.53
+      shape(g,'#c4f6ff',[u,.23,u+.17,.26,u+.07,.66+noise(x+i)*.76])
+    }
+    line(g,ink,.075,[-.35,0,-.35,-.84])
+    shape(g,'#ff553b',[-.36,-.87,.21,-.74,-.36,-.55],ink,.035)
+    g.restore()
+  }
+}
 function track(g,left,right,bottom,theme,cache){
   const [base,,,,lower,edge,capColour,top]=theme.soil
   if(left<9){
@@ -142,6 +175,12 @@ function track(g,left,right,bottom,theme,cache){
       shape(g,'#ffffffaa',[-4+x,y,7-x*1.35,y,6.85-x*1.35,y-.05,-3.9+x,y-.05])
       shape(g,'#557593',[x-.3,y,x+.05,y,x+.3,y-.1,x-.05,y-.1])
     }
+  }
+  const gaps=theme===landscapes.alpine?crevasses.filter(gap=>gap.start<right+1&&gap.end>left-1):[]
+  if(gaps.length){
+    g.save();g.beginPath();g.rect(left-2,-60,right-left+4,bottom+62)
+    for(const {start,end} of gaps)g.rect(start,-60,end-start,bottom+62)
+    g.clip('evenodd')
   }
   const ridge=[]
   for(let i=Math.floor(left*8)-2;i<right*8+3;i++){
@@ -183,6 +222,10 @@ function track(g,left,right,bottom,theme,cache){
       line(g,'#ffc251',.09,[-.13,-.11,.03,-.33,.16,-.11])
     }
     g.restore()
+  }
+  if(gaps.length){
+    g.restore()
+    for(const gap of gaps)fracture(g,gap,bottom)
   }
 }
 function finishGate(g){
@@ -307,13 +350,6 @@ function features(g,left,right,t,p,theme,motion){
     shape(g,alpine?snow:'#adb3b5',[-.6,0,-.4,-.46,.22,-.62,.61,-.12,.28,-.22,.19,.3,-.42,.48])
     shape(g,steel,[-.4,-.3,-.1,-.25,-.2,.06])
     g.restore()
-  }
-  const front=avalanche(t)
-  if(t>34&&front<900&&front>left&&front-9<right){
-    for(let i=0;i<35;i++){
-      const x=front-1-noise(i)*8
-      circle(g,x,-ground(x)-noise(i+9)*(front-x)*.6,.6+.42*Math.sin(t*5+i),i%3?spray:dust)
-    }
   }
   const wind=gust(p.x,t)
   if(Math.abs(wind)>1)for(let i=0;i<14;i++){
@@ -550,7 +586,7 @@ function drawTurns(g,badge,x,y){
   g.strokeStyle=fg;g.lineWidth=2;g.stroke()
   shape(g,fg,[-1,-16,6,-12,-1,-8])
   g.restore()
-  g.font='900 14px "Segoe UI",sans-serif'
+  g.font='800 16px "Barlow Condensed",sans-serif'
   g.textAlign='center';g.textBaseline='middle'
   g.fillStyle=fg;g.fillText(badge.count,0,1)
   g.restore()
@@ -592,17 +628,43 @@ function bikeShadow(g,r){
 function riderMarker(g,x,y,colour){
   shape(g,colour,[x-9,y-3,x+9,y-3,x,y+8],ink,2)
 }
-function nameTag(g,name,x,y,colour,focus,count=0){
-  g.font='800 13px "Segoe UI",sans-serif'
+function nameTag(g,name,x,y,colour,focus,rank,count=0,small=false,flash=0){
+  g.save();g.translate(x,y)
+  if(small)g.scale(.81,.81)
+  const white='#f6fdff',extra=count?30:0
+  g.font='800 '+(focus?21:18)+'px "Barlow Condensed",sans-serif'
   g.textAlign='center';g.textBaseline='middle'
-  const extra=count?32:0
-  const w=Math.min(116,g.measureText(name).width+18+extra)
-  shape(g,focus?mint:ink,[x-w/2,y-11,x+w/2,y-11,x+w/2,y+10,x+5,y+10,x,y+16,x-5,y+10,x-w/2,y+10],ink,1.1)
-  g.fillStyle=focus?ink:colour;g.fillText(name,x-extra/2,y,w-12-extra)
-  if(count){
-    g.fillStyle=ink;g.fillRect(x+w/2-extra,y-9,extra-2,17)
-    g.fillStyle=mint;g.fillText('+'+count,x+w/2-extra/2-1,y,extra-4)
+  let label=name.toUpperCase()
+  const badge=rank?31:0
+  const width=name?Math.min(140,Math.max(47,g.measureText(label).width+14)+badge+extra):35
+  const w=width/2
+  shape(g,ink,[-10,12,10,12,0,24])
+  shape(g,colour,[-6,14,6,14,0,20])
+  g.transform(1,0,-.2,1,0,0)
+  shape(g,focus?white:ink,[-w,-15,w,-15,w,15,-w,15],ink,1.7)
+  if(rank){
+    const right=name?badge-w:w
+    g.fillStyle=colour;g.fillRect(-w,-15,right+w,30)
+    shape(g,'#07142730',[-w,14,right,4,right,14])
+    g.fillStyle=ink;g.fillText(rank,(right-w)/2,-1,26)
   }
+  g.fillStyle=focus?ink:white
+  if(name){
+    const available=width-badge-extra-8
+    const measured=g.measureText(label).width
+    if(measured>available*1.25){
+      const letters=Array.from(label)
+      label=letters.slice(0,Math.max(2,Math.floor(letters.length*available/measured)-1)).join('')+'…'
+    }
+    g.fillText(label,(badge-extra)/2,-1,available)
+  }
+  if(count)g.fillText('+'+count,w-16,-1,25)
+  g.fillStyle=colour;g.fillRect(-w,12,width,3)
+  if(flash>0){
+    g.beginPath();g.rect(-w,-15,width,30);g.clip()
+    g.fillStyle='#ffffff88';g.fillRect(w-flash*(width+14),-15,14,30)
+  }
+  g.restore()
 }
 
 // A single cached strip shows all possible landscapes without revealing the draw.
@@ -673,8 +735,8 @@ export function createScene(canvas){
       ctx.scale(.01,.01)
       motorcycle(ctx,r,0,colour,own&&pref.mark!==false,randomDesign?null:theme)
       ctx.restore()
-      const top=Math.max(13,py-1.66*z-21)
-      if(pref.names!==false)nameTag(ctx,own?ownName:'Bot',px,top,colour,own)
+      const top=Math.max(17,py-1.66*z-28)
+      if(pref.names!==false)nameTag(ctx,own?ownName:'Bot',px,top,colour,own,own?2:1)
       else if(own&&pref.mark)riderMarker(ctx,px,top,colour)
     }
   }
@@ -683,7 +745,7 @@ export function createScene(canvas){
   function reset(){
     traces.clear();previous=z=vertical=compactUntil=0;current=null
   }
-  function draw(riders,focusId,timeMs,raceTime,cut,photo=false,sudden=false,local=true){
+  function draw(riders,focusId,timeMs,raceTime,cut,photo=false,sudden=false,local=true,threat=null){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
     const dpr=Math.min(window.devicePixelRatio||1,2,Math.max(1,1920/w))
@@ -714,8 +776,10 @@ export function createScene(canvas){
     // Keep the horizon stable over bumps and pull out on bigger jumps.
     const blend=restart?1:1-Math.exp(-dt*8)
     z+=(scale-z)*blend;vertical+=(tilt-vertical)*blend
-    const px=w*(photo?.48:w<h?.32:.284)+punch*9
-    const py=h*(.62+vertical)+punch*5,offset=py+p.y*z
+    const danger=threat?clamp(1-threat.distance/26):0
+    const shake=threat&&!reduced?clamp(1-threat.distance/10)*Math.min(3,h*.006):0
+    const px=w*((photo?.48:w<h?.32:.284)+danger*.12)+punch*9+shake*Math.sin(t*53)
+    const py=h*(.62+vertical)+punch*5+shake*Math.sin(t*74),offset=py+p.y*z
     const left=p.x-px/z,right=p.x+(w-px)/z,bottom=(h-offset)/z
     backdrop(g,layers,w,h,p.x,p.y,t,theme)
     g.save();g.translate(px-p.x*z,offset);g.scale(z,z)
@@ -734,6 +798,11 @@ export function createScene(canvas){
     track(g,left,right,bottom,theme,terrain)
     if(photo)line(g,'#ffe97b',.028,[LENGTH,-ground(LENGTH)+.15,LENGTH,-ground(LENGTH)-4])
     features(g,left,right,clock,p,theme,motion)
+    if(threat&&threat.age==null){
+      g.save();g.setTransform(pw/w,0,0,ph/h,0,0)
+      drawDisaster(g,threat,w,h,px,z,offset,p.x,motion,reduced)
+      g.restore()
+    }
     // Keep virtual offsets and labels away from the actual clearance and flags.
     const reserved=[]
     function reserve(a,b,top,base){
@@ -743,7 +812,7 @@ export function createScene(canvas){
     for(const x of [target.start,target.end]){
       if(right>=x&&left<=x+1)reserve(x-.1,x+1,ground(x)+1.8,ground(x))
     }
-    const blocked=(x,y)=>reserved.find(o=>x+60>=o.left&&x-60<=o.right&&y+19>=o.top&&y-13<=o.bottom)
+    const blocked=(x,y)=>reserved.find(o=>x+75>=o.left&&x-75<=o.right&&y+24>=o.top&&y-16<=o.bottom)
     if(reserved.some(o=>o.left<=px+Math.max(4*z,150)&&o.right>=px-2*z))compactUntil=t+.12
     const compact=t<compactUntil
     const visible=[],pack=[]
@@ -757,13 +826,15 @@ export function createScene(canvas){
         visible.push({r})
       }
     }
-    const labels=[]
+    const labels=[],large=riders.length>=6,small=w<750||h<460
     visible.push({r:p})
     for(const {r,offset:stagger=0} of visible){
       const focus=r===p,colour=riderColor(r.id,p.id)
       let trace=traces.get(r.id)
       if(!trace||r.x<trace.x-1||t-trace.t>.4)traces.set(r.id,trace={points:[],event:r.event,born:-2})
       trace.x=r.x;trace.t=t
+      if(trace.rank&&trace.rank!==r.rank)trace.shift=t
+      trace.rank=r.rank
       if(trace.event!==r.event){trace.event=r.event;trace.born=t}
       const angle=r.angle
       g.save()
@@ -790,10 +861,14 @@ export function createScene(canvas){
       if(focus&&r.feedback==='finish'&&!reduced)finishBurst(g,r,t-trace.born)
       g.translate(r.x,-r.y)
       const settle=r.crash?clamp((recovery-r.crash)/.4):0
+      if(r.crash&&r.crashCause==='crevasse'){
+        g.translate(0,6*settle*settle)
+        g.globalAlpha*=1-settle
+      }
       g.rotate(-Math.atan2(Math.sin(angle),Math.cos(angle))*(1-settle));g.scale(.01,.01)
       if(r.boost){
         const ignition=reduced?0:clamp((r.boost-1.19)/.16)
-        const tail=-143-ignition*42-(reduced?0:12*Math.sin(44*t))
+        const tail=-143-ignition*(r.airBoost?82:42)-(reduced?0:12*Math.sin(44*t))
         shape(g,'#ff912a',[-90,-58,tail,-49,-106,-48,-125,-40,-90,-45])
         shape(g,'#fff6a4',[-90,-54,tail*.82,-50,-90,-47])
         if(focus&&ignition)for(let i=0;i<6;i++){
@@ -806,14 +881,16 @@ export function createScene(canvas){
       }
       motorcycle(g,r,t,colour,focus&&pref.mark!==false,theme,focus?compression:0)
       g.restore()
-      const x=px+(r.x-p.x)*z,y=offset-(r.y+1.66)*z-21
-      if(!r.crash&&r.name&&(focus||Math.abs(x-px)>98)&&(!focus||riders.length>1)){
-        if(focus||!labels.some(o=>Math.abs(o.x-x)<112&&Math.abs(o.y-y)<35))labels.push({name:r.name,x,y,colour,focus})
+      const x=px+(r.x-p.x)*z,y=offset-(r.y+1.66)*z-29
+      if(!r.crash&&r.name&&(focus||Math.abs(x-px)>(large?100:112)||Math.abs(y-py+1.66*z+29)>52)&&(!focus||riders.length>1)){
+        const badge=large&&!focus&&r.rank
+        if(focus||!labels.some(o=>Math.abs(o.x-x)<(badge?48:148)&&Math.abs(o.y-y)<42))
+          labels.push({name:badge?'':r.name,rank:r.rank,x,y,colour,focus,flash:reduced?0:1-(t-(trace.shift??-1))/.25})
       }
     }
     if(p.grounded&&!p.crash&&between(p.x,water))wake(g,p,motion,theme)
     g.restore()
-    if(pack.length&&!compact){
+    if(pack.length&&!compact&&!large){
       const lead=pack[Math.min(pack.length,3)-1]
       const name=pack.length===1?lead.name:'+'+pack.length
       labels.push({name,x:px+Math.max(84,z*.6*Math.min(3,pack.length)),y:py-2.22*z-21,
@@ -822,27 +899,34 @@ export function createScene(canvas){
     // The own name already points at the bike. Keep the pack count clear of it.
     const own=pref.names!==false&&labels.find(label=>label.focus)
     if(own){
-      own.x=clamp(own.x,61,w-61)
-      if(compact)own.count=pack.length
+      own.x=clamp(own.x,75,w-75)
+      if(compact||large)own.count=pack.length
       const overlap=blocked(own.x,own.y)
-      if(overlap)own.y=overlap.top-21
+      if(overlap)own.y=overlap.top-26
       own.y=clamp(own.y,82,h-44)
       if(blocked(own.x,own.y))own.y=py+1.35*z+20
       for(const label of labels){
-        if(label.focus||Math.abs(label.x-own.x)>=120||Math.abs(label.y-own.y)>=32)continue
-        label.y=own.y>=118?own.y-36:own.y+36
+        const clearance=large?102:label.name.length+own.name.length>12?148:112
+        if(label.focus||Math.abs(label.x-own.x)>=clearance||Math.abs(label.y-own.y)>=43)continue
+        label.y=own.y>=126?own.y-44:own.y+44
       }
     }else if(pref.mark&&!photo&&!blocked(px,py-1.66*z-21)){
       riderMarker(g,px,py-1.66*z-21,mint)
     }
     if(pref.names!==false)for(const label of labels){
-      if(label.y<82||label.y>h-44||label.x<43||label.x>w-43)continue
-      if(!blocked(label.x,label.y))nameTag(g,label.name,label.x,label.y,label.colour,label.focus,label.count)
+      const edge=label.name?small?61:75:22
+      if(label.y<82||label.y>h-44||label.x<edge||label.x>w-edge)continue
+      if(!label.focus&&large&&label.x<205&&label.y<181)continue
+      if(!blocked(label.x,label.y))nameTag(g,label.name,label.x,label.y,label.colour,label.focus,label.rank,label.count,small,label.flash)
     }
     const turns=local&&!photo&&turnBadge(p,clock)
     if(turns){
       const x=Math.max(21,px-1.75*z-23),y=clamp(py-.4*z,82,h-90)
       drawTurns(g,turns,x,blocked(x,y)?py+1.1*z:y)
+    }
+    if(threat?.age!=null){
+      drawDisaster(g,threat,w,h,px,z,offset,p.x,motion,reduced)
+      return
     }
     if(reduced)return
     const rain=theme===landscapes.city

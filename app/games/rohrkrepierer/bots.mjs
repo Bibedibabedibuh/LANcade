@@ -1,4 +1,4 @@
-import {W,G,ax,clamp,speed,surface,rad,inZone,remoteShot,TELEPORT,inventory,SHEEP,BANANA,allies} from '../../public/rohrkrepierer/rules.js'
+import {W,G,HZ,ax,clamp,speed,surface,rad,inZone,remoteShot,teleportLanding,TELEPORT,inventory,SHEEP,BANANA,allies} from '../../public/rohrkrepierer/rules.js'
 
 // Deliberately coarse samples. A miss changes the next estimate, never the shot in flight.
 function plan(g,p,q,w){
@@ -25,7 +25,50 @@ function plan(g,p,q,w){
   p.goal=clamp((dir>0?angle:180-angle)+noise()*[9,5,2.5][level],0,180)
   p.want=clamp(Math.round(power+noise()*[9,5,2.5][level]),10,100)
 }
+function turnBot(g,p,act){
+  const u=g.turn,t=g.tick,l=p.bot
+  if(p.losses!==u.losses||t>=u.until&&u.stage!=='resolve')return
+  if(u.stage==='resolve'){
+    const b=remoteShot(g,p)
+    if(b&&b.vy>0&&g.players.some(q=>q!==p&&!q.dead&&!q.dnf&&!allies(p,q)&&
+      Math.hypot(q.x-b.x,q.y-b.y)<(b.w===SHEEP?56:b.w===BANANA?130:260)))b.trigger=true
+    return
+  }
+  const target=g.players.filter(q=>q!==p&&!allies(p,q)&&!q.dnf&&!q.dead)
+    .sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0]
+  if(!target)return
+  const towards=Math.sign(target.x-p.x)
+  if(u.stage==='escape'){
+    p.dir=u.distance>0?-towards:0
+    return
+  }
+  if(u.stage!=='aim')return
+  const time=t-u.since,delay=(4-l)*HZ
+  if(!time){
+    if(l&&g.random()<.25+l*.25)act(g,p,'shield')
+    if(l&&inventory(p).includes(TELEPORT)&&!u.teleported&&(p.y>=u.water&&u.water!=null||
+        surface(g,p.x-48)<p.y-28&&surface(g,p.x+48)<p.y-28)){
+      const x=target.x-towards*370
+      if(teleportLanding(g,p,x)){p.weapon=TELEPORT;act(g,p,'teleport',x)}
+    }
+    const loot=g.packs.find(a=>Math.abs(a.x-p.x)<110)
+    p.dir=loot?Math.sign(loot.x-p.x):Math.abs(p.x-target.x)>1200?towards:0
+  }
+  if(time<delay-96)return
+  if(p.since==null){
+    p.dir=0
+    const stock=inventory(p).filter(w=>w!==TELEPORT)
+    p.weapon=g.roulette??stock[0]??(g.random()<.7?0:2)
+    plan(g,p,target,p.weapon)
+    act(g,p,'down')
+  }
+  if(time>=delay&&p.since!=null){
+    p.since=t-Math.ceil(p.want*.96)
+    act(g,p,'up')
+  }
+}
 export function bot(g,p,act){
+  if(g.turn)return turnBot(g,p,act)
   const l=p.bot,t=g.tick
   if(p.think<=t){
     p.think=t+[48,30,18][l]

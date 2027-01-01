@@ -14,6 +14,18 @@
 <p>Richte dein Rohr aus, nutze den Wind und sprenge deinen Gegnern den Berg unter den Ketten weg.</p>
 <div class="preview"><img src="0.png" alt=""><b id="region"></b></div>
 <div class="fields">
+<label>Kampfablauf<select id="combat"><option value="0">Echtzeit</option><option value="1">Rundenbasiert</option></select></label>
+<label hidden>Voreinstellung<select id="turnPreset"><option value="0">Tactical</option><option value="1">Chaos</option><option value="2">Blitz</option><option value="3" disabled>Individuell</option></select></label>
+<label hidden>Rundenlimit<select id="turnRounds"><option value="5">5</option><option value="7">7</option><option value="10">10</option><option value="12">12</option><option value="15">15</option><option value="20">20</option></select></label>
+<label hidden class="turnRule">Zugzeit<select id="turnTime"><option value="0">Automatisch</option><option value="10">10 s</option><option value="15">15 s</option><option value="20">20 s</option><option value="25">25 s</option><option value="30">30 s</option><option value="45">45 s</option></select></label>
+<label hidden class="turnRule">Schüsse pro Zug<select id="turnShots"><option value="1">1</option><option value="2">2</option></select></label>
+<label hidden class="turnRule">Fahrstrecke<select id="turnDrive"><option value="0">Unbegrenzt</option><option value="2">2</option><option value="5">5</option><option value="8">8</option></select></label>
+<label hidden class="turnRule">Fluchtphase<select id="turnEscape"><option value="0">Aus</option><option value="1">1 s</option><option value="3">3 s</option><option value="5">5 s</option></select></label>
+<label hidden class="turnRule">Windwechsel<select id="turnWind"><option value="0">Aus</option><option value="1">Konstant</option><option value="2">Je Runde</option></select></label>
+<label hidden class="turnRule">Paketmenge<select id="turnDrops"><option value="0">Aus</option><option value="1">Normal</option><option value="2">Viele</option><option value="3">Sehr viele</option></select></label>
+<label hidden class="turnRule">Flut ab Runde<select id="turnFlood"><option value="0">Aus</option><option value="5">5</option><option value="7">7</option><option value="10">10</option></select></label>
+<label hidden class="turnRule"><input type="checkbox" id="turnPlan"> Zugvorbereitung</label>
+<label hidden class="turnRule"><input type="checkbox" id="turnSlow"> Trefferzeitlupe</label>
 <label>Spielmodus<select id="variant"><option value="0">Classic</option><option value="1">Last Tank Standing</option><option value="2">Team Tantrum</option><option value="3">Weapon Roulette</option></select></label>
 <label id="teamField">Teams<select id="teams"><option>2</option><option>3</option><option>4</option></select></label>
 <label>Schauplatz<select id="map"><option value="0">Funkstille</option><option value="1">Eisbruch</option><option value="2">Glutstrom</option></select></label>
@@ -36,7 +48,7 @@
 </div>
 </section></main>
 <section id="play" hidden>
-<canvas id="field" width="1920" height="1080" aria-label="Echtzeit-Artillerie"></canvas>
+<canvas id="field" width="1920" height="1080" aria-label="Tank Tantrum"></canvas>
 <canvas id="scope" width="800" height="320" aria-label="Vergrößerung am eigenen Panzer"></canvas>
 <svg id="reticle" viewBox="-30 -30 60 60" aria-hidden="true" hidden>
   <circle r="19" fill="#04152666" stroke="currentColor" stroke-width="2"/>
@@ -65,6 +77,10 @@
 <div id="wanted" hidden></div>
 <div id="rivalry" role="status" hidden></div>
 <div id="phase" hidden></div>
+<div id="turnHud" translate="no" hidden>
+  <div id="turnStatus"><b id="turnRound"></b><strong id="turnText"></strong><span id="turnAmmo"></span><meter id="tracks" min="0" max="1"></meter><button id="pass" hidden></button><button id="planView" hidden></button></div>
+  <div id="turnOrder"></div>
+</div>
 <div id="watch" class="plate" hidden><button id="prev">◀</button><b id="follow"></b><button id="next">▶</button></div>
 <div id="banner" hidden></div><div id="ranking" hidden></div>
 <button id="options" aria-label="Optionen">⚙</button>
@@ -78,30 +94,32 @@
 <label><input type="checkbox" id="light"> Explosionslicht</label>
 <button id="bind">Tasten ändern</button> <button id="read">Spielregeln</button></dialog>
 <dialog id="guide"><form method="dialog"><h2>Freies Feuer</h2><button>Schließen</button></form>
-<p>Alle schießen gleichzeitig. Ein Abschuss bringt <b>3 Punkte</b>, eine Vorlage <b>1 Punkt</b>. Ein Selbstunfall kostet einen Punkt. Gleiche Punkte teilen den Platz.</p>
+<p>Ein Abschuss bringt <b>3 Punkte</b>, eine Vorlage <b>1 Punkt</b>. Ein Selbstunfall kostet einen Punkt. Gleiche Punkte teilen den Platz.</p>
+<p data-help-topic="turns" id="turnGuide" translate="no"></p>
+<p data-help-topic="turns" id="turnGear" translate="no"></p>
 <p><b>Last Tank Standing</b> · Jeder hat drei Leben. Nach dem dritten Verlust schaust du zu. Am Zeitlimit zählen zuerst übrige Leben, dann Punkte.</p>
 <p><b>Team Tantrum</b> · Zwei bis vier Teams spielen um die höchste Punktesumme. Verbündete tragen dieselbe Farbe und Teamnummer. Eigene Schüsse können dich selbst treffen. Verbündete sind vor direktem Schaden geschützt, der Boden bleibt zerstörbar.</p>
-<p><b>Weapon Roulette</b> · Alle erhalten alle 15 Sekunden dieselbe Waffe. Die wertvollste eingesammelte Kiste bestimmt die nächste Waffe für alle. Bei gleicher Stufe zählt die letzte. Teleport bleibt separat verfügbar.</p>
-<p><b>LAST SHOT!</b> · Bei null endet das Feuern. Fliegende Geschosse und ihre Folgen zählen noch. Bei aktiviertem Sudden Death kämpfen punktgleiche Spitzenreiter bis zu 30 Sekunden mit 40 HP und Standardkanonen. Es gibt keinen Wiedereinstieg.</p>
+<p><b>Weapon Roulette</b> · Alle erhalten in Echtzeit alle 15 Sekunden, im Zugmodus jede Runde dieselbe Waffe. Die wertvollste eingesammelte Kiste bestimmt die nächste Waffe für alle. Bei gleicher Stufe zählt die letzte. Teleport bleibt separat verfügbar.</p>
+<p data-realtime data-help-topic="bonus"><b>LAST SHOT!</b> · Bei null endet das Feuern. Fliegende Geschosse und ihre Folgen zählen noch. Bei aktiviertem Sudden Death kämpfen punktgleiche Spitzenreiter bis zu 30 Sekunden mit 40 HP und Standardkanonen. Es gibt keinen Wiedereinstieg.</p>
 <p id="controls"></p>
-<p id="gunHelp"></p>
-<p id="comparisonHelp"></p>
-<p id="lossHelp"></p>
+<p data-help-topic="aim" id="gunHelp"></p>
+<p data-help-topic="aim" id="comparisonHelp"></p>
+<p data-help-topic="protection" id="lossHelp"></p>
 <p>Ziehe auf der Minikarte oder mit gedrückter Umschalttaste auf dem Spielfeld. ◎ folgt deinem Panzer und seinen Schüssen. ⇔ wechselt zwischen ganzer Karte, allen aktiven Panzern und Normalansicht. Mit dem Mausrad zoomst du. Reduzierte Effekte schalten die Schussverfolgung und die Bewegung des Hintergrunds ab.</p>
 <p>Am Pad mit dem linken Stick fahren und mit dem rechten zielen. Steuerkreuz hoch/runter hebt und senkt das Rohr. Linker Stick hoch/runter ändert die Stärke. RT halten und loslassen, X schützt, LB/RB wechseln die Waffe. Y wechselt die Ansicht, B zentriert.</p>
-<p>Die Punkte zeigen den Anfang der Flugbahn. Das Kreuz zeigt deinen letzten Einschlag. Der Windsack zeigt die Richtung. Der Wind bleibt für die ganze Runde gleich. Das Dreieck warnt vor Gefahr.</p>
-<p>Nach dem Schuss kannst du sofort wieder feuern oder aufladen. Das Herz über jedem Panzer zeigt seine verbleibenden Lebenspunkte.</p>
-<p>Du startest mit einem <b>Teleport</b>. Wähle ihn und bewege das Fadenkreuz mit dem rechten Stick, den Pfeiltasten ←/→ oder der Maus. Es folgt dem Boden. Bestätige mit RT, J oder einem Klick. Rot markiert einen blockierten Platz. Ein Waffenwechsel bricht ab.</p>
-<p id="lastLifeHelp" translate="no"></p>
-<p><b>Kesselbolzen</b> · Schnell und präzise, 45 Schaden.<br><b>Maulwurf</b> · Bohrt sich vor dem Knall ein, 32 Schaden.<br><b>Drilling</b> · Teilt sich am Scheitelpunkt, 3 × 24 Schaden.<br><b>Pfuschfix</b> · Schieße auf eine Kante, um eine zwölf Sekunden haltbare Schaumrampe zu bauen.</p>
-<p><b>Fallschirmpakete</b> · Überfahre Kisten oder sprenge sie schon in der Luft. Grün bedeutet Common (55 %), Violett Epic (35 %) und Gold Legendary (10 %). Zusätzliche goldene Kisten landen zwischen Panzern. Wähle eine Waffe per Klick in der Reserve.</p>
-<p><b>Hangroller</b> rollt nach der Landung bergab. <b>Kaskade</b> setzt beim Aufprall fünf Sprengladungen frei. <b>Kesselknall</b> schlägt einen besonders großen Krater.</p>
-<p>Drücke im Flug erneut die Feuertaste oder drücke die eingeblendete Taste. Damit zündest du das Sprengschaf, teilst die Bananenbombe in fünf Mini-Bananen oder aktivierst die Zielsuche des Suchfunkens. Das Schaf explodiert spätestens fünf Sekunden nach der Landung.</p>
-<p>Stelle vor dem Schuss über die eingeblendete Taste oder A am Pad den Zünder der Hüpfgranate (2 bis 5 Sekunden) oder die Anflugrichtung für fünf Bomben ein. Bei Panzerkontakt explodiert die Granate sofort.</p>
-<p>Napalm breitet sich vier Sekunden lang mit dem Wind und bergab aus. Die Atombombe explodiert drei Sekunden nach dem Aufprall. Achte auf den Warnkreis. Explosionen können auch die fünf Bodentruppen ausschalten, die zum nächsten Gegner laufen und je dreimal feuern.</p>
-<p>Der Schild fängt bis zu 50 Schaden in 1,5 Sekunden ab. Nach 9,5 Sekunden ist er wieder bereit. Der Boden bleibt verwundbar.</p>
-<p>Rot zeigt eigenen Schaden, Gold direkte Treffer und Türkis weiteren Schaden. Trefferauszeichnungen bringen keine zusätzlichen Punkte.</p>
-<p>Wer dich zweimal ohne Revanche abschießt, wird dein Erzfeind. Das Fadenkreuz markiert ihn. Beim dritten Abschuss erscheinen drei Streifen für den Sieger. Mit einem Gegenschlag beendest du die Serie.</p>
-<p>Mit Kopfgeld wird der führende Panzer ab sechs Punkten Vorsprung mit einer Krone markiert. Sein Abschuss bringt zwei zusätzliche Punkte. Die Regel gilt standardmäßig ab drei Panzern.</p>
-<p>Ab 25 Schaden oder beim Wegsprengen des Bodens ist eine Vorlage möglich. Nach einem Abschuss kommst du nach zwei Sekunden zurück. Dein Schutz endet nach 1,5 Sekunden oder beim Feuern.</p>
+<p data-help-topic="aim">Die Punkte zeigen den Anfang der Flugbahn. Das Kreuz zeigt deinen letzten Einschlag. Der Windsack zeigt die Richtung. Das Dreieck warnt vor Gefahr.</p>
+<p data-realtime data-help-topic="aim">In Echtzeit kannst du sofort wieder feuern oder aufladen. Das Herz über jedem Panzer zeigt seine verbleibenden Lebenspunkte.</p>
+<p >Du startest mit einem <b>Teleport</b>. Wähle ihn und bewege das Fadenkreuz mit dem rechten Stick, den Pfeiltasten ←/→ oder der Maus. Es folgt dem Boden. Bestätige mit RT, J oder einem Klick. Rot markiert einen blockierten Platz. Ein Waffenwechsel bricht ab.</p>
+<p data-help-topic="protection" id="lastLifeHelp" translate="no"></p>
+<p data-help-topic="weapons"><b>Kesselbolzen</b> · Schnell und präzise, 45 Schaden.<br><b>Maulwurf</b> · Bohrt sich vor dem Knall ein, 32 Schaden.<br><b>Drilling</b> · Teilt sich am Scheitelpunkt, 3 × 24 Schaden.<br><b>Pfuschfix</b> · Schieße auf eine Kante, um eine zwölf Sekunden haltbare Schaumrampe zu bauen.</p>
+<p data-help-topic="weapons"><b>Fallschirmpakete</b> · Überfahre Kisten oder sprenge sie schon in der Luft. Grün bedeutet Common (55 %), Violett Epic (35 %) und Gold Legendary (10 %). Zusätzliche goldene Kisten landen zwischen Panzern. Wähle eine Waffe per Klick in der Reserve.</p>
+<p data-help-topic="weapons"><b>Hangroller</b> rollt nach der Landung bergab. <b>Kaskade</b> setzt beim Aufprall fünf Sprengladungen frei. <b>Kesselknall</b> schlägt einen besonders großen Krater.</p>
+<p data-help-topic="weapons">Drücke im Flug erneut die Feuertaste oder drücke die eingeblendete Taste. Damit zündest du das Sprengschaf, teilst die Bananenbombe in fünf Mini-Bananen oder aktivierst die Zielsuche des Suchfunkens. Das Schaf explodiert spätestens fünf Sekunden nach der Landung.</p>
+<p data-help-topic="weapons">Stelle vor dem Schuss über die eingeblendete Taste oder A am Pad den Zünder der Hüpfgranate (2 bis 5 Sekunden) oder die Anflugrichtung für fünf Bomben ein. Bei Panzerkontakt explodiert die Granate sofort.</p>
+<p data-help-topic="weapons">Napalm breitet sich mit dem Wind und bergab aus und brennt in Echtzeit vier Sekunden. Die Atombombe explodiert drei Sekunden nach dem Aufprall. Achte auf den Warnkreis. Explosionen können auch die fünf Bodentruppen ausschalten, die zum nächsten Gegner laufen und je dreimal feuern.</p>
+<p data-realtime data-help-topic="protection">Der Schild fängt bis zu 50 Schaden in 1,5 Sekunden ab. Nach 9,5 Sekunden ist er wieder bereit. Der Boden bleibt verwundbar.</p>
+<p data-help-topic="bonus">Rot zeigt eigenen Schaden, Gold direkte Treffer und Türkis weiteren Schaden. Trefferauszeichnungen bringen keine zusätzlichen Punkte.</p>
+<p data-help-topic="bonus">Wer dich zweimal ohne Revanche abschießt, wird dein Erzfeind. Das Fadenkreuz markiert ihn. Beim dritten Abschuss erscheinen drei Streifen für den Sieger. Mit einem Gegenschlag beendest du die Serie.</p>
+<p data-help-topic="bonus" data-help-setting="bounty">Mit Kopfgeld wird der führende Panzer ab sechs Punkten Vorsprung mit einer Krone markiert. Sein Abschuss bringt zwei zusätzliche Punkte. Die Regel gilt standardmäßig ab drei Panzern.</p>
+<p data-help-topic="bonus">Ab 25 Schaden oder beim Wegsprengen des Bodens ist eine Vorlage möglich. Nach einem Abschuss kommst du nach zwei Sekunden zurück. Dein Schutz endet nach 1,5 Sekunden oder beim Feuern.</p>
 </dialog><div id="notice" role="status" hidden></div></body></html>

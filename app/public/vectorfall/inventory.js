@@ -1,5 +1,7 @@
 import {doubleBuffer} from './buffers.js'
 import * as T from '../triggerfriends/three.module.min.js'
+import {vessels,orbitalHull} from './orbital.js'
+import {installations,relayModel} from './relay.js'
 import {racer,families} from './fleet.js'
 import {cellSurface,charges} from './cells.js'
 import {casting} from './foundry.js'
@@ -59,6 +61,12 @@ function masters(){
   if(library)return library
   const entries=new Map()
   for(const [i,name] of families.entries())entries.set(name,[0,1,2,3].map(l=>build(racer(i,l))))
+  for(const [list,create] of [[vessels,orbitalHull],[installations,relayModel]])for(const name of list){
+    const low=build(create(name,0))
+    const levels=[low,low,build(create(name,1)),build(create(name,2))]
+    levels.orbital=true
+    entries.set(name,levels)
+  }
   for(const id of shapes){
     const low=build(casting(id,1)),high=build(casting(id,2))
     entries.set(id,[low,low,high,high])
@@ -106,8 +114,14 @@ export function inventory(world,kit){
     // Reserve the handheld's closest machinery detail for the last
     // 30 metres. Traffic keeps its intermediate silhouette up to 80 m.
     const cap=limit===2&&d>30&&choices[0]===choices[1]?1:limit
-    const l=Math.min(cap,d>(choices.cell?150:180)?0:d>80?1:d>30?2:3)
+    let l=Math.min(cap,d>(choices.cell?150:180)?0:d>80?1:d>30?2:3)
     if(!choices[l]?.count)return true
+    // Orbital scenery is submitted after the racing objects. A busy grid
+    // may omit a flyby, but it never displaces a hazard or a collectible.
+    if(choices.orbital){
+      while(l>0&&submitted+choices[l].count>capacity)l--
+      if(submitted+choices[l].count>capacity||size>=queue.length)return true
+    }
     const item=queue[size++]
     if(!item)throw Error('VECTOR FALL obstacle queue')
     item.shape=choices[l];item.low=choices[0]||choices[1];item.sector=sector

@@ -56,7 +56,7 @@ motion.addEventListener('change',()=>{
   if(dialog.open)motionLabels()
   room?.apply(dialog.open?draft:current())
 })
-const standard=()=>preset(pixelGames.has(game)?'sharp':'original')
+const standard=()=>preset(game==='galaxy'?'pixel':pixelGames.has(game)?'sharp':'original')
 const shared=()=>prefs.global||standard()
 const current=()=>prefs.games[game]?.inherited?shared():prefs.games[game]||shared()
 function profile(id){
@@ -111,6 +111,7 @@ function attach(frame){
   const inMenu=()=>doc.body.classList.contains('lc-pre')
   const target=()=>inMenu()?doc.querySelector('.lc-wall img'):field
   function remove(){
+    if(game==='galaxy')field?.removeAttribute('data-retro-source')
     if(!source)return
     source.style.removeProperty('opacity')
     if(oldOpacity)source.style.opacity=oldOpacity
@@ -210,6 +211,12 @@ function attach(frame){
       root.style.setProperty('--retro-scan',settings.lines*.0025)
     }
     if(!active)return
+    // Galaxy renders native pixels and a separate high-resolution HUD. Avoid
+    // downsampling its unfiltered image into the retro surface's GPU budget.
+    if(game==='galaxy'&&!inMenu()&&settings.id==='pixel'&&same(settings)){
+      field.dataset.retroSource='pixel'
+      return
+    }
     if(!inMenu()||settings.menus)raf=win.requestAnimationFrame(tick)
   }
   let menuPhase=inMenu()
@@ -368,7 +375,7 @@ function open(){
       $('out-'+name).textContent=draft[name]+' %'
     }
     $('retroMenu').checked=draft.menus
-    $('retroInfo').textContent=auto?t('Automatisch · Sharp Bilinear für Pixelspiele, sonst Original.','Automatic · Sharp Bilinear for pixel games, otherwise Original.'):(same(draft)?'':t('Angepasst · ','Custom · '))+desc[draft.id]
+    $('retroInfo').textContent=auto?t('Automatisch · Pixel Perfect für Galaxy Brawl, Sharp Bilinear für andere Pixelspiele, sonst Original.','Automatic · Pixel Perfect for Galaxy Brawl, Sharp Bilinear for other pixel games, otherwise Original.'):(same(draft)?'':t('Angepasst · ','Custom · '))+desc[draft.id]
     $('retroScope').textContent=!game?t('Globaler Standard. Eigene Spieleinstellungen bleiben erhalten.','Global default. Custom game settings are preserved.'):
       inherited?t('Folgt dem globalen Profil. Änderungen gelten nur für dieses Spiel.','Follows the global profile. Edits apply only to this game.'):
       t('Dieses Filterprofil gilt nur für dieses Spiel.','This filter preset applies only to this game.')

@@ -3,6 +3,7 @@ import { clearsJump, jumpGrade } from './jump.js'
 import { beatPosition, distanceAfter, timeToFence, recovering } from './pace.js'
 import { noise, panorama } from './panorama.js'
 import { beatCue } from './timing.js'
+import { NeonTrack, loadCircuit } from './neon.js'
 
 const ink='#201835', yellow='#ffdb4b', cream='#fff8ce'
 const rnd=i=>((Math.imul(i,1597334677)>>>0)%1319)/1319
@@ -350,7 +351,7 @@ class RoadBatch {
   }
 }
 
-export class Track {
+export class PixelTrack {
   constructor(canvas){
     this.canvas=canvas
     this.c=canvas.getContext('2d',{alpha:false})
@@ -394,7 +395,7 @@ export class Track {
     const X=(x,z)=>center+(x-center)*z, Y=z=>top+(ground-top)*z
     const Z=d=>12/(12+d-distance)
     const start=Z(4)
-    const night=state.course==='night'
+    const night=state.course==='rails'
     const dusk=night?1:clamp((distance/trackLength-.32)*1.6,0,1)
     if(night){
       c.drawImage(this.city??=panorama(w,top,true,true),0,0)
@@ -675,3 +676,9 @@ export class Track {
     }
   }
 }
+
+// A damaged or incomplete offline asset pack must not block a room.
+export const Track=await loadCircuit().then(()=>NeonTrack,error=>{
+  console.warn('Galopp Blitz: Neon Circuit',error)
+  return PixelTrack
+})

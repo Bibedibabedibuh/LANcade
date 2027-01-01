@@ -122,5 +122,5 @@ export class PartySeries {
       players:players.sort((a,b)=>b.points-a.points),
       history:pending?this.history.slice(0,-1):this.history};
   }
-  get canSettle(){return this.phase==='result'&&performance.now()-this.resultAt>=30000}
+  get canSettle(){return this.phase==='result'&&(this.resultVisible||performance.now()-this.resultAt>=30000)}
 }

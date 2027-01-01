@@ -17,7 +17,8 @@
 #audioSettings .audio-switch:hover{border-color:var(--accent)}
 .audio-switch::after{content:'';width:42px;height:24px;border-radius:16px;background:radial-gradient(circle at 12px 50%,#eef3ff 8px,transparent 9px),#485674}
 .audio-switch[aria-pressed=true]::after{background:radial-gradient(circle at 30px 50%,#10273a 8px,transparent 9px),var(--accent)}
-#audioSettings label{display:block;color:var(--sub);font-size:15px;margin:20px 0 6px}
+#audioSettings label strong{color:var(--accent)}
+#audioSettings label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;color:var(--sub);font-size:15px;margin:20px 0 6px}
 #audioSettings select{width:100%}
 #trackDescription{margin-top:8px;color:var(--accent);font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums}
 @container party (max-width:480px){#partyAudio b{display:none}}

@@ -10,6 +10,7 @@ import {sound} from './sound.js'
 import {specialFeedback} from './special.js'
 import {showRace} from './rank-plot.js'
 import {pickupIcon} from './pickups.js'
+import {flightLayout,flightPoint} from './layout.js'
 
 const el=id=>document.getElementById(id),party=parent.PARTY
 for(const icon of el('help').querySelectorAll('[data-pickup]')){
@@ -17,6 +18,7 @@ for(const icon of el('help').querySelectorAll('[data-pickup]')){
 }
 const canvas=el('game'),output=canvas.getContext('2d')
 const ctx=bitmap(canvas.width,canvas.height)
+let layout
 const hud=el('hud').getContext('2d'),controls=el('controls')
 const borders=[el('ahead').getContext('2d'),el('behind').getContext('2d')]
 let arrowMotion={},arrowsMoving=false
@@ -46,24 +48,33 @@ controls.onclick=()=>{
   refreshKeys()
   canvas.focus({preventScroll:true})
 }
-function fitGame(){
-  // The shared display filter scales the scene independently of the HUD.
-  output.imageSmoothingEnabled=false
-  dirty=true
-}
 function fitHud(){
-  const {width,height}=canvas.getBoundingClientRect()
-  if(!width||!height)return
-  hud.canvas.width=Math.round(width*devicePixelRatio)
-  hud.canvas.height=Math.round(height*devicePixelRatio)
-  fitGame()
-  for(const {canvas} of borders){
+  if(state?.phase!=='running'||!innerWidth||!innerHeight)return
+  layout=flightLayout(innerWidth,innerHeight,state.rows.length===1)
+  const {width,height,fieldWidth,band,bar,dock}=layout
+  document.body.classList.toggle('docked',dock)
+  const style=document.body.style
+  for(const [key,value] of Object.entries({
+    'view-width':width,'flight-height':height,'band-height':band,'panel-bar':bar,
+    'panel-width':width-fieldWidth,'panel-height':height-bar,
+    'panel-right':(innerWidth-width)/2,'tools-y':band+height-bar
+  }))style.setProperty('--'+key,value+'px')
+  canvas.width=Math.round(width*W/fieldWidth)
+  output.imageSmoothingEnabled=false
+  const ratio=Math.max(devicePixelRatio,640/width)
+  hud.canvas.width=Math.round(width*ratio)
+  hud.canvas.height=Math.round(height*ratio)
+  hud.fieldWidth=Math.round(fieldWidth*ratio)
+  hud.panelHeight=Math.round((height-bar)*ratio)
+  dirty=true
+  for(const edge of borders){
     // At least six physical columns per condensed 5-pixel glyph.
-    canvas.width=Math.max(960,hud.canvas.width)
-    canvas.height=Math.round(canvas.width*36/640)
+    const ratio=Math.max(devicePixelRatio,696/fieldWidth)
+    edge.canvas.width=Math.round(width*ratio)
+    edge.canvas.height=Math.round(band*ratio)
+    edge.fieldWidth=Math.round(fieldWidth*ratio)
   }
 }
-new ResizeObserver(fitHud).observe(canvas)
 window.addEventListener('resize',fitHud)
 let state,ws,target,previous='',padTarget=false,dirty=false,manualTarget=false
 let targetRoll,targetUntil=0
@@ -91,10 +102,18 @@ function bonusInfo(){
   if(text===lastBonusInfo)return
   lastBonusInfo=text
   el('bonusDetails').textContent=text
-  if(preview)el('bonusPreview').textContent=survival?'Achievements · ab 500 Punkten pro Titel · 250 Punkte pro Minute':'Achievements · '+text
+  if(preview){
+    const summary=el('bonusPreview')
+    summary.translate=false
+    summary.textContent=document.documentElement.lang==='en'?
+      (survival?'Titles · from 500 points per title · 250 points per minute':
+        'Titles · '+s.minutes+' min · '+unit+(solo?' points for the first title':' points per title · up to '+unit*3+' points')):
+      (survival?'Titel · ab 500 Punkten pro Titel · 250 Punkte pro Minute':'Titel · '+text)
+  }
   goals.forEach((line,i)=>{
     const a=achievements[i]
-    line.textContent=a.name+' · '+a.goal+' (+'+formatPoints(unit)+')'
+    line.textContent=a.name+' · '+a.goal
+    node('span',' (+'+formatPoints(unit)+')',line).className='title-value'
   })
 }
 function tip(control,text){
@@ -178,8 +197,6 @@ const menu=roomMenu({
   side:el('pilots').parentNode,game:[el('sectorSettings'),el('modeSettings'),el('parameters'),el('objective'),el('bonusPreview')],
   rules:[el('flightRules')],players:[el('bot'),el('count').parentNode,el('pilots')],
   footer:[el('hint')],
-  help:['Wähle einen Jäger. Jeder hat eine eigene Spezialwaffe. Sammle Extras, weiche dem Beschuss aus und besiege die Bosse.',
-    'Das Flughandbuch unter Hilfe erklärt Waffen und Wertung. Im Teammodus müssen beide Teams besetzt sein.'],
   settings:{defaults:()=>ruleDefaults,apply(values,now){
     for(const key of Object.keys(ruleDefaults)){
       if(key==='mode'&&!Object.hasOwn(modes,values[key]))continue
@@ -330,6 +347,7 @@ function update(next){
     targetUntil=0
     special.reset()
     document.body.classList.toggle('flying',play)
+    window.frameElement?.toggleAttribute('data-galaxy-flight',play)
     el('hangar').hidden=state.phase!=='lobby'
     el('battle').hidden=!play
     podium.stop()
@@ -474,7 +492,8 @@ window.addEventListener('keydown',sound.unlock)
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
   if(!active())return
-  const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*640/b.width,y=(e.clientY-b.top)*360/b.height
+  const b=canvas.getBoundingClientRect()
+  const {x,y}=flightPoint(layout,e.clientX-b.left,e.clientY-b.top)
   if(x>=W){
     const slot=rankAt(rankCells,x,y)
     const a=state.rows.find(row=>row.slot===slot)
@@ -483,7 +502,7 @@ canvas.onpointerdown=e=>{
 }
 canvas.onmousedown=e=>{
   const b=canvas.getBoundingClientRect()
-  if(e.clientX-b.left<W/640*b.width)bind('Mouse'+e.button,true)
+  if(active()&&e.clientX-b.left<layout.fieldWidth)bind('Mouse'+e.button,true)
 }
 window.addEventListener('mouseup',e=>bind('Mouse'+e.button,false))
 const blockedPad=new Set()
@@ -524,7 +543,7 @@ function frame(now){
       showingSpecial=!!specialHint
       ghostsFading=animateGhosts(ghostMotion,rows,own,now)
       render(ctx,display,target,!LANcadeMotion.matches,hud,shortcuts,ghostMotion,rankCells)
-      output.drawImage(ctx.canvas,0,0,canvas.width,canvas.height)
+      output.drawImage(ctx.canvas,0,0)
     }else if(sliding&&state.freeze===undefined)drawRanks(hud,display,target,shortcuts,rankCells)
     const expired=targetUntil>0&&now>=targetUntil
     if(expired)targetUntil=0

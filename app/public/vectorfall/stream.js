@@ -1,3 +1,9 @@
+const natural=[10,91],standard=[69,154],handheld=[69,90]
+// Shift the boundaries by half a cell group so the centre of each
+// 64 m chunk changes tier around 40 / 120 m. Use identical predictions.
+export function thresholds(path,d,lite){
+  return path.band(d).sector>=3?natural:lite?handheld:standard
+}
 // Predict the next pool entry and both LOD crossings in absolute metres.
 // Never wait for a worker. Seeking, a missed deadline or a blocked module
 // worker all use the same local compiler, without changing draw distance.
@@ -34,8 +40,9 @@ export function roadStream(){
         worker.onmessage=receive
         worker.postMessage({epoch,sections:path.sections})
       }
+      const [near,far]=thresholds(path,d,lite)
       for(let detail=-1;detail<=1;detail++){
-        const n=detail===-1?end+1:Math.floor((d+(detail===0?(lite?90:154):69))/64)+1
+        const n=detail===-1?end+1:Math.floor((d+(detail===0?far:near))/64)+1
         const old=jobs.get(detail)
         if(old?.n===n)continue
         if(old?.packet)release(old.packet.overlay.buffer,old.packet.base?.buffer)

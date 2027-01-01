@@ -1,5 +1,7 @@
 export const W=10,H=20,FAST_SPEED=60
 export const TRAIL_MS=320,CLEAR_MS=520,OUTRO_MS=1600
+export const LAND_MS=300,LOSS_MS=900
+export const COMBO_FX_MS=860,PERFECT_FX_MS=1400,COUNTER_FX_MS=900
 export const LOCK_MS=500,MAX_RESETS=15
 export const FLOOR=14,COUNTER_MS=3000,FLIGHT_MS=1200,RESULT_MS=1200
 // The low nibble is the tile type. The next bit marks a magic core.
@@ -7,6 +9,7 @@ export const CORE=16
 export const BLAST_RADIUS=3,SETTLE_RADIUS=6
 export const PICKUP_MS=1600
 export const FEVER_MS=10000,FEVER_GOAL=3
+export const CHANCE_MS=5000,COMEBACK_MS=1500,FINAL_MS=45000,RISE_INTERVAL=3000,RISE_MS=340
 export const events={
   Goldrausch:'Doppelte Punkte',
   Kernschmelze:'Magische Kerne alle 3 bis 5 Steine',

@@ -9,7 +9,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {preview} from './report.mjs'
 
 const root = fileURLToPath(new URL('../../out/funtracks/', import.meta.url))
-const source = process.env.FT_SOURCE || 'C:/Temp/FUNTRACKS-SRC'
+const source = process.env.FT_SOURCE || fileURLToPath(new URL('../../Privatarchiv/Quellen/FUNTRACKS-SRC', import.meta.url))
 const play = join(root, 'play')
 const release = join(play, 'FunTracks.exe')
 const dev = join(root, 'build/engine/Release/fun_tracks_recomp.exe')

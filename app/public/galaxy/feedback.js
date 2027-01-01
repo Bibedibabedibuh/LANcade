@@ -26,12 +26,20 @@ export function installed(c,p,w,{slot,level,t}){
   }
   c.restore()
 }
-export function upgradeHint(c,w,x){
-  const {slot,t,points,recovered,weapon}=w.hint
-  const color=recovered||weapon?mint:gold
+export function upgradeHintText(w){
+  const {slot,points,recovered,weapon}=w.hint
+  if(points)return 'VOLLAUSBAU +'+points
   const base=slot===1?1:0
-  const text=points?'VOLLAUSBAU +'+points:(recovered?'GEBORGEN · ':weapon?'WAFFE +1 · ':'')+upgradeName(w,slot).toUpperCase()+
-    ' '+(upgradeValue(w,slot)+base+(recovered||weapon?0:1))+'/'+(upgradeLimit(slot)+base)
+  const level=upgradeValue(w,slot)+base,total=upgradeLimit(slot)+base
+  const name=upgradeName(w,slot).toUpperCase()
+  if(!recovered&&!weapon&&level>=total)return name+' · MAX'
+  const prefix=recovered?'GEBORGEN · ':weapon?'WAFFE +1 · ':''
+  return prefix+name+' '+(recovered||weapon?level:level+1)+'/'+total
+}
+export function upgradeHint(c,w,x,disabled=false){
+  const {t,recovered,weapon}=w.hint
+  const color=recovered||weapon?mint:disabled?'#c8cbd0':gold
+  const text=upgradeHintText(w)
   const width=text.length*6.4+14
   x=Math.max(width/2+13,Math.min(W-width/2-13,x))
   c.save()

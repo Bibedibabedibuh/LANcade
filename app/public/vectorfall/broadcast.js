@@ -44,7 +44,7 @@ function outcome(event,ownAttack,tr){
     case 'dodged':return ownAttack?tr('Drohne verfehlt','Drone missed'):tr('Drohne ausgewichen','Drone dodged')
     case 'protected':return tr('Trefferschutz aktiv','Hit protection active')
     case 'hit':return ownAttack?tr('Drohne trifft','Drone hit'):tr('Drohnentreffer','Drone impact')
-    case 'pulse':return name+' · −'+event.amount+tr(' Energie',' energy')
+    case 'pulse':return (ownAttack?tr('Ziel','Target'):name)+' · −'+event.amount+tr(' Energie',' energy')
   }
 }
 export function feedback(p,t,tr){

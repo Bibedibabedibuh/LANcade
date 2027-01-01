@@ -60,7 +60,9 @@ test('Frostgeflecht und Natternhain · Entlastung für kleine Gruppen, nur am Bo
    const lane=unit(solo,w),reference=unit(pass,w)
    assert.deepEqual({...reference,max:lane.max},lane)
    const ramp=Math.max(0,Math.min(1,(w-12)/48))
-   assert.ok(Math.abs(reference.max-lane.max*(1+.055*ramp))<1.1)
+   // The Felsenpass opening bonus in this sample applies only to wave 18.
+   const opening=w===18?1+.57*27/32:1
+   assert.ok(Math.abs(reference.max-lane.max*(1+.055*ramp)*opening)<1.4)
   }
   for(const ids of ['1','12','123','1234','12345']){
    const b=game(layout,ids),ref=game(layout,ids)

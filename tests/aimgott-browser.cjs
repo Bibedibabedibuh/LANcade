@@ -598,8 +598,7 @@ async function teamRun(phone){
     await f.locator('[aria-controls="room-page-help"]').click()
     await f.locator('details[data-topic=mode]:not([open])>summary').click()
   }
-  await phone.locator('#room-page-help #teamInfo').waitFor()
-  assert.match(await game.locator('#teamInfo').innerText(),/Punkte zählen gemeinsam/)
+  assert(await phone.locator('#room-page-help #teamInfo').isHidden())
   for(const f of [game,phone])await f.locator('[aria-controls="room-page-0"]').click()
   await game.locator('#teams').check()
   await wait(()=>state.teams&&other.teams,'team switch')
@@ -676,8 +675,12 @@ async function teamRun(phone){
   console.log('PASS team lobby, side selection, scoring, synchronized victories and team ceremony')
 }
 async function customRun(phone){
+  await game.locator('.room-tab').first().click()
+  await game.locator('[data-mode=chaos]').click()
+  await phone.locator('[data-mode=chaos][aria-pressed=true]').waitFor()
   for(const frame of [game,phone]){
     await frame.locator('.room-tab').getByText('Hilfe',{exact:true}).click()
+    await frame.locator('[data-topic=options]>summary').click()
     await frame.locator('[data-topic=extra]>summary').click()
     const rows=frame.locator('#guideItems tbody tr')
     assert.equal(await rows.count(),11)

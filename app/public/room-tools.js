@@ -37,13 +37,7 @@ export function roomTools({id,party,t,make,tabs,personal,main,localTools}){
   }
   const stored=make('div','room-native-audio')
   const detailButton={galaxy:'#guide',kickring:'#help'}[id]
-  if(detailButton){
-    const link=make('button','room-manual',id==='galaxy'?t('Spielhandbuch öffnen','Open game manual'):t('Steuerung und Regeln im Detail','Controls and rules in detail'))
-    const original=document.querySelector(detailButton)
-    link.onclick=()=>original.click()
-    document.querySelector('.room-help-links').append(link)
-    move(original,stored)
-  }
+  if(detailButton)move(document.querySelector(detailButton),stored)
   const sound=document.querySelector(audioSelector[id]??'button#audio,button#sound')
   // Keep the game's controls and shortcuts intact for the actual round.
   stored.hidden=true
@@ -55,7 +49,7 @@ export function roomTools({id,party,t,make,tabs,personal,main,localTools}){
   if(id==='triggerfriends')move(sound.closest('label'),stored)
   else if(id!=='rtminigolf')move(sound,stored)
   if(id==='jetoni')move(document.getElementById('music'),stored)
-  if(id==='brickstorm')move(document.getElementById('musicSelection'),personal)
+  if(id==='brickstorm'||id==='panic')move(document.getElementById('musicSelection'),personal)
   function show(visible){
     for(const {control,container,anchor} of moves){
       if(visible&&control.matches('.arena-panel'))personal.prepend(control)

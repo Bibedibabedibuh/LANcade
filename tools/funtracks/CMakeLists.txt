@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 project(LANcadeFunTracks LANGUAGES C CXX)
-set(FT_SOURCE "C:/Temp/FUNTRACKS-SRC" CACHE PATH "Local fun-tracks-recomp checkout")
+set(FT_SOURCE "${CMAKE_CURRENT_LIST_DIR}/../../Privatarchiv/Quellen/FUNTRACKS-SRC" CACHE PATH "Local fun-tracks-recomp checkout")
 add_subdirectory("${FT_SOURCE}" engine EXCLUDE_FROM_ALL)
 
 # Only the development build observes the transition to the results screen.

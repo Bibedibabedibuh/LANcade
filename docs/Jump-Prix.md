@@ -153,9 +153,9 @@ Der Host ermittelt die Abbilder für Mitspieler. Sie erscheinen auf derselben Te
 Die neun lokalen Archive heißen `Rosalina Player Sprite.zip`, `Vivian_v1.0.0.zip`, `Modern Birdo Player GFX.zip`, `SMW-Styled Princess Peach.zip`, `Daisy_v1.1.0.zip`, `SMW Toad - SMM2.zip`, `Yoshi.zip`, `WarioBrosplayer.zip` und `wl4ow.zip`. Der Generator liest ausschließlich erwartete Grafik- und Palettendateien mit geprüfter Größe. Das ZIP-Verzeichnis lässt sich auch über `LANCADE_JUMPPRIX_SPRITES` vorgeben. Die sechs lokalen PNG-Bögen mit den ursprünglichen Dateinamen liegen im letzten Verzeichnis oder unter `LANCADE_JUMPPRIX_PLAYERS`. `LANCADE_PYTHON` kann auf den Python-Interpreter zeigen.
 
 ```powershell
-node build/jumpprix-sprites.cjs "C:/Temp/Super Mario World (USA).sfc" "C:/Temp/supermariowar_2026-05-25_windows/supermariowar/data" "C:/Temp/SMW/JumpPrix" "C:/Temp/SMW/Players"
+node build/jumpprix-sprites.cjs "Privatarchiv/Quellen/Super Mario World (USA).sfc" "Privatarchiv/Quellen/SMWar/data" "Privatarchiv/Quellen/SMW/JumpPrix" "Privatarchiv/Quellen/SMW/Players"
 python -B build/jumpprix-wasm/build.py
-node build/jumpmania.mjs "C:/Temp/Super Mario World (USA).sfc"
+node build/jumpmania.mjs "Privatarchiv/Quellen/Super Mario World (USA).sfc"
 node tests/jumpprix-wasm.mjs
 node tests/jumpprix-scenes.mjs
 node tests/jumpprix-bots.mjs

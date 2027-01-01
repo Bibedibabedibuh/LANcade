@@ -18,15 +18,14 @@ const label=k=>party.keys.label('hoehenrausch',k)
 const padLabel=k=>party.keys.padLabel('hoehenrausch',k)
 function controlGuide(){
   const en=document.documentElement.lang==='en'
-  const keys=k=>[label(k),padLabel(k)].filter(Boolean).map(s=>en?window.lancadeText(s):s).join(' · ')
   const line=(id,title,body)=>$(id).replaceChildren(element('b',title),' · '+body)
-  line('steerGuide',(en?'Left ':'Links ')+keys('left')+'  |  '+(en?'Right ':'Rechts ')+keys('right'),en
+  line('steerGuide',en?'Landing':'Landung',en
     ?'Cross an edge to appear on the other side. The arrow shows your projected landing. Fall 4 m below your highest safe ledge to return to it.'
     :'Am Rand kommst du gegenüber heraus. Der Pfeil zeigt deine Landung. Fällst du 4 m unter deinen höchsten sicheren Tritt, kehrst du dorthin zurück.')
-  line('jumpGuide',(en?'Double jump · ':'Doppelsprung · ')+keys('jump'),en
+  line('jumpGuide',en?'Double jump':'Doppelsprung',en
     ?'You bounce 2.5 m. The spring charges in 2.4 s. Jump another 2.5 m once per flight, even while falling. Mushrooms and boosters give 5 m, the raised side of a mushroom gives 6 m.'
     :'Normal springst du 2,5 m. Die Feder lädt in 2,4 Sekunden. Springe einmal pro Flug weitere 2,5 m, auch im Fallen. Pilze und Boostplatten geben 5 m, die hochgewippte Pilzseite 6 m.')
-  line('actionGuide',(en?'Action · ':'Aktion · ')+keys('action'),en
+  line('actionGuide',en?'Action':'Aktion',en
     ?'Aim with the dots and fire the cannon 10 m up. Outside the cannon, use a jetpack for up to 8 m or a pocket portal to reach the highest visible solid platform. Both share a '+POWER_COOLDOWN/HZ+' s cooldown.'
     :'Ziele mit den Punkten und feuere die Kanone 10 m hoch. Ohne Kanone nutzt du ein Jetpack für bis zu 8 m oder ein Taschenportal zur höchsten sichtbaren festen Plattform. Beide teilen sich eine Sperrzeit von '+POWER_COOLDOWN/HZ+' Sekunden.')
 }
@@ -67,8 +66,8 @@ $('options').onclick=()=>$('settings').showModal()
 $('keys').onclick=()=>{$('settings').close();party.openKeys()}
 $('help').onclick=()=>$('guide').showModal()
 $('feedbackGuide').textContent=document.documentElement.lang==='en'
-  ?'A glint at the tip confirms your press. A gold arc around the spring means it is still charging. Gold light below the tip means land first. Twin side lights mean wait until you slow down. A red cross means the jump is blocked. Orange sparks show incoming hits, turquoise sparks show your own hits.'
-  :'Ein Lichtreflex am Pogofuß bestätigt den Tastendruck. Ein goldener Bogen um die Feder zeigt, dass sie noch lädt. Ein goldener Lichtfleck unter dem Pogo bedeutet, dass du erst landen musst. Bei zwei seitlichen Lichtern warte, bis dein Aufstieg langsamer wird. Ein rotes Kreuz zeigt eine Sperre. Orange Funken markieren erhaltene Treffer, türkise deine eigenen.'
+  ?'Glint · input received. Gold arc · charging. Gold spot · land first. Side lights · slow down. Red cross · blocked. Sparks · orange for incoming hits, turquoise for your hits.'
+  :'Reflex · Eingabe erkannt. Goldbogen · lädt. Goldpunkt · erst landen. Seitenlichter · langsamer werden. Rotes Kreuz · gesperrt. Funken · Orange bei Gegentreffern, Türkis bei eigenen Treffern.'
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,sound.unlock)
 let ws,state,id,watch,follow,pads,received,seq=0,stopped=false,retry,noticeTimer,lastRank='',lastFrame=0
 let pending=[],dir=0,lastSent=0,keys=new Set(),pad=new Set(),usingPad=false

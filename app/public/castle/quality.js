@@ -30,5 +30,5 @@ export function qualityControl(mode){
  const labels=['Automatisch','Niedrig','Mittel','Hoch']
  return '<label class="row"><strong>Grafikdetails</strong><select id="castleGraphics">'+
   modes.map((m,i)=>'<option value="'+m+'"'+(mode===m?' selected':'')+'>'+labels[i]+'</option>').join('')+
-  '</select></label><small>Nur auf diesem Gerät. Automatisch passt Wetter und Wasser an die Bildrate an. Hoch zeigt Spiegelungen, Mittel nur Lichtreflexe, Niedrig reduziert zusätzlich das Wetter.</small>'
+  '</select></label><small>Nur auf diesem Gerät. Automatisch passt Landschaft und Wetter an die Bildrate an. Hoch zeigt Spiegelungen, Mittel Lichtreflexe. Niedrig reduziert Wetter und Vegetationsbewegung.</small>'
 }

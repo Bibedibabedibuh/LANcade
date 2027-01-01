@@ -18,6 +18,7 @@ async function run(){
    return route.fulfill({contentType:'text/javascript',body})
  })
  await page.exposeFunction('save',(id,data)=>{assert.match(id,/^[a-z0-9-]+$/);fs.writeFileSync(root+(base?'old-':'new-')+id+'.webp',Buffer.from(data,'base64'))})
+ await require('./vectorfall-artwork.cjs')(page)
  await page.goto('http://localhost:4417/')
  const results=await page.evaluate(async base=>{
   const {scene}=await import('/vectorfall/scene.js'),{course,pilot}=await import('/vectorfall/rules.js')

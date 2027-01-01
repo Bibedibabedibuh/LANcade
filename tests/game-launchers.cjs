@@ -25,6 +25,15 @@ async function run(){
   if(process.env.LC_ROOM_AUDIO)await require('./room-audio.cjs').instrument(host)
   await host.goto(url)
   await host.click('#profile')
+  const avatars=host.locator('#avatars button')
+  const catalog=require('node:fs').readdirSync(path.join(__dirname,'../app/public/avatars')).filter(f=>f.endsWith('.png'))
+  assert.equal(catalog.length,97)
+  assert.equal(await avatars.count(),catalog.length+1)
+  assert.deepEqual(await avatars.locator('img').evaluateAll(nodes=>nodes.map(img=>img.src.split('/').pop()).sort()),catalog.sort())
+  await avatars.first().focus()
+  await host.keyboard.press('End')
+  await host.keyboard.press('Enter')
+  assert.equal(await avatars.last().getAttribute('aria-pressed'),'true')
   await host.fill('#nick','Mika')
   await host.click('#saveName')
   const ids=await host.locator('.card[data-game]').evaluateAll(cards=>cards.map(e=>e.dataset.game))
@@ -130,9 +139,46 @@ async function run(){
         assert.equal([...new Intl.Segmenter('de',{granularity:'sentence'}).segment(text)].length,2,id)
         assert.ok(await intro.locator('.room-mode-row:visible').count(),id+' mode list')
         assert.equal(await intro.evaluate(e=>e.scrollWidth>e.clientWidth+1),false,id+' guide overflow')
+        for(const group of await intro.locator('.room-mode-list').all()){
+          assert.equal(await group.locator('.room-mode-row:visible').count(),1,id+' compact selection')
+          if(await group.locator('.room-mode-row').count()>1){
+            const expand=group.locator('.room-other-modes>summary')
+            await expand.click()
+            assert.equal(await group.locator('.room-mode-row:visible').count(),await group.locator('.room-mode-row').count(),id+' alternatives')
+            await expand.click()
+          }
+        }
+        const headings=await page.locator('.room-help-more:visible > summary').allTextContents()
+        assert.deepEqual(headings.slice(0,2),['Wertung','Tipps und Tricks'],id+' shared help sections')
+        assert.ok(headings.length<=4,id+' no more than one special section')
+        assert.equal(await page.locator('.room-reference .room-other-modes').count(),0,id)
+        assert.equal(await page.locator('.room-tips li').count()<=3,true,id)
+        assert.equal(new Set(headings).size,headings.length,id+' duplicate help section')
+        const score=await page.locator('.room-scoring p').textContent()
+        assert.ok(score.trim()&&score!==text,id+' missing or duplicate scoring')
+        if(id==='kart95'){
+          const entries=page.locator('#itemGuide > div:not([hidden])')
+          assert.ok(await entries.count()>0,id+' available items')
+          assert.ok(await entries.evaluateAll(nodes=>nodes.every(row=>row.querySelector('canvas')&&row.querySelector('strong').textContent&&row.querySelector('span').textContent)))
+        }
+        assert.equal(await page.locator('[data-topic=play],.room-action-table,.room-manual,#settingTips').count(),0,id)
+        assert.equal(await frame.locator('.room-player-keys:visible').count(),1,id)
+        if(id!=='tauziehen'){
+          assert.equal(headings.at(-1),'Regeln und Extras',id)
+          const rules=page.locator('[data-topic=options]')
+          await rules.locator('>summary').click()
+          const labels=await rules.locator('details:visible > summary').allTextContents()
+          assert.equal(new Set(labels).size,labels.length,id+' duplicate chapter')
+          if(id==='brickstorm'){
+            assert.equal(await rules.locator('[data-chapter=items] #items').count(),1)
+            assert.equal(await rules.locator('[data-chapter=awards] #titleList p').count(),23)
+          }
+          await rules.locator('>summary').click()
+        }
         const more=page.locator('details.room-help-more:visible').first()
         await more.locator('>summary').click()
         assert(await more.locator('>.room-help-section').isVisible(),id+' guide details')
+        assert(await more.locator('.room-scoring p').first().isVisible(),id+' score')
         await more.locator('>summary').click()
       }
       assert(await frame.locator('.room-lobby #room-page-2').isVisible(),id+' persistent player lobby')

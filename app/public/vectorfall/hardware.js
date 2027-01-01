@@ -205,8 +205,8 @@ function environment(parts,sky,fill,key,rim){
     'return envMapColor.rgb * envMapIntensity;',`
       vec2 uv=vec2(0.5+reflectVec.x*.45+reflectVec.z*.55,
         clamp(.51+reflectVec.y*.53,.06,.94));
-      vec3 local=texture2D(vfSky,vec2(uv.x,(uv.y+vfBlend.y)/3.)).rgb;
-      if(vfBlend.z<1.)local=mix(texture2D(vfSky,vec2(uv.x,(uv.y+vfBlend.x)/3.)).rgb,local,vfBlend.z);
+      vec3 local=texture2D(vfSky,vec2(uv.x,(uv.y+vfBlend.y)/8.)).rgb;
+      if(vfBlend.z<1.)local=mix(texture2D(vfSky,vec2(uv.x,(uv.y+vfBlend.x)/8.)).rgb,local,vfBlend.z);
       float strength=(1.-roughness*.76)*vfBlend.w;
       return (envMapColor.rgb*mix(vec3(1.),.52+local*1.6,strength)+local*.52*strength)*envMapIntensity;`)
   for(const mat of Object.values(parts))if(mat.envMap){
@@ -220,13 +220,18 @@ function environment(parts,sky,fill,key,rim){
     }
   }
   const lamps=[fill,key,rim],tints=[
-    [0xc6deff,0xffccb5,0xc0adff],[0xfff3df,0xffce88,0xe3d6ff],[0x5bddff,0xff853c,0xfa567f]
+    [0xc6deff,0xffccb5,0xc0adff,0xaedfff,0x71d6f7,0xffccb1,0x9caaff,0xbce7d7],[0xfff3df,0xffce88,0xe3d6ff,0xfff0cc,0xc0ffff,0xffd18e,0xe3efff,0xffedb5],[0x5bddff,0xff853c,0xfa567f,0x67fbff,0x38f2ff,0x62e8f1,0xac77ff,0xadc56a]
   ].map(row=>row.map(rgb=>new T.Color(rgb)))
-  return (a,b,t,quality,tunnel)=>{
-    blend.value.set(2-a,2-b,t,(1-.67*tunnel)*(quality===1?.44:quality===0?.73:1))
+  return (a,b,t,quality,tunnel,sun)=>{
+    blend.value.set(7-a,7-b,t,(1-.67*tunnel)*(quality===1?.44:quality===0?.73:1))
     for(let i=0;i<3;i++)lamps[i].color.copy(tints[i][a]).lerp(tints[i][b],t)
-    key.intensity=1.75-.61*tunnel
-    fill.intensity=1.28-.19*tunnel
+    const open=1-tunnel
+    key.position.copy(sun.dir).multiplyScalar(open)
+    key.position.x+=.39*tunnel;key.position.y+=.78*tunnel;key.position.z+=.49*tunnel
+    rim.position.set(-key.position.x,.43,-key.position.z)
+    key.intensity=1.14*tunnel+open*(.94+sun.params.w*1.86)
+    fill.intensity=1.09-.13*open
+    rim.intensity=2.1+.44*open
   }
 }
 
@@ -279,15 +284,15 @@ export function hardware(world,atlas,mobile=false,sky){
   // Reparent this one lamp when the followed pilot changes. Hidden pilots
   // and ghosts must not add another light or another shader permutation.
   const magnetic=new T.Color(0x66efff)
-  const idle=new T.Color(0xff6314),turbo=new T.Color(0x27ffab),stop=new T.Color(0xff1126)
-  function power(root,t,speed,motion,crash,pulse=0,fx,loss){
+  const overdrive=new T.Color(0x74caff),idle=new T.Color(0xff6314),turbo=new T.Color(0x27ffab),stop=new T.Color(0xff1126)
+  function power(root,t,speed,motion,crash,pulse=0,fx,loss,over=false){
     const {socket,rotors,cores}=root.userData
     // A hidden ship would otherwise remove a point light and trigger new
     // permutations of every lit shader on the very first crash.
     const host=crash?world:socket
     if(exhaust.parent!==host)host.add(exhaust)
     const phase=motion?Math.sin(t*.31):0
-    exhaust.color.copy(idle).lerp(pulse>0?turbo:stop,Math.abs(pulse))
+    exhaust.color.copy(idle).lerp(over?overdrive:pulse>0?turbo:stop,Math.abs(pulse))
     exhaust.intensity=crash?0:.34+.18*speed+.04*phase+Math.abs(pulse)*.38
     const field=fx?Math.min(1,fx.pulse+.79*fx.pre+.34*fx.apex):0
     if(field&&!crash){

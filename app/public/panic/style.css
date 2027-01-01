@@ -30,6 +30,10 @@ em{font-style:normal}
 #names span{display:flex;align-items:center;gap:6px;font-size:15px;background:#333363;padding:5px 9px;border-radius:10px;font-weight:700;overflow-wrap:anywhere;max-width:100%}
 #names img{width:24px}
 #names .own{background:#134859;color:var(--mint)}
+#musicSelection{width:100%;min-width:0}
+#musicSelection label{display:grid;gap:5px;grid-template-columns:minmax(0,1fr)}
+#musicSelection select{min-width:0;width:100%;text-overflow:ellipsis}
+.track-info{display:flex;gap:8px;align-items:center;margin-top:6px;color:#8bffdb;font-weight:700}
 #guide{margin-top:auto;border-top:1px solid var(--line);padding-top:16px}
 #guide h3{font-size:22px;color:var(--gold);margin-bottom:6px}
 body.pad-connected :is(button,select):focus{outline:2px solid var(--mint);outline-offset:2px}

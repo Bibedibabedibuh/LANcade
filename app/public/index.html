@@ -15,8 +15,8 @@
 <script src="/ui.js" defer></script>
 <script src="/jetoni/sprites.js" defer></script>
 <script src="/art.js" defer></script>
+<script src="/guest-avatars.js" defer></script>
 <script src="/keys.js" defer></script>
-<script src="/lobby-jazz.js" defer></script>
 <script src="/lobby-tracks.js" defer></script>
 <script src="/brawl-audio.js" defer></script>
 <script src="/brawl.js" defer></script>
@@ -165,7 +165,7 @@
 <div class="bottom"><div class="facts"><span>Rhythmusrennen</span><b class="card-count" hidden></b></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Galopp Blitz für alle schließen" aria-label="Galopp Blitz schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="tauziehen" class="card" title="„Gib ihm!“ Das schreist du gleich im Sekundentakt. Zieht das andere Team in die Schlucht!">
-<div class="art"><canvas id="tauziehenArt" width="960" height="494"></canvas><h3>GIB IHM <span>TAUZIEHEN</span></h3></div>
+<div class="art"><canvas id="tauziehenArt" width="960" height="494" data-wallpaper="/tauziehen/art/alpen.webp"></canvas><h3>GIB IHM <span>TAUZIEHEN</span></h3></div>
 <div class="bottom"><div class="facts"><span>Teamduell</span><b class="card-count" hidden></b></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Gib ihm Tauziehen für alle schließen" aria-label="Gib ihm Tauziehen schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="toyboxtnt" class="card">
@@ -198,7 +198,7 @@
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Panel panic für alle schließen" aria-label="Panel panic schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="rohrkrepierer" class="card">
 <div class="art" title="Nutze den Wind und sprenge deinen Gegnern die Berge unter den Ketten weg!"><canvas id="rohrArt" width="960" height="494"></canvas><h3>TANK <span>TANTRUM</span></h3></div>
-<div class="bottom"><div class="facts"><span>Echtzeit-Artillerie</span><b class="card-count" hidden></b></div>
+<div class="bottom"><div class="facts"><span>Panzerartillerie</span><b class="card-count" hidden></b></div>
 <div class="actions"><button class="enter" disabled>Verbinde …</button><button class="end soft" hidden title="Tank Tantrum für alle schließen" aria-label="Tank Tantrum schließen"><svg><use href="#cross"/></svg></button></div></div></article>
 <article data-game="rtminigolf" class="card">
 <div class="art" title="Alle schlagen gleichzeitig. Spiele drei Themenkurse mit je 14 Löchern oder den Marathon über 42 Löcher. Gewertet werden Schläge oder Zeit."><canvas id="golfArt" data-wallpaper="/rtminigolf/wallpaper.webp" width="960" height="494"></canvas><h3>MINIGOLF <span>MAYHEM</span></h3></div>
@@ -250,6 +250,7 @@
   </aside>
 <section id="stage" hidden>
 <nav><button id="back"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg> Lobby</button>
+<button id="backToRoom" hidden title="Zur Spiellobby"><svg style="transform:rotate(180deg)" aria-hidden="true"><use href="#arrow"/></svg> Spiellobby</button>
 <strong id="playing"></strong>
 <span id="debugMark" hidden>TEST</span>
 <button id="debugOpen" hidden aria-haspopup="dialog" aria-keyshortcuts="F6" title="Debug (F6)" aria-label="Debug (F6)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="15" rx="6"/><path d="M8 3l2 3m6-3-2 3M6 11h12m-6 0v10M3 8l3 2m-4 4h4m-3 6 3-3M21 8l-3 2m4 4h-4m3 6-3-3"/></svg><span>Debug</span></button>
@@ -305,10 +306,9 @@
 <p>Für die Party-Lobby und alle Spiele auf diesem Gerät</p>
 <button id="lobbyMusic" class="audio-switch" aria-pressed="true">Musik</button>
 <button id="brawlSound" class="audio-switch" aria-pressed="true">Soundeffekte</button>
-<label for="partyTrack">Musik der Party-Lobby</label>
+<label for="partyTrack"><span>Musik der Party-Lobby</span><strong translate="no">Neon Nights</strong></label>
 <select id="partyTrack" aria-describedby="trackDescription"></select>
 <div id="trackDescription" role="status"></div>
-<button id="jazzMix" class="audio-switch" aria-pressed="false" hidden>Jazzfassungen</button>
 </dialog>
 <dialog id="scoresDialog" aria-labelledby="scoreTitle">
 <button class="x" aria-label="Schließen">×</button>
@@ -366,6 +366,7 @@
 </dialog>
 <dialog id="who" aria-labelledby="whoTitle">
 <form id="nameForm"><button id="cancelName" class="x" type="button" aria-label="Schließen" hidden>×</button>
+<div class="guestIdentity">
 <div class="accountLanguage"><p class="accent" id="intro">LANCADE</p>
 <button type="button" class="language" translate="no" title="Deutsch / English" aria-label="Deutsch / English"><span lang="de">DE</span><span lang="en">EN</span></button></div>
 <h2 id="whoTitle">Anmelden</h2>
@@ -374,7 +375,24 @@
 <div class="accountLinks"><button type="button" id="openCode">Kopplungscode eingeben</button><button type="button" id="hostSettings" hidden>LAN einrichten</button></div>
 <div class="guestDivider">oder lokal spielen</div>
 <label for="nick">Gastname</label><input id="nick" autocomplete="nickname" autocapitalize="words" maxlength="14" placeholder="Spielername" required>
-<label class="guestLook">Gastfigur <span>Spielerfarbe <input id="guestColor" type="color" value="#ff5e43"></span></label><div id="avatars" role="group" aria-label="Figur wählen"></div>
+<label class="guestLook" for="guestColor">Spielerfarbe <input id="guestColor" type="color" value="#ff5e43"></label>
+</div>
+<section class="guestPicker" aria-labelledby="guestAvatarTitle">
+<div class="avatarHeading"><h3 id="guestAvatarTitle">Avatar</h3><span id="avatarCount" aria-live="polite" translate="no"></span></div>
+<div class="avatarSearchRow">
+<input type="search" id="avatarSearch" placeholder="Avatar suchen …" aria-label="Avatar suchen" autocomplete="off">
+<button type="button" class="soft" id="rollAvatar" aria-label="Zufälligen Avatar auswählen" title="Zufälligen Avatar auswählen">
+<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-12 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></g></svg></button>
+</div>
+<div class="avatarFilters">
+<label>Jahrzehnt<select data-filter="era"></select></label>
+<label>Plattform<select data-filter="platform"><option value=""></option><option value="pc">PC</option><option value="console">Konsole</option></select></label>
+<label>Kategorie<select data-filter="kind"><option value=""></option><option value="game">Spiel</option><option value="bonus">Bonus</option></select></label>
+</div>
+<div id="avatars" role="group" aria-label="Figur wählen"></div>
+<p id="noAvatars" hidden>Kein passender Avatar gefunden.</p>
+<div class="avatarFooter"><span id="avatarChoice" aria-live="polite" translate="no"></span><button type="button" id="resetAvatars">Filter zurücksetzen</button></div>
+</section>
 <p class="error" role="alert" id="nameError"></p>
 <button class="soft" id="saveName" type="submit">Als Gast spielen</button></form>
 </dialog>
@@ -537,7 +555,7 @@
 <p class="error" id="invalid"></p><button class="primary">Zur Party</button></form></dialog>
 <dialog id="support"><button class="x" aria-label="Schließen">×</button>
 <h2>So geht’s</h2>
-<p><strong>Cable Clash</strong><br>Lenke mit WASD oder den Pfeiltasten. Chips, Kabelrollen und Goldstecker bringen ein, zwei oder drei Glieder. Je nach Siegbedingung zählen Endlänge, gesammelte Glieder oder die Sammelsumme plus dreifache Endlänge. Die Sammelsumme bleibt nach einem Crash erhalten. Wähle eine von vier Arenen und passe offene Ränder, Wormholes und Extras an.</p>
+<p><strong>Cable Clash</strong><br>Lenke mit WASD oder den Pfeiltasten. Chips, Kabelrollen und Goldstecker bringen ein, zwei oder drei Glieder. In Zeitrunden zählen Endlänge, gesammelte Glieder oder die Sammelsumme plus dreifache Endlänge. Bei Last Cable Working starten alle mit 1, 3 oder 5 Leben. Jeder ungeschützte Crash kostet ein Leben. Das letzte Kabel gewinnt. Wähle eine von vier Arenen und passe offene Ränder, Wormholes und Extras an.</p>
 <p><strong>Eine EXE für die ganze Party</strong><br>Der Host lässt LANcade geöffnet und startet die Runde in den Spieleinstellungen. Schließt er das Programm, endet die Party für alle.</p>
 <p><strong>POGO RUSH</strong><br>Lenke mit A/D oder Pfeilen. Du hüpfst automatisch. Leertaste löst bei voller Feder einen Doppelsprung in der Luft aus, E die Kanone oder ein Item. Sammle Uran auf dem Weg zum Schiff. Im Sprint zählt jeder Meter Besthöhe 35 Punkte. Ohne Power-ups sind es 40, außer bei Aufholhilfe „Party“. Ab 120 Sekunden zählt jeder Meter 10 Punkte. Uran zählt je 25 Punkte.</p>
 <p><strong>Mini Motocross</strong><br>15 Schanzen in fünf Landschaften. Tricks und Windschatten laden Nitro. Classic Race zählt die Zielzeit, Freestyle die Punkte nach 90 Sekunden. Bei Elimination scheidet der Letzte an markierten Flaggen aus, bei Sudden Death nach dem ersten Sturz.</p>

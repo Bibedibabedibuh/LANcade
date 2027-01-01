@@ -81,25 +81,20 @@ async function run(){
   assert(await host.isHidden('[data-game=galaxy] .card-count'))
   await host.locator('[data-game=galaxy] .facts .card-rating').waitFor()
   async function revealAwards(capture=false){
-    const count=latest.report.awards.length
+    const count=latest.report.awards.filter(a=>a.points&&!a.honor).length
     if(!count)return
-    await g.locator('#nextAward').waitFor({timeout:16000})
-    assert.equal(await h.locator('#medals div').count(),0)
-    for(let i=0;i<count;i++){
-      if(i%2)await h.locator('#nextAward').click()
-      else await g.locator('#nextAward').click()
-      for(const frame of [h,g]){
-        await frame.locator('#medals div').nth(i).waitFor()
-        assert.equal(await frame.locator('#medals div').count(),i+1)
-      }
-      if(!i&&capture){
-        await host.waitForTimeout(2400)
-        assert.equal(await h.locator('#medals div').count(),1)
-        await host.screenshot({path:'shots/galaxy-achievement.png'})
-        await guest.screenshot({path:'shots/galaxy-achievement-mobile.png'})
-      }
+    if(capture)await g.locator('#nextAward').click()
+    for(const frame of [h,g]){
+      await frame.locator('#reportTitle').filter({hasText:'Wertungsboni'}).waitFor()
+      assert.equal(await frame.locator('.lc-featured-bonuses .lc-medal').count(),Math.min(count,2))
+      assert.equal(await frame.locator('#medals .lc-medal').count(),count)
     }
-    await h.locator('#nextAward').click()
+    if(capture){
+      await host.screenshot({path:'shots/galaxy-achievement.png'})
+      await guest.screenshot({path:'shots/galaxy-achievement-mobile.png'})
+    }
+    await g.locator('#nextAward').click()
+    for(const frame of [h,g])await frame.locator('#reportTitle').filter({hasText:'Endstand'}).waitFor()
   }
   await host.click('[data-game=galaxy] .enter')
   async function fullSettings(frame){
@@ -231,6 +226,19 @@ async function run(){
   await host.screenshot({path:'shots/galaxy-play.png'})
   for(const p of latest.rows)assert.equal(p.color,automatic.get(p.id))
   assert.equal(latest.settings.catchup,2)
+  await host.setViewportSize({width:1280,height:720})
+  await host.click('#max')
+  await host.mouse.move(150,300)
+  await h.locator('#game[data-retro-source=pixel]').waitFor()
+  await h.locator('#viewport').evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  const view=await h.locator('#viewport').boundingBox()
+  assert.ok(Math.abs(view.width-1280)<1&&Math.abs(view.height-720)<1,JSON.stringify(view))
+  assert.equal(await h.locator('#game').getAttribute('width'),'640')
+  const tools=await h.locator('header').boundingBox()
+  assert.equal(tools.x,928)
+  assert.equal(tools.width,352)
+  await host.evaluate(()=>document.exitFullscreen())
+  await host.setViewportSize({width:1280,height:800})
   async function graphics(page,preset){
     await page.click('#gameGraphics')
     await page.click('[data-preset='+preset+']')
@@ -240,7 +248,7 @@ async function run(){
   await graphics(host,'crt')
   await host.screenshot({path:'shots/galaxy-crt.png'})
   await graphics(host,'pixel')
-  assert.equal(await g.locator('#game').getAttribute('data-retro-source'),'sharp')
+  assert.equal(await g.locator('#game').getAttribute('data-retro-source'),'pixel')
   await guest.screenshot({path:'shots/galaxy-touch.png'})
   await host.keyboard.up('ControlLeft')
   const button=h.getByRole('button',{name:'Steuerung',exact:true})
@@ -257,7 +265,7 @@ async function run(){
     const filter=await frame.locator('#game').evaluate(c=>[
       c.width,c.height,c.getContext('2d').imageSmoothingEnabled,getComputedStyle(c).imageRendering
     ])
-    assert.deepEqual(filter,[640,360,false,'auto'])
+    assert.deepEqual(filter,[640,360,false,'pixelated'])
     const [above,game,below]=await Promise.all(['ahead','game','behind'].map(id=>frame.locator('#'+id).boundingBox()))
     assert.ok(above.height>0&&below.height>0)
     assert.ok(Math.abs(above.y+above.height-game.y)<1&&Math.abs(game.y+game.height-below.y)<1)
@@ -278,10 +286,7 @@ async function run(){
   await g.locator('#controls').click()
   await h.locator('#stop').click()
   await h.locator('#results').waitFor()
-  assert.equal(await h.locator('#ranks .rankLine[data-slot]').count(),0)
-  await h.locator('#ranks .rankLine[data-slot]').first().waitFor()
-  assert.equal(await h.locator('#ranks .rankLine[data-slot]').count(),1)
-  await h.locator('#ranks .rankLine[data-slot]').nth(2).waitFor()
+  assert.equal(await h.locator('#ranks .rankLine[data-slot]').count(),latest.rows.length)
   await host.waitForTimeout(450)
   await host.screenshot({path:'shots/galaxy-highscore.png'})
   assert.equal(await g.locator('#skipReport').isVisible(),false)

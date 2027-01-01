@@ -41,8 +41,6 @@
 #loginRetry{margin-top:16px}
 img.dashboardAvatar{object-fit:cover;border-radius:50%;image-rendering:auto}
 @media(max-height:500px){
-  #nameForm .accountHint,#nameForm #dashboardOpen,#nameForm .accountLinks,#nameForm .guestDivider{grid-column:1}
   #nameForm .accountHint,#nameForm .guestDivider{display:none}
-  #nameForm #avatars{grid-row:2/7}
 }
 @media(max-width:390px){#loginCheck{gap:10px}#who #dashboardOpen{font-size:14px}#who .accountLinks{gap:8px}#who .accountLinks button{font-size:13px}}

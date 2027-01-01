@@ -1,3 +1,4 @@
+import {sectorKit} from './rules.js'
 import {depths} from './descent.js'
 import {tile as tex} from './art.js'
 
@@ -55,7 +56,7 @@ export function shaftShell(put,strip,z,mid,w,g,k,metal,carbon,lite){
 // Only animate the crossing that can actually be seen. No extra lamps,
 // render targets or transparent meshes. Leave the approach lane clear.
 export function shaftLights(path,g,d,t,lights,put,lite,motion){
-  const clock=motion?t:0,k=path.band(g.d).sector
+  const clock=motion?t:0,k=sectorKit(path.band(g.d).sector)
   const tone=glow[k],pulse=.78+.21*Math.cos(clock*.37)
   for(const mid of path.roads(g.d)){
     const sign=Math.sign(mid),w=path.width(g.d,sign)

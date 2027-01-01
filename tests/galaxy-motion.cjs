@@ -112,6 +112,22 @@ async function run(){
   Object.assign(pilot,{score:23540,distance:3400,scroll:3400,mid:true,wave:20,up:[2,2,1,0,2,1],cursor:1,nova:3})
   Object.assign(rival,{x:66,y:190,score:22310,distance:2950})
   const c=bitmap(640,360),hud=bitmap(1280,720),large=bitmap(1280,720)
+  // The selected tile switches back to amber as soon as a level is available.
+  const {upgradeLimit}=await import('../app/public/galaxy/rules.js')
+  const upgradeDemo=createMatch([{id:'demo',name:'Test'}],{},29)
+  upgradeDemo.time=10
+  const [demoPilot]=upgradeDemo.players
+  for(const [slot,left] of [5,68,164,220,290,392].entries()){
+    demoPilot.cursor=slot
+    for(const full of [true,false]){
+      const value=upgradeLimit(slot)-(full?0:1)
+      if(slot===5)demoPilot.nova=value
+      else demoPilot.up[slot]=value
+      render(c,{rows:standings(upgradeDemo),world:view(demoPilot),settings:upgradeDemo,time:10,marks:[[]]},null,false,hud)
+      const pixel=hud.getImageData(2*left+2,688,1,1).data
+      assert.equal(Buffer.from(pixel.slice(0,3)).toString('hex'),full?'a4a8ae':'ffbd51','upgrade slot '+slot)
+    }
+  }
   const seekers=createMatch([{id:'a',name:'Viper'}],{stage:2},87)
   const launcher=seekers.players[0],salvoFrames=[]
   seekers.time=20

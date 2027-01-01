@@ -1,11 +1,15 @@
 import {flow,lanes,plots,inField} from './labyrinth.js'
-import {classFields,classStatus,classStrike} from './hero-effects.js'
+import {trainWeapons} from './artillery.js'
+import {footMark,orderSeal} from './combat-marks.js'
+import {decorate,prepareCombat,groundCombat,strikeView,impactView,emphasis} from './combat-view.js'
+import {classFields,classStatus} from './hero-effects.js'
 import {invaders,wardRadius,landingError,champions,buildingSight,ritualTime,ritualRange} from './rules.js'
 import {bosses,commands,commandRadius} from './advancement.js'
 import {cameraMotion,glide,shakeOffset} from './camera-motion.js'
 import {tiltCamera} from './perspective.js'
 import {drawSymbol,goodsSymbol,skillSymbol,commandSymbols,resourceSymbols} from './symbols.js'
 import {reinforcements,bossName} from './reinforcements.js'
+import {regaliaFor} from './regalia.js'
 import {lightGround,atmosphere} from './environment.js'
 import {landmark} from './landmarks.js'
 import {ruinTile,smoulder} from './ruins.js'
@@ -14,11 +18,16 @@ import {flyingShots,drawShot,explosion,explosive,heavy} from './air.js'
 import {lamps,lightsFor,lightSpill,dusk} from './lighting.js'
 import {waterSurface} from './water.js'
 import {flightHeight,mobSize,enemyRange,petReach} from './units.js'
-import {fallenGlow,halo,gemBar,supportAura,regenerationSources,regenerationLight,fireMark,rangeMark,explosionLight,burst} from './indicators.js'
+import {fallenGlow,halo,gemBar,supportAura,regenerationSources,regenerationLight,rangeMark,explosionLight,burst} from './indicators.js'
 import {attackCue} from './combat.js'
 import {meter,constructionFrame} from './construction-view.js'
 import {spellCapacity,upgradeSeconds,castleStages,stagesFor,shopRadius,heroColor,range,mapFor,blocked,distance,radius,buildings,castRange,roles} from './rules.js'
-import {Motion,towerMotion,impactFlash} from './motion.js'
+import {Motion,towerMotion,impactFlash,spriteRow,appearance} from './motion.js'
+import {banks} from './banks.js'
+import {surfaceWeather} from './weather.js'
+import {season} from './season.js'
+import {woodland} from './canopy.js'
+import {wilds} from './wilds.js'
 import {tileLayer,GroundBuffer} from './tiles.js'
 import {GraphicsQuality} from './quality.js'
 import {openWater} from './water-detail.js'
@@ -38,7 +47,7 @@ import {titans} from './endgame.js'
 import {bossAura} from './aura.js'
 import {HealthNumbers} from './health-numbers.js'
 export {ready} from './art.js'
-import {splatter,debris,boneRain} from './gore.js'
+import {deathPhase,splatter,debris,boneRain} from './gore.js'
 import {arrival,drawMist,emerging,mistDuration} from './spawn.js'
 const make=(w,h)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a}
 // Units, targeting circles and both ends of a command line share one frame.
@@ -78,9 +87,11 @@ function oval(c,x,y,r,color,f=.5,stroke=0){
 }
 function terrain(map,land){
  const {W,H}=map
- const ground=landscape(map),tiles=tileLayer(ground,land),theme=biome(land)
- const lit=litTiles(ground,tiles)
- return (c,{left=0,top=0,w=W,h=H,groundBuffer}={},groundEffects,overviewOnly=false,level=1,sites=[],closed=false,castleTint,time=0,destroyed=false,groundOnly=false)=>{
+ const ground=landscape(map),tiles=tileLayer(ground,land,{vary:true,grove:land===0}),theme=biome(land)
+ const flora=wilds(ground,land,map.end,map.paths.map(p=>p[0]))
+ const forest=woodland(ground,land,art['canopy-'+land])
+ const lit=litTiles(ground,{draw(c,...bounds){tiles.draw(c,...bounds,[],true);flora.draw(c,...bounds);forest.shadows(c,...bounds)}})
+ const draw=(c,{left=0,top=0,w=W,h=H,groundBuffer}={},groundEffects,overviewOnly=false,level=1,sites=[],closed=false,castleTint,time=0,destroyed=false,groundOnly=false)=>{
   const visible=(x,y,r)=>x+r>=left&&x-r<=left+w&&y+r>=top&&y-r<=top+h
   c.save()
   c.save()
@@ -98,7 +109,7 @@ function terrain(map,land){
   for(const b of sites)if(visible(b.x,b.y,100)){
    const size=67+b.level*2
    foundation(c,b.x,b.y,size)
-   castShadow(c,art.structures,b.k*128,(theme*2+Number(!!b.time))*128,128,b.x,b.y-size*.8,size)
+   castShadow(c,art.structures,b.k*128,(!b.time&&(b.k===1||b.k===6)?theme+8:theme*2+Number(!!b.time))*128,128,b.x,b.y-size*.8,size)
   }
   for(const line of map.paths){
    const {x,y}=portalPosition(map,line[0])
@@ -114,6 +125,7 @@ function terrain(map,land){
   if(map.shrine&&visible(map.shrine.x,map.shrine.y,92))landmark(c,'shrine',map.shrine.x,map.shrine.y-17,84,theme,time)
   c.restore()
  }
+ return {draw,forest,flora}
 }
 let cached
 function background(config,map){
@@ -136,12 +148,15 @@ function label(c,text,x,y,tint='#fff5cf',font=16){
 export class Field{
  constructor(canvas,mini,config){
   this.canvas=canvas;this.mini=mini;this.ctx=canvas.getContext('2d');this.config=config
-  this.map=mapFor(config.layout,config.land);this.terrain=background(config,this.map)
+  this.map=mapFor(config.layout,config.land)
+  const scene=background(config,this.map)
+  this.terrain=scene.draw;this.forest=scene.forest;this.flora=scene.flora
   this.slopeLight=true
   this.groundBuffer=new GroundBuffer()
   this.cullDistant=true
   this.graphics=new GraphicsQuality()
   this.water=openWater(this.map)
+  this.banks=banks(this.map,config.land)
   this.reflect=waterSurface(this.map)
   this.theme=biome(config.land);this.motion=new Motion()
   this.alerts=new Map()
@@ -183,7 +198,7 @@ export class Field{
   if(boxHitsHero(hero,this.poses,this.box,this.depth)){
    const p=this.poses.get(hero.id)??hero
    this.depth?.anchor(c,p.x,p.y)
-   outline(c,p.x,p.y-heroSize*.31,heroSize,heroSize,'#75ff60',this.scale)
+   footMark(c,p.x,p.y,heroSize,heroColor(hero),true,this.pitch)
   }
   c.restore()
  }
@@ -213,7 +228,6 @@ export class Field{
   const size=unit?p.size:0,zoom=Math.min(1.25,Math.max(1,this.scale))
   const radius=unit?size*.45*this.scale/zoom:8
   const slide=this.reduced.matches?0:19*Math.max(0,1-u*2.6)**2
-  const color=spell?'#6ecbff':attack?'#ff3429':'#58ff38',light=spell?'#e1ffff':attack?'#ffdf97':'#eaff94'
   c.save()
   this.depth?.anchor(c,p.x,p.y)
   c.translate(p.x,p.y-size*.33)
@@ -248,25 +262,7 @@ export class Field{
    c.restore();return
   }
   if(position)label(c,'+'+position,0,-radius-16,'#ffe9a8',17)
-  if(unit){
-   oval(c,0,0,radius,'#170e0a',1,4)
-   oval(c,0,0,radius,color,1,1.8)
-   c.rotate(Math.PI/4)
-  }
-  else{
-   c.scale(1,.75)
-   oval(c,0,0,5,'#132314',1,5)
-   oval(c,0,0,5,color,1,2.5)
-  }
-  for(let i=0;i<4;i++){
-   const r=radius+slide
-   c.beginPath();c.moveTo(r,0);c.lineTo(r+15,-8);c.lineTo(r+12,0);c.lineTo(r+15,8);c.closePath()
-   c.strokeStyle=attack?'#3e090e':'#102816';c.lineWidth=4;c.stroke()
-   c.fillStyle=color;c.fill()
-   c.beginPath();c.moveTo(r,0);c.lineTo(r+15,-8);c.lineTo(r+12,-2);c.closePath()
-   c.fillStyle=light;c.fill()
-   c.rotate(Math.PI/2)
-  }
+  orderSeal(c,unit,attack,spell,radius,slide,u)
   c.restore()
  }
  dispose(){this.groundBuffer.release();this.renderer?.release()}
@@ -296,10 +292,13 @@ export class Field{
    this.maze=lanes(field,flow(field,t.buildings))
    this.plans=plots(t,true)
   }
-  if(closed!==!!this.closed||!t.hp!==!!this.destroyed||t.castle!==before?.castle){
+  const owner=t.heroes.find(h=>state.view!=null?h.id===state.view:h.slot===this.localSlot)??t.heroes[0]
+  const tint=t.castle&&t.hp&&owner?heroColor(owner):undefined
+  if(closed!==!!this.closed||!t.hp!==!!this.destroyed||t.castle!==before?.castle||this.castleTint!==tint){
+   this.castleTint=tint
    this.destroyed=!t.hp
    this.closed=closed
-   overview(this.miniBack,this.map,this.terrain,biome(this.config.land),closed,this.destroyed,t.castle)
+   overview(this.miniBack,this.map,this.terrain,biome(this.config.land),closed,this.destroyed,t.castle,tint)
   }
   if(before?.hp&&!t.hp)glide(this,this.map.end)
   updateAlerts(this.alerts,before,t,state.tick)
@@ -339,7 +338,8 @@ export class Field{
    if(entry)this.arrivals.set(m.id,entry)
   }
   const previous=this.previousTracks=this.motion.tracks
-  this.motion.update(t,this.prev,this.time)
+  this.motion.update(t,this.prev,this.time,state.finalBoss)
+  trainWeapons(t,this.motion.tracks,this.time)
   // One contact flash per target per network frame. Damage events remain separate.
   const contacts=new Set()
   for(const f of t.fx){
@@ -349,12 +349,22 @@ export class Field{
     contacts.add(key)
    }
    if(f.type==='cast'||f.type==='shot'&&f.projectile)continue
-   if(f.type==='blood'||f.type==='bones'){
-    const bones=f.type==='bones',owner=f.owner!=null&&t.heroes.find(h=>h.id===f.owner)
-    const fallen=bones?previous.get(f.actor)??{row:7}:previous.get(f.victim)
-    this.stains.push({...f,gore:!bones&&f.deathSkin!=null?this.config.gore||0:0,r:(fallen?.hero?heroSize:f.r*mobSize)/46,start:this.time,fallen,tint:owner&&heroColor(owner)})
+   const wreck=reinforcements[f.deathSkin]?.id==='ballista'
+   if(f.type==='blood'||f.type==='bones'||wreck){
+    const bones=f.type==='bones'
+    let fallen=previous.get(bones?f.actor:f.victim)
+    if(!fallen&&bones)fallen={row:7}
+    if(!fallen&&f.deathSkin!=null){
+     // A fast kill may arrive in the first snapshot containing this unit.
+     const row=spriteRow({skin:f.deathSkin,role:f.role},1)
+     fallen={row,pack:reinforcements[f.deathSkin]?.id,lord:regaliaFor(f,state.finalBoss),appearance:appearance(row,f,false),size:unitSize(f,1),air:f.role==='air'}
+    }
+    const owner=t.heroes.find(h=>h.id===(fallen?.hero?f.victim:f.owner))
+    const r=(fallen?.hero?heroSize:wreck?mobSize:f.r*mobSize)/46
+    this.stains.push({...f,wreck,gore:!bones&&f.deathSkin!=null?this.config.gore||0:0,r,start:this.time,fallen:fallen&&{...fallen},tint:owner&&heroColor(owner)})
     if(this.stains.length>145)this.stains.shift()
-   }else{
+   }
+   if(f.type!=='blood'&&f.type!=='bones'){
     const track=this.motion.tracks.get(f.actor)??previous.get(f.actor)
     const cue=attackCue(f,track)
     const cloud=f.projectile==='venom'&&f.type==='impact'||track?.hero&&track.k===4&&f.skill===1
@@ -362,7 +372,7 @@ export class Field{
     const start=this.time+(cue?.delay??0)
     const spell=cloud||['class','teleport','nova','boneRain'].includes(f.type)||f.type==='ring'&&f.action!=='breach'||
      f.type==='impact'&&['fire','ice','lightning','heal','magic','venom'].includes(f.projectile)
-    this.fx.push({...f,cloud,start,spell,duration:spell?Math.max(1000,duration):duration})
+    this.fx.push(decorate({...f,cloud,start,spell,duration:spell?Math.max(1000,duration):duration},track,this.motion.tracks,previous,this.config.gore))
     if(heavy(f)&&!this.reduced.matches&&(!this.shake||start-this.shake.start>360)){
      const d=Math.hypot(f.x-this.x,f.y-this.y)*(this.scale||1)
      const size=Math.max(0,1-d/750)*(f.action==='breach'?3.8:2.6)
@@ -482,7 +492,7 @@ export class Field{
    depth.anchor(c,portal.x,portal.y)
    gate(c,portal.x,portal.y,116,theme,this.closed)
   }
-  const {x,y}=map.end,tint=t.heroes.length===1?colors.get(t.heroes[0].id):null
+  const {x,y}=map.end,tint=this.castleTint
   depth.anchor(c,x,y)
   if(t.castle&&t.hp)stronghold(c,theme,t.castle-1,x,y-40,188,tint)
   else c.drawImage(ruinTile(theme,t.castle,tint),x-94,y-134,188,188)
@@ -525,7 +535,14 @@ export class Field{
   const alpha=Math.max(0,Math.min(1,(now-this.time)/100)),night=dusk(this.state.tick)
   this.shots=flyingShots(this,t,alpha)
   this.fx=this.fx.filter(f=>now-f.start<(explosive(f)?Math.max(900,f.duration):f.duration))
+  prepareCombat(this,hero)
+  this.conditions=surfaceWeather(this)
   this.lights=lightsFor(this,t,now)
+  if(!this.closed)for(const path of this.map.paths){
+   const {x,y}=portalPosition(this.map,path[0])
+   if(x<this.left-100||x>this.left+this.w+100||y<this.top-120||y>this.top+this.h+100)continue
+   if(!t.vision||t.vision.circles.some(([u,v,r])=>Math.hypot(u-x,v-y)<=r))this.lights.push({x,y:y+20,r:96,color:'#2eabff',power:.34+.23*night})
+  }
   if(night>.01)for(const l of this.lights){
    if(l.color==='#ff8b23'){
     l.r*=1.24
@@ -533,12 +550,19 @@ export class Field{
    }
   }
   this.terrain(c,this,()=>{
+   this.forest.draw(c,this,now,this.conditions)
+   this.banks.draw(c,this,now)
    if(this.graphics.level===2)this.reflect(c,this,t,now,alpha,colors)
    if(this.graphics.level>0)this.water.draw(c,this,now)
+   season(c,this,now,night)
    this.drawStains(c,now)
    lightGround(c,this,now)
+   if(this.conditions.flash&&t.vision){
+    c.save();c.globalAlpha=this.conditions.flash;c.fillStyle='#b9daff'
+    c.fillRect(this.left,this.top,this.w,this.h);c.restore()
+   }
    if(mode?.type!=='build')this.grid(c,t,mode,hero)
-  },false,t.castle,t.buildings,this.closed,t.heroes.length===1?colors.get(t.heroes[0].id):null,this.reduced.matches?0:now,!t.hp,!!depth)
+  },false,t.castle,t.buildings,this.closed,this.castleTint,this.reduced.matches?0:now,!t.hp,!!depth)
 
   if(mode?.type==='build')this.grid(c,t,mode,hero)
   for(const [id,p] of this.arrivals){
@@ -549,10 +573,11 @@ export class Field{
   if(this.fog?.draw(c,W,H,now,this.reduced.matches))this.fog=null
   const origin=groundPosition(hero,this.prev,alpha)
   const route=orderRoute(hero,t,this.prev,alpha)
+  groundCombat(c,this,t,hero,now)
   if(depth){
    this.groundHints(c,t,mode,hero,selected,route,origin,alpha)
    c=this.ctx
-   this.renderer.finish(c)
+   this.renderer.finish(c,this)
    this.scenery(c,t,colors,now)
   }
   this.poses.clear()
@@ -582,7 +607,7 @@ export class Field{
   if(t.hp){
    if(t.shield||t.warcry)halo(c,end.x,end.y-32,148,t.shield?'#76cbff':'#ffb030',.58)
    meter(c,end.x,end.y+47,125,t.hp/(t.maxHp??this.config.base),healthColor(t.hp,(t.maxHp??this.config.base)))
-   const tint=t.heroes.length===1?colors.get(t.heroes[0].id):'#ffcd57'
+   const tint=this.castleTint??'#ffcd57'
    gemBar(c,end.x,end.y+58,t.castle,tint,castleStages.length)
   }
   if(t.hp&&t.expansion){
@@ -614,7 +639,7 @@ export class Field{
     structure(c,art.structures,this.theme,b.k,x,y,size,true,false,tint)
     constructionFrame(c,x,y,size,progress,now,()=>structure(c,art.structures,this.theme,b.k,x,y,size,false,false,tint))
     this.poses.get(b.id).progress=progress
-   }else towerMotion(c,art.structures,b,size,this.motion.tracks.get(b.id),now,this.theme,tint)
+   }else towerMotion(c,art.structures,b,size,this.motion.tracks.get(b.id),now,this.theme,tint,this)
    shadeFacade(c,b,null,this.theme,night)
    lamps(c,b,null,this.reduced.matches?0:now,night,this.theme)
    if(b.k===16&&!b.time){
@@ -663,7 +688,9 @@ export class Field{
    halo(c,z.x,z.y,z.r,'#fb370d',.54)
    for(let i=0;i<13;i++){
     const r=z.r*Math.sqrt(i/14),a=i*2.4
-    effect(c,10,(i+Math.floor(now/95))%6,z.x+Math.cos(a)*r,z.y+Math.sin(a)*r,32)
+    const X=z.x+Math.cos(a)*r,Y=z.y+Math.sin(a)*r
+    depth?.anchor(c,X,Y)
+    effect(c,10,(i+Math.floor((this.reduced.matches?0:now)/95))%6,X,Y,29)
    }
   }
   if(this.fadingLoot.length)this.fadingLoot=this.fadingLoot.filter(d=>now-d.removed<360)
@@ -712,8 +739,12 @@ export class Field{
     c.strokeStyle=heroColor(hero);c.lineWidth=2;c.strokeRect(p.x-32,p.y-32,64,64)
    }else if(!same(selected,'heroes',hero.id))continue
    const tint=heroColor(hero)
-   oval(c,p.x,p.y,12,tint,.7,2)
-   label(c,i+1,p.x,p.y-15,tint,15)
+   if(!p.attack||!this.marker?.attack){
+    const color=p.attack?'#ff6047':tint
+    oval(c,p.x,p.y,12,'#201015cb',.56,3.8/this.scale)
+    oval(c,p.x,p.y,12,color,.56,1.8/this.scale)
+    if(route.length>1)label(c,i+1,p.x,p.y-15,color,15)
+   }
   }
   for(const a of t.mobs)if(a.rite){
    const {x,y,time}=a.rite
@@ -726,11 +757,10 @@ export class Field{
    }
    meter(c,x,y+14,36,1-time/ritualTime,'#dca4ff')
   }
-  for(const a of t.mobs)if(a.aim){
+  for(const a of t.mobs)if(a.aim&&!a.hidden){
    const {x,y,time}=a.aim
    depth?.anchor(c,x,y)
-   fireMark(c,x,y,time,now,this.reduced.matches)
-   label(c,'Feuer · '+time.toFixed(1).replace('.',',')+' s',x,y+11,'#ffdd9b')
+   label(c,'Feuer · '+time.toFixed(1).replace('.',',')+' s',x,y+46,'#ffdd9b',13)
   }
   const tags=[]
   const drawUnit=({a,kind,x,y})=>{
@@ -740,8 +770,10 @@ export class Field{
    if(a.dead){
     const glow=this.reduced.matches?.88:.84+.16*Math.cos(now*.004)
     fallenGlow(c,x,y-6,glow)
-    if(marked)outline(c,x,y-8,heroSize,heroSize,'#ffdd45',this.scale)
-    if(!this.stains.some(s=>s.victim===a.id&&now-s.start<14000))effect(c,16,17,x,y-8,36)
+    if(marked)footMark(c,x,y,heroSize,tint,true,this.pitch)
+    const remains=this.stains.findLast(s=>s.victim===a.id&&s.fallen?.hero)
+    const phase=remains&&deathPhase(remains.fallen.row,now-remains.start)
+    if(!phase||(!phase.opacity&&phase.body===null))effect(c,16,17,x,y-8,36)
     label(c,heroName(a)+' · '+Math.ceil(a.dead),x,y+16,tint)
     return
    }
@@ -783,9 +815,18 @@ export class Field{
    }
    if((a.boss||a.champion!=null)&&!a.hidden)bossAura(c,x,y,size,now,this.reduced.matches)
    else if(!marked&&a.elite&&!a.hidden)oval(c,x,y,size*.48,tint,.48,2)
-   if(player&&a.id===hero.id&&globalThis.lcPersonal?.mark)oval(c,x,y,size*.56,tint,1,3)
-   if(marked)outline(c,x,py-size*.29,size*.93,size,enemy?'#ff473b':(player?a.id:a.owner)===hero.id?'#75ff60':'#ffdd45',this.scale)
-   if(a.guard||a.stun)oval(c,x,py-size*.31,size*.65,'#9bfbffab',1,1.5)
+   const personal=player&&a.id===hero.id&&globalThis.lcPersonal?.mark
+   if((marked||personal)&&!a.hidden)footMark(c,x,y,size,enemy?'#ff5444':player?tint:colors.get(a.owner)??'#ffdb80',marked,this.pitch)
+   if(a.guard||a.stun){
+    c.save();c.translate(x,py-size*.32)
+    const phase=this.reduced.matches?0:now*.002
+    for(let i=0;i<3;i++){
+     const a0=i*2.094+phase
+     c.strokeStyle=a.guard?'#9be5ffc9':'#ffe19f';c.lineWidth=1.6
+     c.beginPath();c.ellipse(0,a.guard?0:-size*.44,size*.58,size*(a.guard?.58:.16),0,a0,a0+1.6);c.stroke()
+    }
+    c.restore()
+   }
     if(a.fury||a.raid===0){c.save();c.filter='sepia(1) saturate(6) hue-rotate(320deg)'}
    this.motion.unit(c,art.actors,a,kind,x,py,size,alpha,now,colors.get(a.owner))
     if(a.fury||a.raid===0)c.restore()
@@ -847,22 +888,24 @@ export class Field{
    const {x,y}=this.map.end
    depth?.anchor(c,x,y)
    const z=comet.call*7
-   rangeMark(c,x,y,110,'rage')
    halo(c,x+z*.55,y-z,52,'#ff5314',.92)
    oval(c,x+z*.55,y-z,11,'#ffdb77')
    label(c,'Komet · '+Math.ceil(comet.call/10)+' s',x,y-145,'#ffaf70',20)
   }
-  for(const shot of this.shots)drawShot(c,shot)
+  for(const shot of this.shots)drawShot(c,shot,shot.school===hero.k?1:shot.origin==='tower'?.45+.2*this.fxBudget:.54+.28*this.fxBudget,this.reduced.matches?0:this.conditions.wind)
   for(const f of this.fx){
-   if(now<f.start)continue
+   if(f.onGround||now<f.start)continue
    const u=(now-f.start)/f.duration
    const {x,y,r,color,to}=f
    depth?.anchor(c,to?.x??x,to?.y??y)
    const blast=explosive(f)
-   if(blast)explosion(c,this,f,now-f.start)
+   if(blast)explosion(c,this,f,now-f.start,emphasis(f,hero,this.fxBudget))
    if(u>=1)continue
    c.save()
    try{
+    c.globalAlpha*=emphasis(f,hero,this.fxBudget)
+    if(f.type==='contact'){impactView(c,this,f,u);continue}
+    if(f.type==='impact'&&(!f.spell||blast))impactView(c,this,f,u)
     if(f.spell)c.globalAlpha*=Math.min(1,u*f.duration/500,(1-u)*f.duration/500)
     if(f.type==='teleport'){
      halo(c,x,y-22,56,color,.85)
@@ -874,9 +917,9 @@ export class Field{
      continue
     }
     const diameter=Math.min(154,72+(r||0)*.58)
-    if(blast)explosionLight(c,x,y-(f.height??12),diameter,u,this.reduced.matches)
+    if(blast)explosionLight(c,x,y-(f.height??12),diameter*.82,u,this.reduced.matches)
     if(f.type==='class'){
-     classStrike(c,f,u,f.actor===hero.id)
+     strikeView(c,this,f,u,hero)
      continue
     }
     if(f.type==='boneRain'){
@@ -899,18 +942,20 @@ export class Field{
      c.save()
      c.globalAlpha*=.86
      if(r)burst(c,x,y,r,u,color)
-     c.drawImage(art['packs/cloud'],0,Math.floor(u*4)*56,56,56,x-width/2,y-width*.53-u*9,width,width)
+     c.drawImage(art['packs/cloud'],0,Math.min(3,Math.floor(u*4))*112,112,112,x-width/2,y-width*.53-u*9,width,width)
      c.restore()
     }else if(to){
      effect(c,10,Math.floor(u*6),to.x,to.y-(f.height??9),28)
     }else if(f.type==='impact'&&!r){
+     if(['arrow','bolt','axe','siegeBolt','volley'].includes(f.projectile))continue
      const heal=f.projectile==='heal'
      if(!impactFlash(c,f.projectile,x,y-f.height,u,this.reduced.matches))
       effect(c,blast?8:heal?7:10,Math.floor(u*(blast?16:6)),x,y-f.height,blast?78:48)
     }else{
-     if(!f.spell)c.globalAlpha=1-u
+     if(!f.spell)c.globalAlpha*=1-u
      if(r)burst(c,x,y,r,u,color)
      const spell=f.type==='level'||f.action==='revive'?7:blast?8:15
+     if(blast)c.globalAlpha*=.68
      effect(c,spell,Math.floor(u*(spell===8?16:6)),x,y-(f.height??24),diameter)
      if(f.type==='level')label(c,'Aufstieg!',x,y-50*u,color,20)
     }

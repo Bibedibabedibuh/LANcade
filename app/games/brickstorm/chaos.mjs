@@ -1,4 +1,4 @@
-import {availableEvents} from '../../public/brickstorm/chaos-options.js'
+import {availableEvents,eventDuration,WARNING_MS,DUEL_RESULT_MS} from '../../public/brickstorm/chaos-options.js'
 import {enabledPowers} from '../../public/brickstorm/pieces.js'
 
 // All seats share the same simulation clock, including in fast-forward.
@@ -25,13 +25,16 @@ export class Chaos{
   update(now,players){
     if(now<this.start)return
     if(!this.end){
-      this.end=now+(this.name==='Blitzduell'?20000:this.name==='Erdbeben'?1500:12000)
+      this.end=now+eventDuration(this.name)
       for(const {board:b} of players){
         if(b.out)continue
         b.event=this.name
         if(this.name==='Kernschmelze')b.untilCore=Math.min(b.untilCore,3)
-        if(this.name==='Erdbeben')b.transform('Magnet')
-        if(this.name==='Blitzduell')b.duelStart=b.lines
+        if(this.name==='Erdbeben')b.transform(this.name)
+        if(this.name==='Blitzduell'){
+          b.duelStart=b.lines
+          b.duelFinish=undefined
+        }
       }
     }else if(now>=this.end){
       // Inputs since the previous tick still belong to the closing duel.
@@ -47,12 +50,14 @@ export class Chaos{
     // Every board is evaluated together. Simultaneous winners all get the prize.
     const winners=players.filter(p=>!p.quit&&p.board.event==='Blitzduell'&&p.board.lines-p.board.duelStart>=4)
     if(!winners.length)return
+    // Keep the four progress lights at the finish line during the result.
+    for(const {board:b} of players)if(b.event==='Blitzduell')b.duelFinish=b.lines-b.duelStart
     for(const p of winners)p.board.score+=1000
     this.result=winners.map(p=>p.name).join(' & ')
-    this.end=now+3000
+    this.end=now+DUEL_RESULT_MS
   }
   view(now){
-    if(now<this.start-5000)return null
+    if(now<this.start-WARNING_MS)return null
     return {name:this.name,warning:!this.end,ms:(this.end||this.start)-now,result:this.result}
   }
 }

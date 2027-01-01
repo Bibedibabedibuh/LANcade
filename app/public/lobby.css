@@ -128,14 +128,47 @@ dialog p strong{color:white}
 dialog .x{height:34px;width:34px;position:absolute;top:13px;right:13px;font-size:28px;border-radius:10px;color:#bdc4de}
 dialog .x:hover{color:white;background:#2c3457}
 .primary{width:100%}
-#nameForm .guestLook{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.guestLook span{display:inline-flex;align-items:center;gap:6px}
-#nameForm #guestColor{width:42px;height:30px;padding:2px;cursor:pointer}
-#avatars{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-#avatars button{aspect-ratio:1;border:2px solid transparent;background:#101528;border-radius:10px}
-#avatars button[aria-pressed=true]{border-color:var(--accent);background:#203d40}
-#avatars button:hover{background:#283352}
-#avatars .avatar{width:85%}
+#who{width:min(980px,96vw);padding:26px}
+#nameForm{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:0 24px;grid-template-rows:1fr auto auto}
+#nameForm .guestLook,.avatarHeading,.avatarFooter,.avatarSearchRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#nameForm .guestLook{margin:12px 0}
+#nameForm #guestColor{width:53px;height:34px;padding:2px;cursor:pointer}
+#nameForm #nameError,#nameForm #saveName{grid-column:1}
+#nameForm #nameError:empty{margin:0}
+.guestPicker{grid-area:1/2/4/3;min-width:0;border-left:1px solid var(--line);padding-left:24px;display:flex;flex-direction:column;gap:12px}
+.avatarHeading{padding-right:36px;justify-content:flex-start;gap:14px}
+.avatarHeading h3{font-size:26px}
+#avatarCount{color:var(--accent);font-weight:700;font-size:15px}
+#avatarSearch{min-width:0}
+#rollAvatar{flex:0 0 46px;padding:0;align-self:stretch;color:var(--accent)}
+#rollAvatar svg{width:26px;height:26px}
+.avatarFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.avatarFilters label{font-size:15px;margin:0;color:var(--sub)}
+.avatarFilters select{margin-top:5px;font:inherit;color:var(--ink);padding:8px;cursor:pointer}
+#avatars,#noAvatars{flex:1 0 auto;height:clamp(214px,43dvh,434px);margin:0}
+#avatars{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));grid-auto-rows:104px;gap:6px;align-content:start;overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#506284 transparent;padding-right:4px}
+#avatars button{min-width:0;flex-direction:column;justify-content:flex-start;gap:4px;padding:5px 2px;border:1px solid #35415c;background:#10182b;border-radius:10px}
+#avatars button:hover{background:#273553;border-color:#7893b7}
+#avatars button:focus-visible{outline-offset:-3px}
+#avatars button[aria-pressed=true]{border-color:var(--accent);background:#143d40;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#avatars :is(img,span){width:60px;height:60px;object-fit:cover;border-radius:50%;display:grid;place-items:center;background:#141e35;font-size:25px}
+#avatars strong{font-size:13px;line-height:1.1;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.avatarFooter{font-size:15px;font-weight:600;min-height:32px}
+#resetAvatars{color:var(--accent);flex-shrink:0;min-height:34px;padding:4px 10px}
+#resetAvatars:disabled,#rollAvatar:disabled{opacity:.5}
+#noAvatars{text-align:center;padding:30px 0}
+@media(max-width:780px){
+  #who{width:min(510px,96vw);padding:18px}
+  #nameForm{display:block}
+  #nameForm .guestPicker{padding:14px 0 0;border:0;border-top:1px solid var(--line);gap:8px}
+  #avatars,#noAvatars{height:clamp(208px,32dvh,320px)}
+  #nameForm #saveName{margin-top:10px;position:sticky;bottom:0;box-shadow:0 16px 0 8px #11162a,0 2px 9px 5px #11162a}
+  .avatarFooter{font-size:14px;flex-wrap:wrap}
+  #who{scroll-padding-bottom:62px}
+  .avatarFilters{gap:4px}
+  .avatarFilters select{padding:8px 3px}
+  #avatars{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+}
 label{display:block;margin:20px 0 9px;font-weight:700}
 input,select{background:#0b1021;border:1px solid #505779;width:100%;font-size:17px;padding:12px 13px;border-radius:10px}
 .accent{font-size:13px;font-weight:800;color:var(--accent);letter-spacing:1.8px;margin:0 0 12px}
@@ -175,6 +208,17 @@ nav button{height:100%;padding:0 12px}
 nav button:hover{color:var(--accent)}
 nav strong{margin-right:auto;margin-left:12px;font:700 19px var(--head);letter-spacing:.5px}
 #back{color:var(--accent)}
+#backToRoom{margin-left:6px;white-space:nowrap}
+#stage nav:has(#backToRoom:not([hidden])){justify-content:flex-start}
+@container party (max-width:620px){
+  #stage nav:has(#backToRoom:not([hidden])) #back{margin-right:0}
+  #stage #backToRoom{margin-right:auto}
+  #backToRoom:not([hidden])~:is(#playing,#gamePing){display:none}
+}
+@container party (max-width:440px){
+  #stage nav:has(#backToRoom:not([hidden])) :is(#back,#backToRoom) svg{display:none}
+  #stage #backToRoom{margin-left:3px}
+}
 #audience{height:30px;border-radius:8px;gap:6px;background:#282f4e;color:#ced6ff;font-size:14px;white-space:nowrap;flex-shrink:0}
 #audience.watching{background:#153942;color:var(--accent)}
 #audience svg{width:18px}
@@ -210,6 +254,15 @@ body.desktop #stage{height:auto;bottom:var(--bar)}
 body.desktop #toast{bottom:calc(var(--bar) + 12px)}
 :root:fullscreen body.desktop{--bar:0px}
 :root:fullscreen #serverBar{display:none}
+/* In Galaxy Brawl fullscreen, reveal navigation at the top edge or by keyboard. */
+@media (hover:hover) and (pointer:fine){
+  :root:fullscreen #stage:has(#game iframe[data-galaxy-flight])>nav{
+    position:absolute;inset:0 0 auto;z-index:5;transform:translateY(calc(2px - 100%))
+  }
+  :root:fullscreen #stage:has(#game iframe[data-galaxy-flight])>nav:is(:hover,:has(:focus-visible)){
+    transform:none
+  }
+}
 #serverBar{position:fixed;inset:auto 0 0;height:var(--bar);background:#101426;border-top:1px solid var(--line);color:var(--sub);font-size:14px;z-index:5}
 #serverBar .wrap,#serverBar strong,#hostAddress,#serverGuests{display:flex;align-items:center;gap:8px;white-space:nowrap}
 #serverBar .wrap{height:100%;gap:20px}
@@ -353,12 +406,6 @@ dialog{padding:19px}
 #invite h2{font-size:24px}
 #invite p{font-size:14px;margin:0}
 #copyLink{font-size:14px}
-#who[open]{width:min(680px,95vw)}
-#nameForm{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;align-items:center}
-#intro,#whoTitle,#nameForm label:first-of-type,#nick,#saveName,#nameError{grid-column:1}
-#nameForm label:last-of-type{grid-column:2;grid-row:1;margin:0}
-#avatars{grid-column:2;grid-row:2/7}
-#nameForm label,#nameForm p{margin:0}
 }
 @media(min-width:661px) and (max-height:740px){
 }

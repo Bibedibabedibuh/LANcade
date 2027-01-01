@@ -9,6 +9,23 @@ function drop(g,x,contested=false){
   g.packs.push({id:++g.serial,x,y:floor(g.columns,g.foam,x,g.tick)-335,air:true,
     end:g.tick+35*HZ,w:pickDrop(g.random,contested),contested})
 }
+export function roundDrops(g){
+  const {number}=g.turn,rate=g.rules.turnDrops
+  const tanks=g.players.filter(p=>!p.out&&!p.dnf).sort((a,b)=>a.x-b.x)
+  g.packs=g.packs.filter(a=>a.wave>=number-1)
+  if(!rate||!tanks.length)return
+  const count=Math.ceil(tanks.length/3)+rate-1+(number>=4?1:0)
+  for(let i=0;i<count;i++){
+    const p=tanks[Math.floor((i+g.random())*tanks.length/count)]
+    for(let j=0;j<12;j++){
+      const x=j<5?clamp(p.x+(g.random()<.5?-1:1)*(50+g.random()*110),20,W-20):20+g.random()*(W-40)
+      if(g.packs.some(a=>Math.abs(a.x-x)<56))continue
+      drop(g,x,number>=7&&i===0)
+      Object.assign(g.packs.at(-1),{wave:number,end:g.end})
+      break
+    }
+  }
+}
 
 // Prefer a reachable, unoccupied midpoint. Keep the special parachute on the marker.
 function contestedDrop(g,tanks){
@@ -32,12 +49,12 @@ function contestedDrop(g,tanks){
 // Spread one wave across occupied sectors. Wind shifts the landing site.
 export function supplies(g,event){
   const t=g.tick
-  if(g.end-t===30*HZ){
+  if(!g.turn&&g.end-t===30*HZ){
     const active=g.players.filter(p=>!p.dnf&&!p.dead).sort((a,b)=>a.x-b.x)
     if(!contestedDrop(g,active))drop(g,W/2,true)
     g.contestAt=Infinity
   }
-  if(g.end-t>10*HZ&&(t>=g.dropAt||t>=g.contestAt)){
+  if(!g.turn&&g.end-t>10*HZ&&(t>=g.dropAt||t>=g.contestAt)){
     const tanks=g.players.filter(p=>!p.dead&&!p.dnf).sort((a,b)=>a.x-b.x)
     if(t>=g.contestAt){
       g.contestAt=g.end-t<18*HZ?Infinity:t+(contestedDrop(g,tanks)?65:3)*HZ
@@ -56,7 +73,7 @@ export function supplies(g,event){
     if(a.end<=t)return false
     if(a.air&&!a.contested)a.x=clamp(a.x+g.wind*1.35/HZ,16,W-16)
     const y=floor(g.columns,g.foam,a.x,t)-10
-    a.y=Math.min(y,a.y+(a.air?50:165)/HZ)
+    a.y=Math.min(y,a.y+(a.air?(g.turn?120:50):165)/HZ)
     if(a.air&&a.y>=y){
       a.air=false
       g.events.push({id:++g.serial,t,type:'land',x:a.x,y:a.y,w:a.w})

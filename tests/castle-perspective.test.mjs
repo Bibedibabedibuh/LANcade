@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mapFor,settings} from '../app/public/castle/rules.js'
+import {mapFor,settings,buildSite,CELL} from '../app/public/castle/rules.js'
 import {pick,boxHitsHero,portalPosition} from '../app/public/castle/selection.js'
 import {dangerEdges} from '../app/public/castle/feedback.js'
 import {Perspective,maxPitch} from '../app/public/castle/perspective.js'
@@ -46,16 +46,31 @@ for(const layout of settings.layout[1]){
  })
  test('Kameraneigung und Mausklicks auf Karte '+layout,()=>{
   const cam=new Perspective(map)
-  assert.equal(cam.mesh.indices.length,6*((W+2*margin)/16)*(H/16))
+  const cols=(W+2*margin)/16,rows=H/16
+  const refined=cam.mesh.vertices.length/3-(cols+1)*(rows+1)
+  assert.ok(refined>0&&refined<cols*rows)
+  assert.equal(cam.mesh.indices.length,6*(cols*rows+refined))
+  for(let n=(cols+1)*(rows+1)*3;n<cam.mesh.vertices.length;n+=3){
+   const [x,y,z]=cam.mesh.vertices.subarray(n,n+3)
+   assert.equal(cam.mesh.height(x,y),z)
+  }
   for(const bridge of map.bridges)assert.equal(cam.mesh.height(bridge.x,bridge.y),6)
   for(const [width,height] of [[1100,720],[3440,1440],[780,2030]]){
-   for(const pitch of [0,1,10,maxPitch])for(const scale of [.78,1.54]){
+   for(const pitch of [0,1,10,28,maxPitch])for(const scale of [.78,1.54]){
     for(const [x,y] of [[0,0],[W,H],[W/2,H/2],[W/2,H*.25],[W/2,H*.75]]){
      cam.configure({x,y,scale,canvas:{width,height}},pitch)
      assert.ok(cam.left>=-margin-1e-6&&cam.top>=-1e-6&&cam.left+cam.width<=W+margin+1e-6&&cam.top+cam.height<=H+1e-6)
      const back=cam.project(cam.x,cam.y-200,0),front=cam.project(cam.x,cam.y+200,0)
      if(pitch)assert.ok(front.k>back.k)
      else assert.equal(front.k,back.k)
+     if(pitch===maxPitch){
+      for(let x=CELL/2;x<W;x+=CELL)for(let y=CELL/2;y<H;y+=CELL){
+       const pixel=cam.project(x,y)
+       if(pixel.x<0||pixel.x>=width||pixel.y<0||pixel.y>=height)continue
+       const site=buildSite(cam.unproject(Math.round(pixel.x),Math.round(pixel.y)))
+       assert.deepEqual(site,{x,y})
+      }
+     }
      for(let i=0;i<=24;i++)for(let j=0;j<=32;j++){
       const u=i*width/24,v=j*height/32
       const p=cam.unproject(u,v)

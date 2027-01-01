@@ -4,6 +4,7 @@ import {maps,levels,colors,ranked,charge,clamp,steer,weapons,available,inventory
 import {feedback,rivalry} from './feedback.js'
 import {painter,hazards,muzzleStatus,muzzleLayout} from './paint.js'
 import {camera} from './camera.js'
+import {turnHelp,configureTurns,ruleLabel,turnHud,turnBanner} from './turn-ui.js'
 import {audio} from './audio.js'
 import {icons,specials} from './icons.js'
 import {gameReport,statistics} from '../ceremony.js'
@@ -41,12 +42,25 @@ let lastEvent=0,mark,phrase='',until=0,lastDanger=-100,frame=0,lastSent=0
 let refillUntil=0
 const own=()=>state?.players.find(p=>p.id===id)
 const focus=()=>watch?state.players[follow]||state.players[0]:own()
+const myTurn=()=>!!state?.turn&&!watch&&state.turn.slot===own()?.slot
+const acting=()=>!state?.turn||myTurn()&&state.turn.stage==='aim'
+const preparing=()=>!!state?.turn&&!watch&&!!state.settings.turnPlan&&(!myTurn()||state.turn.stage==='intro')
+const canAim=()=>acting()||preparing()
+const canDrive=()=>acting()||myTurn()&&state.turn?.stage==='escape'
+let planning=false
+$('planView').onclick=()=>{
+  if(!preparing())return
+  planning=!planning
+  cam.home()
+}
 const send=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
 function notice(str,ms=0){
   clearTimeout(noticeTimer);$('notice').hidden=!str;display('notice',str)
   if(ms)noticeTimer=setTimeout(()=>notice(''),ms)
 }
 save()
+turnHelp()
+$('pass').onclick=()=>action('pass',true)
 display('compareLabel',tr('Schussvergleich','Shot comparison'))
 for(const key of ['music','sound','say','light','compare'])$(key).onchange=()=>{prefs[key]=$(key).checked;save()}
 $('audio').onclick=()=>{prefs.music=prefs.sound=!(prefs.sound||prefs.music);save()}
@@ -62,7 +76,9 @@ $('help').onclick=$('read').onclick=()=>{
   display('lossHelp',tr('Die helle Kontur zeigt, welcher Panzer HP verloren hat. Nach einem K.o. siehst du die letzten HP-Verluste. Bei einem Sturz zählt der letzte gegnerische Treffer oder Bodenbruch innerhalb von vier Sekunden. Ohne Panzersprüche steht der Rückblick nur in der Statistik.',
     'A bright outline marks a tank that lost HP. After a KO you see the final HP losses. Falls are credited to the last opponent who hit you or broke the ground within four seconds. With tank chatter off, the recap is only shown in your stats.'))
   const key=k=>party.keys.label('rohrkrepierer',k)
-  display('controls',key('left')+' und '+key('right')+' fahren. Mit Maus oder '+key('aimL')+' und '+key('aimR')+' zielen. '+key('fire')+' hält die Ladung bis zum Loslassen. Kurz drücken wiederholt die Stärke. '+key('more')+' und '+key('less')+' für Feinkorrekturen. '+key('shield')+' aktiviert den Schild. '+key('prev')+' und '+key('next')+' wechseln die Waffe. '+key('w4')+' wechselt zwischen den Superwaffen. Das Mausrad zoomt. '+key('tanks')+' zeigt alle Panzer, ein zweiter Druck kehrt zurück. '+key('fit')+tr(' wechselt zwischen ganzer Karte, allen aktiven Panzern und Normalansicht. ',' cycles through the full map, all active tanks and normal view. ')+key('home')+' stellt die automatische Kamera wieder her.')
+  display('controls',document.documentElement.lang==='en'?
+    key('left')+' and '+key('right')+' drive. Aim with the mouse or '+key('aimL')+' and '+key('aimR')+'. Hold '+key('fire')+' to charge, release to fire. Tap to repeat power. Fine tune with '+key('more')+' and '+key('less')+'. Shield with '+key('shield')+'. Switch weapons with '+key('prev')+' and '+key('next')+', super weapons with '+key('w4')+'. Scroll to zoom. Toggle all tanks with '+key('tanks')+'. Cycle map, active tanks and normal view with '+key('fit')+'. Restore auto camera with '+key('home')+'.':
+    key('left')+' und '+key('right')+' fahren. Mit Maus oder '+key('aimL')+' und '+key('aimR')+' zielen. '+key('fire')+' hält die Ladung bis zum Loslassen. Kurz drücken wiederholt die Stärke. '+key('more')+' und '+key('less')+' für Feinkorrekturen. '+key('shield')+' aktiviert den Schild. '+key('prev')+' und '+key('next')+' wechseln die Waffe. '+key('w4')+' wechselt zwischen den Superwaffen. Das Mausrad zoomt. '+key('tanks')+' zeigt alle Panzer, ein zweiter Druck kehrt zurück. '+key('fit')+tr(' wechselt zwischen ganzer Karte, allen aktiven Panzern und Normalansicht. ',' cycles through the full map, all active tanks and normal view. ')+key('home')+' stellt die automatische Kamera wieder her.')
   $('guide').showModal()
 }
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,sound.unlock)
@@ -132,6 +148,7 @@ function menu(){
   })
   $('roster').replaceChildren(...rows)
   $('teamField').hidden=state.settings.mode!==TEAMS
+  configureTurns(state.settings,host,send)
   for(const k of ['map','duration','wind','bounty','mode','teams','tiebreak']){
     const el=$(k==='mode'?'variant':k)
     el.disabled=!host
@@ -154,7 +171,7 @@ function report(){
     values:teams?[p.kills,p.score,p.total]:lives?[p.kills,p.lives,p.score]:[p.kills,p.assists,p.score]}))
   podium.present({host,rows,session:state.session,report:state.report,canAdvance:!watch,send,
     columns:teams?['Abschüsse','Einzel','Team']:['Abschüsse',lives?'Leben':'Vorlagen','Punkte'],
-    meta:maps[state.settings.map]+' · '+modes[state.settings.mode]+(teams?' · '+versus(sizes):'')+(state.sudden?' · Sudden Death':''),
+    meta:maps[state.settings.map]+' · '+modes[state.settings.mode]+ruleLabel(state.settings)+(teams?' · '+versus(sizes):'')+(state.sudden?' · Sudden Death':''),
     summary:teams?leaders=>({label:'Sieg',name:[...new Set(leaders.map(p=>'Team '+(p.team+1)))].join(' & '),info:leaders.map(p=>p.name).join(' · ')}):undefined,
     description:'3 Punkte je Abschuss, 1 je Vorlage, −1 je Selbstunfall.'+(rows.some(p=>p.bonus)?' Je Kopfgeld kommen 2 Punkte dazu.':'')+' Titel sind punktfrei.',
     again:host&&start,againLabel:'Revanche',back:host?()=>send({type:'lobby'}):()=>party.back(),
@@ -195,6 +212,7 @@ function receive(next){
   const prevWatch=watch
   watch=visitor||next.phase==='running'&&!!own()?.out
   if(changed){
+    planning=false;adjust=false
     badges.reset();duels.reset()
     cam.home();reset(false);seq=0;lastEvent=0;mark=null;follow=0;phrase='';lastDanger=-100;refillUntil=0
     $('setup').hidden=next.phase!=='lobby'
@@ -226,16 +244,36 @@ function receive(next){
   const me=focus()
   if(!me)return
   seq=Math.max(seq,me.seq)
+  const u=next.turn
+  if(u&&(changed||old.turn?.id!==u.id||old.turn?.stage!==u.stage)){
+    holding=false;armed=null;confirming=false;pendingFire=null
+    if(changed||old.turn?.id!==u.id){
+      mark=null;planning=false
+      if(watch)follow=u.slot
+      if(!changed&&prefs.say)sound.chime(myTurn()?[440,660,880]:[330,440])
+    }
+    if(u.stage==='resolve'&&!myTurn())planning=false
+    if(!canAim()){targetX=null;adjust=false}
+    if(!watch&&(!canAim()||!next.settings.turnPlan)){
+      angle=me.angle;weapon=me.weapon;power=me.power
+    }
+    if(myTurn()&&u.stage==='aim'){
+      planning=false
+      adjust=true
+      transmit()
+      sound.cue('go')
+    }
+  }
   if(!watch){
     if(next.sudden)weapon=0
     else if(next.roulette!=null&&next.roulette!==old?.roulette)weapon=next.roulette
     else if(weapon>=4&&weapon!==next.roulette&&!available(me,weapon))weapon=next.roulette??0
-    if(!holding&&(me.seq>=seq||pendingFire&&me.seq>=pendingFire.seq)&&!adjust&&!held('more')&&!held('less'))power=me.power
+    if(!preparing()&&!holding&&(me.seq>=seq||pendingFire&&me.seq>=pendingFire.seq)&&!adjust&&!held('more')&&!held('less'))power=me.power
     if(me.dead){pressed.clear();holding=false;armed=null;pendingFire=null}
     if(!targeting()){targetX=null;confirming=false}
     if(pendingFire&&(me.seq>=pendingFire.seq||next.tick-pendingFire.tick>30))pendingFire=null
   }
-  if(!changed&&old.tick<0&&next.tick>=0)sound.cue('go')
+  if(!u&&!changed&&old.tick<0&&next.tick>=0)sound.cue('go')
   const seconds=Math.ceil((next.end-next.tick)/HZ)
   if(!changed&&seconds>0&&seconds<=10&&seconds!==Math.ceil((old.end-old.tick)/HZ))sound.chime([seconds<=3?1047:740])
   const inbound=state.packs.find(a=>a.contested&&a.air)
@@ -273,7 +311,7 @@ function receive(next){
       continue
     }
     if(e.type!=='hit'||self)sound.cue(e.type,clamp((e.x-me.x)/550,-1,1),e.w)
-    if((e.type==='impact'||e.type==='signal'||e.type==='deploy')&&self)mark=e
+    if((e.type==='impact'||e.type==='signal'||e.type==='deploy')&&(u?e.i===u.slot:self))mark=e
     if(e.type==='spawn'&&self){cam.respawn();mark=null}
     if(e.type==='loot'&&self){
       phrase=tiers[rarity(e.w)].name+' · '+weapons[e.w].name
@@ -299,7 +337,7 @@ const pressed=new Map()
 let pad=new Set(),angle=52,power=68,weapon=0,holding=false,pressedAt=0,pressSeq=0,adjust=false,armed,pendingFire
 let targetX=null,confirming=false,facing=1
 function targeting(){
-  if(weapon!==TELEPORT||watch||state?.phase!=='running'||state.last||state.sudden)return false
+  if(weapon!==TELEPORT||watch||state?.phase!=='running'||state.last||state.sudden||!canAim())return false
   const p=own()
   return !!p&&!p.dead&&available(p,TELEPORT)
 }
@@ -315,6 +353,7 @@ function initialTarget(){
   return p.x+direction*220
 }
 function selectWeapon(w){
+  if(preparing())planning=true
   if(w===weapon)return
   if(weapon!==TELEPORT&&w!==TELEPORT){weapon=w;return}
   const cancel=holding||armed
@@ -327,10 +366,11 @@ const previewCharge=now=>chargePreview(own(),state.tick,pressSeq,now-pressedAt,n
 const context=()=>'rohrkrepierer'+(state?.phase!=='running'?'Menu':watch?'Watch':'')
 const blocked=()=>document.hidden||parent.document.querySelector('dialog[open]')||document.querySelector('dialog[open]')
 const held=k=>[...pressed.values()].includes(k)||pad.has(k)
-const dir=()=>Number(held('right'))-Number(held('left'))
+const dir=()=>canDrive()?Number(held('right'))-Number(held('left')):0
 function transmit(action,shot){
   if(watch||state?.phase!=='running'||state.last||!own()||own().dead)return
-  send({type:'input',round:state.round,tick:state.tick,seq:++seq,dir:dir(),angle,weapon,action,power,adjust,shot,
+  if(state.turn&&(!myTurn()||state.turn.stage==='intro'||state.turn.stage==='resolve'&&action!=='trigger'))return
+  send({type:'input',round:state.round,turn:state.turn?.id,tick:state.tick,seq:++seq,dir:dir(),angle,weapon,action,power,adjust,shot,
     targetX:action==='teleport'?targetX:undefined})
   adjust=false;lastSent=performance.now()
 }
@@ -360,6 +400,25 @@ function action(k,down){
   if(k==='ranks'&&down)return $('score').click()
   if(watch){if(down&&['left','right'].includes(k))cycle(k==='left'?-1:1);return}
   if(!own()||own().dead||state.last)return
+  if(state.turn){
+    if(k==='pass'){
+      if(down&&canDrive()){holding=false;confirming=false;transmit('pass')}
+      return
+    }
+    if(myTurn()&&state.turn.stage==='resolve'){
+      const b=remoteShot(state,own())
+      if(down&&b&&(k==='mode'||k==='fire'))transmit('trigger',b.id)
+      return
+    }
+    if(!canAim()){
+      if(canDrive()&&(k==='left'||k==='right'))transmit()
+      return
+    }
+    if(preparing()){
+      if(['fire','shield','mode','left','right'].includes(k))return
+      if(down)planning=true
+    }
+  }
   if(down&&k==='mode'&&(weapon===BOUNCE||weapon===STRIKE))return transmit('mode')
   if(down&&k==='mode'){
     const b=remoteShot(state,own())
@@ -425,8 +484,14 @@ window.addEventListener('blur',()=>reset())
 window.addEventListener('lancade-keys',()=>reset())
 const field=$('field')
 function point(e){
-  if(!own()||watch)return
+  if(!own()||watch||!canAim())return
   const r=field.getBoundingClientRect(),p=own()
+  if(preparing()&&!planning){
+    if(e.type!=='pointerdown')return
+    planning=true
+    cam.home()
+    return
+  }
   if(targeting())return moveTarget((e.clientX-r.left)*W/r.width)
   const v=cam.view
   angle=heading(v.x+(e.clientX-r.left)*v.w/r.width-p.x,p.y-state.L*.39-v.y-(e.clientY-r.top)*v.h/r.height)
@@ -498,7 +563,7 @@ function gamepad(dt){
   const old=pad;pad=next
   for(const key of next)if(!old.has(key)&&(state.phase==='running'||key==='add'))action(key,true)
   for(const key of old)if(!next.has(key)&&!held(key))action(key,false)
-  if(!watch&&state.phase==='running'){
+  if(!watch&&state.phase==='running'&&canAim()){
     const x=values.aimR-values.aimL,y=values.aimU-values.aimD
     if(targeting()){
       if(Math.abs(x)>.38)moveTarget((targetX??own().x)+x*Math.abs(x)*dt*800)
@@ -509,7 +574,7 @@ function meter(id,n){$(id).style.setProperty('--pct',clamp(n,0,100)+'%')}
 function reserveBar(p){
   const bar=$('reserve'),stock=inventory(p)
   const restored=!watch&&!p.dead&&refillUntil>0&&state.tick<refillUntil
-  const key=stock.join(',')+'|'+p.weapon+'|'+watch+'|'+restored
+  const key=stock.join(',')+'|'+p.weapon+'|'+watch+'|'+restored+'|'+canAim()
   if(bar.dataset.stock===key)return
   bar.dataset.stock=key
   bar.hidden=!stock.length
@@ -530,10 +595,10 @@ function reserveBar(p){
     const tier=tiers[rarity(w)]
     b.style.setProperty('--tier',tier?.color||weapons[w].color)
     if(tier)b.title+=' · '+tier.name
-    b.disabled=watch
+    b.disabled=watch||!canAim()
     b.setAttribute('aria-pressed',String(w===p.weapon))
     b.onclick=()=>{
-      if(watch||!own()||own().dead||!available(own(),w))return
+      if(watch||!canAim()||!own()||own().dead||!available(own(),w))return
       selectWeapon(w);transmit()
     }
     buttons.push(b)
@@ -544,11 +609,12 @@ function reserveBar(p){
 }
 function hud(p,t,pow,standings){
   const sec=Math.max(0,Math.ceil((state.end-Math.max(t,0))/60))
-  const final=sec<=30
+  const final=!state.turn&&sec<=30
   $('play').classList.toggle('final',final)
   $('play').classList.toggle('urgent',sec>0&&sec<=10)
   $('play').classList.toggle('locked',!!state.last)
   const status=[]
+  if(state.turn?.water!=null)status.push(tr('FLUT','FLOOD')+' −35 HP')
   if(state.sudden)status.push('SUDDEN DEATH')
   else if(state.last)status.push('LAST SHOT!')
   else{
@@ -556,7 +622,7 @@ function hud(p,t,pow,standings){
     if(p.lives!=null)status.push(p.lives+tr(' Leben',p.lives===1?' life':' lives'))
     if(state.roulette!=null){
       status.push(weapons[state.roulette].name)
-      if(state.spinAt<state.end)status.push('↻ '+Math.ceil((state.spinAt-Math.max(0,t))/HZ)+' s'+(state.nextRoll!=null?' · '+weapons[state.nextRoll].name:''))
+      if(!state.turn&&state.spinAt<state.end)status.push('↻ '+Math.ceil((state.spinAt-Math.max(0,t))/HZ)+' s'+(state.nextRoll!=null?' · '+weapons[state.nextRoll].name:''))
     }
     if(final){
       const ahead=standings.filter(q=>q.rank&&q.rank<p.rank).at(-1)
@@ -565,7 +631,7 @@ function hud(p,t,pow,standings){
   }
   $('phase').hidden=!status.length
   display('phase',status.join(' · '))
-  display('time',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))
+  if(!state.turn)display('time',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'))
   badges.update(t)
   duels.update(t)
   const wind=state.wind
@@ -598,11 +664,12 @@ function hud(p,t,pow,standings){
   }
   const shieldTime=Math.ceil((p.shieldReady-Math.max(0,t))/HZ)
   const shield=shieldTime<=0?'Schild':p.shield>t?'Schild aktiv':'Schild '+shieldTime+' s'
-  display('caption',weapons[p.weapon].name+(state.sudden?'':'  ·  '+(shieldTime>0?shield:'Schild bereit')))
+  const defense=state.turn?p.shield>t?tr('Schild aktiv','Shield active'):myTurn()&&state.turn.shielded?tr('Schild verbraucht','Shield spent'):tr('Schild bereit','Shield ready'):shieldTime>0?shield:'Schild bereit'
+  display('caption',weapons[p.weapon].name+(state.sudden?'':'  ·  '+defense))
   const remote=remoteShot(state,p)
   const mode=p.weapon===BOUNCE?'Zünder · '+p.timer+' s':p.weapon===STRIKE?'Anflug '+(p.approach>0?'→':'←'):
     remote?(remote.w===SHEEP?'Schaf zünden':remote.w===BANANA?'Banane teilen':'Suchfunke aktivieren'):''
-  $('mode').hidden=watch||!mode||!!p.dead||targeting()
+  $('mode').hidden=watch||!mode||!!p.dead||targeting()||!acting()&&!(myTurn()&&remote)
   if(mode)display('mode',(party.keys.label('rohrkrepierer','mode')+' · ')+mode)
   display('follow',p.name)
   const me=own(),ko=state.personal?.lastKO
@@ -619,7 +686,8 @@ function hud(p,t,pow,standings){
     const text=koLine(ko,state.players,me.slot)
     display('feedbackText',text.length*7>innerWidth*.94?koLine(ko,state.players,me.slot,true):text)
   }else display('feedbackText',!down&&!watch&&t<until?phrase:'')
-  const msg=t<0?Math.ceil(-t/60):t<26?'FEUER!':p.dead&&!p.out&&!state.last?'Wiedereinstieg · '+Math.ceil((p.dead-t)/60):''
+  const msg=t<0?Math.ceil(-t/60):state.turn?turnBanner(state,t,prefs.say):t<26?'FEUER!':p.dead&&!p.out&&!state.last?'Wiedereinstieg · '+Math.ceil((p.dead-t)/60):''
+  turnHud(state,me,watch,t,planning)
   $('banner').hidden=!msg
   if(msg)display('banner',String(msg))
 }
@@ -645,9 +713,9 @@ function draw(now){
     if(pressed.size||pad.size||holding)reset()
   }else if(document.hasFocus())gamepad(dt)
   if(document.hidden||state.phase!=='running'||!focus())return
-  const aim=!!targeting()
+  const aim=!!targeting()&&(!preparing()||planning||myTurn())
   if(aim&&targetX==null)targetX=initialTarget()
-  if(!watch&&!state.last&&!blocked()){
+  if(!watch&&!state.last&&canAim()&&!blocked()){
     const rotate=Number([...pressed.values()].includes('aimL'))-Number([...pressed.values()].includes('aimR'))
     const lift=Number(held('raise'))-Number(held('lower'))
     if(angle!==90)facing=angle<90?1:-1
@@ -661,14 +729,15 @@ function draw(now){
     if(change){power=clamp(power+change*dt*23,10,100);adjust=true}
     if(now-lastSent>48&&(!aim&&(rotate||lift)||change||Math.abs(angle-own().angle)>.12)||now-lastSent>150&&(holding||dir()))transmit()
   }
-  const steps=clamp((now-received)*.06,0,4),t=state.tick+steps
+  if(state.turn?.stage==='escape'&&myTurn()&&dir()&&now-lastSent>150)transmit()
+  const steps=clamp((now-received)*(state.turn?.slowUntil>state.tick ? .03 : .06),0,4),t=state.tick+steps
   const g={...state,players:state.players.map(src=>{
     const p={...src}
-    if(src===focus()&&!watch&&!state.last){
+    if(src===focus()&&!watch&&!state.last&&canAim()){
       p.dir=dir();p.weapon=weapon;p.power=power;p.since=null
       if(holding)Object.assign(p,previewCharge(now))
       else if(pendingFire)p.power=pendingFire.power
-      if(state.tick<0)p.angle=angle
+      if(state.tick<0||state.turn)p.angle=angle
       else p.angle+=clamp(angle-p.angle,-2.5*steps,2.5*steps)
     }
     if(!p.dead&&state.tick>=0)for(let i=1;i<=steps;i++)steer(state,p)
@@ -682,15 +751,18 @@ function draw(now){
   if(alerts.length&&t-lastDanger>38){sound.cue('danger');lastDanger=t}
   const last=state.personal?.comparison
   const comparison=!aim&&!watch&&prefs.compare&&last&&t-last.t<600?last:null
-  cam.update(g,p,mark,t,dt,prefs.reduced,comparison,!watch&&t<0,aim)
+  const followTurn=g.turn&&!watch&&!planning&&!myTurn()
+  const cameraTank=followTurn?g.players[g.turn.slot]:p
+  cam.update(g,cameraTank,mark,t,dt,prefs.reduced,comparison,!watch&&t<0,aim)
   showTarget(aim)
   const scope=$('scope'),pow=Math.round(charge(p,t))
   display('last',shotLine(comparison,p,pow,!!scope.offsetWidth))
   const v=cam.view,zoom=scope.offsetWidth>0
   const view=zoom?{x:v.x+clamp(p.x-v.x-190,0,v.w-380),y:v.y+clamp(p.y-v.y-103,0,v.h-152),w:380,h:152}:v
   const canvas=zoom?scope:field
-  const layout=aim?null:muzzleLayout(canvas,view,p,g.L,pow)
-  art(g,p,t,{...prefs,watch,targeting:aim,ownSlot:own()?.slot,readout:layout?.bounds},alerts,comparison,v)
+  const hideAim=aim||!!g.turn&&(watch||followTurn||!canAim())
+  const layout=hideAim?null:muzzleLayout(canvas,view,p,g.L,pow)
+  art(g,p,t,{...prefs,watch,targeting:hideAim,ownSlot:own()?.slot,readout:layout?.bounds},alerts,comparison,v)
   if(zoom){
     const k=field.width/v.w,x=view.x-v.x,y=view.y-v.y
     scope.getContext('2d').drawImage(field,x*k,y*k,380*k,152*k,0,0,800,320)
